@@ -31,6 +31,10 @@ constexpr f64 kGlowSeconds = 0.5;
 // smallest are only reached by fit-to-view and zooming far out.
 constexpr f32 kZoomSteps[] = { 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f, 1.0f, 1.125f, 1.25f, 1.5f };
 
+// The choices of the UI nodes' 'anchor' input (scripting's ui.* anchor names).
+constexpr const char* kAnchors[] = { "top_left", "top",         "top_right", "left",        "center",
+                                     "right",    "bottom_left", "bottom",    "bottom_right" };
+
 ImVec2 iv(const Vec2& v) { return ImVec2(v.x, v.y); }
 Vec2   vv(const ImVec2& v) { return Vec2(v.x, v.y); }
 
@@ -56,6 +60,9 @@ ImU32 header_color(std::string_view category) {
     if (category == "Input") return IM_COL32(130, 80, 150, 255);
     if (category == "Physics") return IM_COL32(150, 95, 35, 255);
     if (category == "Audio") return IM_COL32(120, 60, 110, 255);
+    if (category == "UI") return IM_COL32(45, 125, 115, 255);
+    if (category == "Save") return IM_COL32(110, 100, 45, 255);
+    if (category == "Game") return IM_COL32(100, 65, 160, 255);
     return IM_COL32(70, 100, 70, 255); // math, logic, vector, text, time
 }
 
@@ -1024,7 +1031,11 @@ void GraphEditor::draw_node(u32 id, const Vec2& origin) {
         const auto stored = n->values.find(p.name);
         GraphValue v = stored != n->values.end() ? stored->second
                                                  : default_value(t == PinType::Any ? PinType::String : t);
-        const f32   w = std::max(40.0f * zoom_, b.x - x - 16.0f * zoom_);
+        // Stop short of the label of an output on the same row ("failed", "clicked", ...).
+        const f32 beside = i < d->outputs.size() && d->outputs[i].name != "then"
+                               ? ImGui::CalcTextSize(d->outputs[i].name.c_str()).x + 10.0f * zoom_
+                               : 0.0f;
+        const f32 w = std::max(40.0f * zoom_, b.x - x - 16.0f * zoom_ - beside);
         bool        edited = false;
         ImGui::PushID(p.name.c_str());
         if (t == PinType::Bool) {
@@ -1047,6 +1058,20 @@ void GraphEditor::draw_node(u32 id, const Vec2& origin) {
                 v = x3;
                 edited = true;
             }
+        } else if (p.name == "anchor") {
+            const std::string s = std::holds_alternative<std::string>(v) ? std::get<std::string>(v) : std::string();
+            ImGui::SetNextItemWidth(w);
+            if (ImGui::BeginCombo("##v", s.c_str())) {
+                for (const char* name : kAnchors) {
+                    if (ImGui::Selectable(name, s == name)) {
+                        snapshot(); // here, not on activation: opening the list changes nothing
+                        v = std::string(name);
+                        n->values[p.name] = v;
+                        changed();
+                    }
+                }
+                ImGui::EndCombo();
+            }
         } else {
             std::string s = std::holds_alternative<std::string>(v) ? std::get<std::string>(v) : std::string();
             if (input_string("##v", s, w)) {
@@ -1054,7 +1079,7 @@ void GraphEditor::draw_node(u32 id, const Vec2& origin) {
                 edited = true;
             }
         }
-        if (ImGui::IsItemActivated()) {
+        if (ImGui::IsItemActivated() && p.name != "anchor") {
             snapshot();
         }
         if (edited) {

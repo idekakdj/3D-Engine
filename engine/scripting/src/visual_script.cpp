@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <format>
 #include <fstream>
@@ -54,7 +55,8 @@ PinDef any(const char* name) { return PinDef{ name, PinType::Any, std::string() 
 
 // Palette / menu order of the categories.
 constexpr std::string_view kCategories[] = { "Events", "Flow",  "Actions", "Variables", "Entity", "Physics", "Audio",
-                                             "Time",   "Input", "Math",    "Logic",     "Vector", "Text" };
+                                             "Time",   "Input", "Math",    "Logic",     "Vector", "Text",
+                                             "UI",     "Save",  "Game" };
 
 std::vector<NodeDef> build_library() {
     std::vector<NodeDef> l;
@@ -245,6 +247,47 @@ std::vector<NodeDef> build_library() {
     add("text.format_number", "Number To Text", "Text", "A number with a fixed count of decimals.",
         { num("value"), num("decimals", 0.0) }, { str("text") });
     add("text.join", "Join Text", "Text", "a followed by b (any values).", { any("a"), any("b") }, { str("text") });
+    // ---- ui (immediate mode: run every frame, from On Update) ----
+    add("ui.text", "Draw Text", "UI", "Text on screen for this frame (run it from On Update). x / y offset from the anchor.",
+        { exec("in"), any("text"), str("anchor", "top_left"), num("x", 32.0), num("y", 24.0), num("size", 36.0),
+          vec("color", Vec3(1.0f)) },
+        { exec("then") });
+    add("ui.bar", "Draw Bar", "UI", "A progress bar (value 0..1) for this frame.",
+        { exec("in"), num("value", 1.0), str("anchor", "top_left"), num("x", 32.0), num("y", 72.0), num("width", 320.0),
+          num("height", 24.0), vec("color", Vec3(0.25f, 0.8f, 0.45f)) },
+        { exec("then") });
+    add("ui.panel", "Draw Panel", "UI", "A rounded backdrop for this frame; draw it before what goes on top.",
+        { exec("in"), str("anchor", "center"), num("x"), num("y"), num("width", 400.0), num("height", 300.0),
+          vec("color", Vec3(0.05f, 0.07f, 0.11f)), num("opacity", 0.8) },
+        { exec("then") });
+    add("ui.image", "Draw Image", "UI", "A picture from the content folder for this frame (width / height 0 = its own size).",
+        { exec("in"), str("path", "textures/icon.png"), str("anchor", "top_left"), num("x"), num("y"), num("width"),
+          num("height"), vec("color", Vec3(1.0f)) },
+        { exec("then") });
+    add("ui.button", "Button", "UI", "A button for this frame; 'clicked' runs when it is clicked, then 'then' always.",
+        { exec("in"), str("label", "OK"), str("anchor", "center"), num("x"), num("y"), num("width", 240.0),
+          num("height", 64.0), num("font_size", 36.0), vec("color", Vec3(0.16f, 0.4f, 0.78f)) },
+        { exec("then"), exec("clicked") });
+    // ---- save ----
+    add("save.set", "Save Value", "Save", "Stores a value under a key (in memory until Write Save).",
+        { exec("in"), str("key", "score"), any("value") }, { exec("then") });
+    add("save.get", "Load Value", "Save", "The stored value of a key, else 'default' (typed numbers and true / false count).",
+        { str("key", "score"), any("default") }, { any("value") });
+    add("save.has", "Has Saved Value", "Save", "True if the key holds a value.", { str("key", "score") },
+        { boolean("has") });
+    add("save.write", "Write Save", "Save", "Writes every stored value to a save slot.", { exec("in"), str("slot", "slot1") },
+        { exec("then") });
+    add("save.read", "Read Save", "Save", "Loads a save slot; 'failed' if it is missing or unreadable.",
+        { exec("in"), str("slot", "slot1") }, { exec("success"), exec("failed") });
+    // ---- game ----
+    add("game.restart", "Restart Game", "Game", "Reloads the running scene before the next frame.", { exec("in") },
+        { exec("then") });
+    add("game.load_scene", "Load Scene", "Game", "Switches to another scene before the next frame.",
+        { exec("in"), str("path", "scenes/level2.aescene") }, { exec("then") });
+    add("game.quit", "Quit Game", "Game", "Exits the game (in the editor: stops Play).", { exec("in") }, { exec("then") });
+    add("game.time_scale", "Set Time Scale", "Game", "Simulation speed: 0 pauses (menus still work), 1 is normal.",
+        { exec("in"), num("scale", 1.0) }, { exec("then") });
+    add("game.name", "Get Game Name", "Game", "The project's name.", {}, { str("name") });
     auto rank = [](const NodeDef& d) { return std::find(std::begin(kCategories), std::end(kCategories), d.category); };
     std::stable_sort(l.begin(), l.end(), [&](const NodeDef& a, const NodeDef& b) { return rank(a) < rank(b); });
     return l;
@@ -757,6 +800,24 @@ std::string typed_literal(const GraphValue& v, PinType t) {
     }
 }
 
+// A literal typed into an Any input of a save node: numbers and true / false keep their type.
+std::string value_literal(const GraphValue& v) {
+    const std::string* s = std::get_if<std::string>(&v);
+    if (s == nullptr) {
+        return lua_literal(v);
+    }
+    if (*s == "true" || *s == "false") {
+        return *s;
+    }
+    f64        n = 0.0;
+    const auto end = s->data() + s->size();
+    const auto r = std::from_chars(s->data(), end, n);
+    if (r.ec == std::errc() && r.ptr == end && std::isfinite(n)) {
+        return lua_number(n);
+    }
+    return lua_string(*s);
+}
+
 class Compiler {
 public:
     Compiler(const VisualGraph& g, GraphCompileResult& r, const GraphCompileOptions& options)
@@ -801,6 +862,14 @@ public:
         const auto it = n.values.find(std::string(pin));
         const GraphValue v = it != n.values.end() ? it->second : default_value(t);
         return typed_literal(v, t == PinType::Any ? PinType::String : t);
+    }
+
+    std::string value_input(const GraphNode& n, std::string_view pin, int depth) {
+        if (g_.data_source(n.id, pin) != nullptr) {
+            return input(n, pin, depth);
+        }
+        const auto it = n.values.find(std::string(pin));
+        return value_literal(it != n.values.end() ? it->second : GraphValue(std::string()));
     }
 
     // Expression of a data output.
@@ -905,6 +974,13 @@ public:
         if (t == "data.get_velocity") {
             return std::format("(physics and physics.velocity({}) or Vec3(0, 0, 0))", in("target"));
         }
+        if (t == "save.get") {
+            const std::string key = in("key");
+            return std::format("(function(k, d) if save then return save.get(k, d) end return d end)({}, {})", key,
+                               value_input(n, "default", depth));
+        }
+        if (t == "save.has") return std::format("(save ~= nil and save.has({}))", in("key"));
+        if (t == "game.name") return "(game and game.name() or \"\")";
         error(n.id, std::format("'{}' has no value output", d->title));
         return "nil";
     }
@@ -994,6 +1070,19 @@ public:
     // Entity action guarded against invalid / nil targets.
     void entity_call(std::string& out, const GraphNode& n, const std::string& ind, const std::string& call, int depth = 0) {
         out += std::format("{}do local t = {} if t and t:valid() then t:{} end end\n", ind, input(n, "target", depth), call);
+    }
+
+    // The options table of a UI node: placement, then `extra` fields.
+    std::string ui_options(const GraphNode& n, const std::string& extra) {
+        const std::string anchor = input(n, "anchor", 0);
+        const std::string x = input(n, "x", 0);
+        return std::format("{{ anchor = {}, x = {}, y = {}, {} }}", anchor, x, input(n, "y", 0), extra);
+    }
+
+    std::string ui_size_color(const GraphNode& n) {
+        const std::string w = input(n, "width", 0);
+        const std::string h = input(n, "height", 0);
+        return std::format("size = {{ {}, {} }}, color = {}", w, h, input(n, "color", 0));
     }
 
     // Flow nodes with state or loops; false if `n` is not one of them.
@@ -1129,6 +1218,23 @@ public:
             out += ind + "end)\n";
             return;
         }
+        if (t == "ui.button") {
+            const std::string label = in("label");
+            const std::string extra = std::format("{}, font_size = {}", ui_size_color(n), in("font_size"));
+            out += std::format("{}if ui and ui.button(tostring({}), {}) then\n", ind, label, ui_options(n, extra));
+            then("clicked", ind + "    ");
+            out += ind + "end\n";
+            then("then", ind);
+            return;
+        }
+        if (t == "save.read") {
+            out += std::format("{}if save and save.read({}) then\n", ind, in("slot"));
+            then("success", ind + "    ");
+            out += ind + "else\n";
+            then("failed", ind + "    ");
+            out += ind + "end\n";
+            return;
+        }
         if (t == "action.move_over_time" || t == "action.move_to_over_time" || t == "action.rotate_over_time") {
             // A per-update timer interpolates with smoothstep easing; 'finished' runs inside it at k = 1.
             const std::string i2 = ind + "    ";
@@ -1210,6 +1316,35 @@ public:
         } else if (t == "action.play_sound") {
             const std::string file = in("path");
             out += std::format("{}if audio then audio.play({}, {{ volume = {} }}) end\n", ind, file, in("volume"));
+        } else if (t == "ui.text") {
+            const std::string text = in("text");
+            const std::string extra = std::format("size = {}, color = {}", in("size"), in("color"));
+            out += std::format("{}if ui then ui.text(tostring({}), {}) end\n", ind, text, ui_options(n, extra));
+        } else if (t == "ui.bar") {
+            const std::string value = in("value");
+            out += std::format("{}if ui then ui.bar({}, {}) end\n", ind, value, ui_options(n, ui_size_color(n)));
+        } else if (t == "ui.panel") {
+            const std::string w = in("width");
+            const std::string h = in("height");
+            const std::string color = in("color");
+            const std::string extra = std::format(
+                "size = {{ {}, {} }}, color = (function(c, a) return {{ c.x, c.y, c.z, a }} end)({}, {})", w, h, color,
+                in("opacity"));
+            out += std::format("{}if ui then ui.panel({}) end\n", ind, ui_options(n, extra));
+        } else if (t == "ui.image") {
+            const std::string file = in("path");
+            out += std::format("{}if ui then ui.image({}, {}) end\n", ind, file, ui_options(n, ui_size_color(n)));
+        } else if (t == "save.set") {
+            const std::string key = in("key");
+            out += std::format("{}if save then save.set({}, {}) end\n", ind, key, value_input(n, "value", 0));
+        } else if (t == "save.write") {
+            out += std::format("{}if save then save.write({}) end\n", ind, in("slot"));
+        } else if (t == "game.restart" || t == "game.quit") {
+            out += std::format("{}if game then {}() end\n", ind, t);
+        } else if (t == "game.load_scene") {
+            out += std::format("{}if game then game.load_scene({}) end\n", ind, in("path"));
+        } else if (t == "game.time_scale") {
+            out += std::format("{}if game then game.time_scale({}) end\n", ind, in("scale"));
         } else if (t == "action.set_variable") {
             const std::string ref = variable_ref(n);
             if (ref != "nil") {
