@@ -25,6 +25,7 @@
 #include "aether/scene/transform_utils.h"
 #include "aether/scene/world.h"
 #include "aether/scripting/components.h"
+#include "aether/scripting/scripting_subsystem.h"
 
 #include <imgui.h> // before ImGuizmo.h, which does not include it
 #include <imgui_internal.h> // FindWindowByName (dock the Visual Script window by the Viewport)
@@ -173,6 +174,7 @@ void EditorApp::on_imgui() {
     if (show_animation_) {
         draw_animation_panel();
     }
+    update_graph_trace();
     if (show_graph_ && graph_editor_) {
         const ImGuiWindow* vp = ImGui::FindWindowByName("Viewport");
         graph_editor_->draw(&show_graph_, vp != nullptr ? vp->DockId : 0u);
@@ -862,6 +864,22 @@ bool EditorApp::open_graph(const std::filesystem::path& content_rel) {
     }
     show_graph_ = true;
     return true;
+}
+
+void EditorApp::update_graph_trace() {
+    auto* sys = find_subsystem<scripting::ScriptingSubsystem>();
+    scripting::ScriptVM* vm = sys != nullptr ? sys->vm() : nullptr;
+    if (vm == nullptr || !graph_editor_) {
+        return;
+    }
+    const bool watch = show_graph_ && graph_editor_->is_open();
+    vm->set_graph_trace(watch);
+    if (watch && play_state_ != PlayState::Edit) {
+        const std::filesystem::path rel = graph_editor_->file().lexically_relative(vm->script_root());
+        graph_editor_->set_live_trace(vm->graph_trace(rel.generic_string()), vm->script_time());
+    } else {
+        graph_editor_->set_live_trace({}, 0.0);
+    }
 }
 
 bool EditorApp::new_graph_for(Entity e) {

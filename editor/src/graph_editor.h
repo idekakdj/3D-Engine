@@ -4,8 +4,11 @@
 // right-dragging pans, the wheel zooms in fixed steps,
 // right-click or dropping a wire on empty space opens the node menu), drag-to-wire between pins
 // (type-checked; grabbing a connected data input picks its wire up, Alt+click clears a pin),
-// inline literals for unconnected inputs, a variables list (the script's properties), a node
-// palette, live compile errors (the failing nodes are outlined red) and the generated Lua. Undo /
+// comment boxes (drag the title to move what is inside, double-click it to rename), reroute dots
+// (double-click a wire), Shift+drag box selection, copy / cut / paste as JSON text (also between
+// graphs), F to fit the view, inline literals for unconnected inputs, a variables list (the
+// script's properties), a searchable node palette, glowing exec wires while the game plays,
+// live compile errors (the failing nodes are outlined red) and the generated Lua. Undo /
 // redo keep whole-graph snapshots. Saving writes the file; the ScriptVM hot reloads it like Lua.
 // Main thread only; draw() must run inside an ImGui frame.
 #pragma once
@@ -17,6 +20,9 @@
 #include <filesystem>
 #include <set>
 #include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace aether::editor {
@@ -47,6 +53,38 @@ public:
     bool undo();
     bool redo();
 
+    // Selection (node ids and comment ids are separate spaces).
+    void select(std::set<u32> nodes, std::set<u32> comments = {});
+    [[nodiscard]] const std::set<u32>& selection() const noexcept { return selection_; }
+    [[nodiscard]] const std::set<u32>& comment_selection() const noexcept { return comment_selection_; }
+    // Selects the nodes touching, and the comments inside, the canvas rectangle a-b.
+    void box_select(Vec2 a, Vec2 b, bool additive);
+
+    // Clipboard: the selected nodes / comments, the wires between them and the variables they use,
+    // as graph JSON ("" with nothing selected). paste() puts the top-left corner at `canvas_pos`,
+    // selects the copies and adds missing variables; false (no change) for other text.
+    [[nodiscard]] std::string copy_selection() const;
+    std::string               cut_selection();
+    bool                      paste(std::string_view json, Vec2 canvas_pos);
+    void                      duplicate_selection();
+
+    u32  add_comment(Vec2 canvas_pos, Vec2 size, std::string title);
+    u32  comment_around_selection(); // 0 without selected nodes
+    // Moves the selection; comments take the nodes and comments inside them along.
+    void move_selection(Vec2 delta);
+    // Splits link number `link` with a reroute node at `canvas_pos`; returns its id.
+    u32  insert_reroute(usize link, Vec2 canvas_pos);
+
+    // Frames the selection, or the whole graph without one.
+    void               fit_to_view();
+    [[nodiscard]] Vec2 view_offset() const noexcept { return scroll_; }
+    [[nodiscard]] f32  view_zoom() const noexcept { return zoom_; }
+
+    // Exec wires to light up: (graph_trace_key, time it last ran) and the current time on the same
+    // clock. Empty = nothing glows.
+    void set_live_trace(const std::vector<std::pair<u64, f64>>& wires, f64 now);
+    [[nodiscard]] bool has_focus() const noexcept { return focused_; }
+
 private:
     struct PinRef {
         u32         node = 0;
@@ -55,6 +93,13 @@ private:
         explicit    operator bool() const noexcept { return node != 0; }
     };
 
+    void expand_move_set(std::set<u32>& nodes, std::set<u32>& comments) const;
+    void apply_move(const std::set<u32>& nodes, const std::set<u32>& comments, Vec2 delta);
+    void draw_comments(const Vec2& origin);
+    [[nodiscard]] scripting::GraphComment* find_comment(u32 id);
+    [[nodiscard]] u32   comment_at(const Vec2& screen, const Vec2& origin, bool* resize_handle) const;
+    [[nodiscard]] usize link_at(const Vec2& screen, const Vec2& origin) const; // links.size() = none
+    void add_from_palette(std::string_view type);
     void snapshot(); // push the current graph onto the undo stack (before a change)
     void changed();  // after a change: dirty + recompile
     void draw_sidebar();
@@ -78,6 +123,21 @@ private:
     std::vector<std::string>        undo_;
     std::vector<std::string>        redo_;
     std::set<u32>                   selection_;
+    std::set<u32>                   comment_selection_;
+    std::set<u32>                   move_nodes_; // what the current drag moves
+    std::set<u32>                   move_comments_;
+    u32                             resizing_ = 0;       // comment being resized
+    u32                             renaming_ = 0;       // comment whose title is being typed
+    bool                            rename_focus_ = false;
+    bool                            boxing_ = false;     // Shift+drag
+    Vec2                            box_start_{ 0.0f };  // canvas
+    Vec2                            canvas_size_{ 0.0f };
+    bool                            fit_pending_ = false;
+    bool                            focused_ = false;
+    std::unordered_map<u64, f64>    live_;
+    f64                             live_now_ = 0.0;
+    char                            palette_search_[64] = {};
+    bool                            paste_requested_ = false;
     Vec2                            scroll_{ 40.0f, 40.0f };
     f32                             zoom_ = 1.0f;
     // Interaction state.
