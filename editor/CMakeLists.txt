@@ -30,6 +30,7 @@ aether_add_module(editor
         src/panel_assets.cpp
         src/panel_material.cpp
         src/panel_projects.cpp
+        src/panel_export.cpp
         src/graph_editor.cpp
         src/self_test.cpp
     PUBLIC_DEPS
@@ -60,6 +61,7 @@ if(MSVC)
     target_compile_options(aether-editor PRIVATE /permissive- /Zc:preprocessor /Zc:__cplusplus)
 endif()
 set_target_properties(aether-editor PROPERTIES FOLDER "apps")
+add_dependencies(aether-editor aether-player) # File > Export Game ships the player next to the editor
 
 aether_add_test(editor
     tests/test_edit_history.cpp

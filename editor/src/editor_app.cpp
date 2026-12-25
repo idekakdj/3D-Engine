@@ -1,5 +1,6 @@
 // editor_app.cpp — EditorApp lifecycle, viewport rendering, editor camera and actions.
 #include "editor_app.h"
+#include "export_dialog.h"
 #include "graph_editor.h"
 #include "thumbnail_cache.h"
 
@@ -63,6 +64,7 @@ EditorApp::EditorApp(gameplay::AppDesc desc, EditorOptions options)
           });
       }) {
     camera_input_.add_default_camera_bindings();
+    export_ = std::make_unique<ExportDialog>();
     fly_.require_look_button = true;
     fly_.move_speed          = 8.0f;
 }
@@ -142,6 +144,7 @@ void EditorApp::on_shutdown() {
             AE_LOG_ERROR("Editor", "self-test failure: {}", f);
         }
     }
+    export_.reset(); // cancels and waits for a running export
     device().wait_idle();
     if (thumbnails_) {
         thumbnails_->shutdown();
@@ -157,6 +160,9 @@ void EditorApp::on_shutdown() {
 void EditorApp::on_update(const FrameTime& time) {
     if (options_.self_test) {
         self_test_tick();
+    }
+    if (!options_.export_dir.empty()) {
+        export_from_command_line();
     }
     update_editor_camera(std::min(time.unscaled_delta, 0.1f));
     apply_camera_override();
@@ -201,6 +207,9 @@ void EditorApp::on_imgui() {
     draw_viewport();
     draw_file_dialog();
     draw_projects_window();
+    if (export_) {
+        export_->draw(*this);
+    }
     handle_shortcuts();
 
     // Deferred structural edits (never mutate the hierarchy while the tree is being drawn).
@@ -337,6 +346,36 @@ void EditorApp::on_render_frame(rhi::FrameInfo& frame, renderer::RenderScene& sc
         thumbnails_->render(*frame.cmd); // at most one asset thumbnail per frame (own renderer)
     }
     render_imgui_overlay(frame, /*clear_first=*/true);
+}
+
+// =================================================================================================
+// export game
+// =================================================================================================
+void EditorApp::open_export_dialog() { export_->open(*this); }
+
+// --export: the dialog's own code path, without clicks. Exit code 1 if the export failed.
+void EditorApp::export_from_command_line() {
+    ExportDialog& d = *export_;
+    if (d.stage() == ExportDialog::Stage::Closed && time().frame_index >= 2) {
+        d.open(*this);
+        if (!options_.export_name.empty()) {
+            d.set_name(options_.export_name);
+        }
+        if (!options_.export_scene.empty()) {
+            d.scene = options_.export_scene;
+        }
+        const std::u8string dir = std::filesystem::absolute(options_.export_dir).u8string();
+        d.output.assign(reinterpret_cast<const char*>(dir.data()), dir.size());
+        d.zip            = options_.export_zip;
+        d.open_when_done = false;
+        if (!d.start(*this)) {
+            AE_LOG_ERROR("Export", "{}", d.error());
+            request_exit(1);
+        }
+    } else if (d.stage() == ExportDialog::Stage::Finished) {
+        const bool ok = d.report().has_value() && !d.report()->cancelled;
+        request_exit(ok ? 0 : 1);
+    }
 }
 
 // =================================================================================================

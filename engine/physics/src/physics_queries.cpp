@@ -4,6 +4,7 @@
 // other; they must not overlap sync()/step() (documented on PhysicsWorld).
 #include "physics_world_impl.h"
 
+#include <optional>
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>

@@ -12,6 +12,8 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
+
 using namespace aether;
 using namespace aether::scripting;
 using aether::scripting::test::ScriptFixture;

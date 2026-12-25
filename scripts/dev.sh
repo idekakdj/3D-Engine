@@ -93,7 +93,7 @@ fi
 build_args=(--build "$build")
 [ -n "$jobs" ] && build_args+=(--parallel "$jobs")
 [ ${#targets[@]} -gt 0 ] && build_args+=(--target "${targets[@]}")
-cmake "${build_args[@]}"
+cmake "${build_args[@]}" -- -k 0 # keep going: report every error in one run
 
 if [ "$run_tests" = 1 ]; then
     runner=()

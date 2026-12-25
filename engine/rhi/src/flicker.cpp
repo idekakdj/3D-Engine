@@ -1,6 +1,7 @@
 // flicker.cpp — flash detection on frame thumbnails + a minimal PNG writer (flicker.h).
 #include "aether/rhi/flicker.h"
 
+#include <cmath>
 #include <algorithm>
 #include <array>
 #include <cstdlib>

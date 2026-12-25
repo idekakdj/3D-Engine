@@ -17,6 +17,7 @@
 #include "aether/core/time.h"
 #include "input_internal.h"
 
+#include <chrono>
 #include <atomic>
 #include <filesystem>
 #include <fstream>

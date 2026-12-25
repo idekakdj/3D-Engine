@@ -6,6 +6,7 @@
 #include "aether/scene/visibility.h"
 #include "aether/scene/world.h"
 
+#include <cmath>
 #include <algorithm>
 #include <limits>
 

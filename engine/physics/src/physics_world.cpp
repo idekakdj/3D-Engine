@@ -8,6 +8,7 @@
 #include "aether/core/job_system.h"
 #include "aether/core/log.h"
 
+#include <optional>
 #include <algorithm>
 #include <cmath>
 #include <cstring>

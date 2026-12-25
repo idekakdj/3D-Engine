@@ -4,6 +4,7 @@
 #include "aether/animation/root_motion.h"
 #include "anim_test_utils.h"
 
+#include <algorithm>
 #include <vector>
 
 using namespace anim_test;

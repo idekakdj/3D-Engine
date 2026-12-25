@@ -16,17 +16,34 @@
 // Exit codes: 0 success, 1 failure (initialisation, check or packaging), 2 usage error.
 #include "aether/core/job_system.h"
 #include "aether/core/log.h"
+#include "aether/core/log_ext.h"
 #include "aether/core/paths.h"
+#include "aether/core/paths_ext.h"
 #include "aether/gameplay/application.h"
+#include "aether/runtime/export.h"
 #include "aether/runtime/player.h"
 #include "aether/runtime/project.h"
 #include "aether/runtime/workspace.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <format>
+#include <fstream>
+#include <mutex>
 #include <optional>
 #include <string>
+
+#ifdef _WIN32
+#    ifndef WIN32_LEAN_AND_MEAN
+#        define WIN32_LEAN_AND_MEAN
+#    endif
+#    ifndef NOMINMAX
+#        define NOMINMAX
+#    endif
+#    include <windows.h>
+#endif
 
 namespace fs = std::filesystem;
 using namespace aether;
@@ -102,6 +119,48 @@ int package(const PlayerArgs& args, const fs::path& project_file, const char* ar
     return r->sources_failed == 0 ? 0 : 1;
 }
 
+// ---- exported games (roadmap 4.1) ---------------------------------------------------------------
+// An export folder holds aether-export.json next to the renamed player. It may be read-only, so
+// the log goes to the per-user cache folder.
+void write_game_log(LogLevel level, std::string_view category, std::string_view message, void* user);
+
+struct GameLog {
+    std::ofstream file;
+    std::mutex    mutex;
+    fs::path      path;
+    ~GameLog() { remove_log_sink(&write_game_log, this); }
+};
+
+void write_game_log(LogLevel level, std::string_view category, std::string_view message, void* user) {
+    auto&           log = *static_cast<GameLog*>(user);
+    std::lock_guard lock(log.mutex);
+    constexpr const char* kLevels[] = { "trace", "debug", "info", "warn", "error", "fatal" };
+    log.file << "[" << kLevels[std::min<usize>(static_cast<usize>(level), 5)] << "] " << category << ": " << message << std::endl;
+}
+
+void start_game_log(GameLog& log) {
+    std::error_code ec;
+    const fs::path  dir = paths::cache_dir() / "logs";
+    fs::create_directories(dir, ec);
+    log.path = dir / runtime::executable_path().stem();
+    log.path += ".log";
+    log.file.open(log.path, std::ios::binary | std::ios::trunc);
+    if (log.file) {
+        add_log_sink(&write_game_log, &log);
+    }
+}
+
+// The player is a console program; a double-clicked game should not show the console Windows
+// created for it. A console shared with a shell (run from a terminal) is kept.
+void close_own_console() {
+#ifdef _WIN32
+    DWORD ids[2]{};
+    if (GetConsoleProcessList(ids, 2) == 1) {
+        FreeConsole();
+    }
+#endif
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -109,6 +168,31 @@ int main(int argc, char** argv) {
     if (args.usage_error) {
         return 2;
     }
+
+    std::error_code ec;
+    const bool      exported = fs::is_regular_file(paths::executable_dir() / runtime::kExportMarker, ec);
+    // Automated runs (--check / --frames) never block on a message box.
+    bool automated = args.check;
+    for (int i = 1; i < argc; ++i) {
+        automated = automated || std::strcmp(argv[i], "--frames") == 0;
+    }
+    static GameLog log; // the sink stays registered until this is destroyed
+    if (exported) {
+        start_game_log(log);
+        if (!automated) {
+            close_own_console();
+        }
+    }
+    const auto fatal = [&](const std::string& title, std::string message) {
+        if (!automated) {
+            if (log.file.is_open()) {
+                const std::u8string p = log.path.u8string();
+                message += "\n\nLog file: " + std::string(reinterpret_cast<const char*>(p.data()), p.size());
+            }
+            runtime::show_fatal_error(title, message);
+        }
+        return 1;
+    };
 
     fs::path project_file = args.project;
     if (project_file.empty()) {
@@ -134,7 +218,7 @@ int main(int argc, char** argv) {
     auto project = runtime::load_project(project_file);
     if (!project) {
         AE_LOG_ERROR("Player", "{}", project.error().message);
-        return 1;
+        return fatal("Aether", "The game data could not be read.\n\n" + project.error().message);
     }
     if (args.cooked) {
         project->cooked_assets = *args.cooked;
@@ -155,10 +239,13 @@ int main(int argc, char** argv) {
     runtime::PlayerOptions options;
     options.project = std::move(*project);
     options.check   = args.check;
+    const std::string  title = options.project.window.title;
     runtime::PlayerApp app(desc, std::move(options));
     if (auto init = app.initialize(); !init) {
         AE_LOG_ERROR("Player", "initialization failed: {}", init.error().message);
-        return 1;
+        return fatal(title, std::format("{} could not start.\n\n{}\n\nThis game needs a graphics card and driver with "
+                                        "Vulkan 1.3. Updating the graphics driver usually fixes this.",
+                                        title, init.error().message));
     }
     const int code = app.run();
     return code != 0 ? code : (app.check_passed() ? 0 : 1);
