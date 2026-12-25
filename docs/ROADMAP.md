@@ -66,4 +66,6 @@ animation graph editor, consoles, macOS.
 ## Status
 | Item | State |
 |---|---|
-| all | planned |
+| 2.1 Audio | done on Linux (WAV, FLAC, MP3, OGG); audible output on Windows not yet confirmed |
+| 1.1-1.5, 2.2 | in progress |
+| everything else | planned |
