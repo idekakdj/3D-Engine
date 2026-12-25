@@ -20,13 +20,15 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "common.ps1")
 
-$bin = "C:/Users/paulc/.aether/build/$Preset/bin"
+$aetherRoot = Get-AetherRoot
+$bin = "$aetherRoot/build/$Preset/bin"
 $exePath = Join-Path $bin "$Exe.exe"
 if (-not (Test-Path $exePath)) { throw "Not built: $exePath (run scripts/build.ps1 -Preset $Preset)" }
 
 # Validation layers are built from source into this prefix (ADR-0002).
-$vvlRoot = "C:/Users/paulc/.aether/tools/vvl"
+$vvlRoot = "$aetherRoot/tools/vvl"
 if (-not $NoValidation -and (Test-Path $vvlRoot)) {
     $manifest = Get-ChildItem $vvlRoot -Recurse -Filter "VkLayer_khronos_validation.json" -ErrorAction SilentlyContinue |
                 Select-Object -First 1
