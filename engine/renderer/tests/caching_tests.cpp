@@ -8,7 +8,10 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 using namespace aether;
@@ -185,6 +188,17 @@ TEST_CASE("shadow cache: maps are re-rendered only when the light or a caster in
     CHECK(rendered() == kFaces);
     CHECK(rendered() == 0);
     CHECK(f.stats().point_shadow_maps == 1); // still in use
+    // ... and its contents are never discarded: no barrier from Undefined on a kept map.
+    u32 map = 0;
+    for (const auto& [id, desc] : f.device.state.textures) {
+        if (std::string_view(desc.debug_name) == "PointShadowMaps") {
+            map = id;
+        }
+    }
+    REQUIRE(map != 0);
+    for (const std::string& line : f.device.state.log) {
+        CHECK_FALSE(line.starts_with("barrier " + std::to_string(map) + " 0->"));
+    }
 
     move(far_cube, Vec3(1, 0, 0));
     CHECK(rendered() == 0);

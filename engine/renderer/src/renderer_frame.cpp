@@ -1677,7 +1677,8 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     GpuFrame frame;
     write_frame_constants(scene, frame, a_inst.gpu, a_mat.gpu, a_light.gpu, a_joint.gpu, a_line.gpu);
     frame.user_ids = a_uid.gpu;
-    frame.draw_instances = instance_list_gpu_;
+    // Always valid memory, also when the list could not be allocated (and is then not read).
+    frame.draw_instances = instance_list_gpu_ != 0 ? instance_list_gpu_ : a_inst.gpu;
     if (!spot_shadows_.empty()) { // ADR-0012
         auto* dst = static_cast<GpuSpotShadow*>(a_spot.cpu);
         for (u32 i = 0; i < spot_shadows_.size(); ++i) {
@@ -1834,39 +1835,41 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                                        rhi::ResourceState::ShaderRead, "SpotShadowMaps", didx(spot_shadow_map_.sampled));
         // Cached layers are only re-read: the import keeps their contents.
         const bool dirty = std::any_of(spot_shadows_.begin(), spot_shadows_.end(),
-                                       [](const SpotShadowSetup& v) { return v.point == false && v.render; });
-        if (dirty) g.add_pass("SpotShadows")
-            .write(spot_shadow, rhi::ResourceState::DepthStencilAttachment)
-            .execute([this, frame_addr](RGContext& ctx) {
-                const UVec2 ss = spot_shadow_map_.size;
-                for (u32 s = 0; s < spot_shadows_.size(); ++s) {
-                    if (spot_shadows_[s].point || !spot_shadows_[s].render) {
-                        continue;
+                                       [](const SpotShadowSetup& v) { return !v.point && v.render; });
+        if (dirty) {
+            g.add_pass("SpotShadows")
+                .write(spot_shadow, rhi::ResourceState::DepthStencilAttachment)
+                .execute([this, frame_addr](RGContext& ctx) {
+                    const UVec2 ss = spot_shadow_map_.size;
+                    for (u32 s = 0; s < spot_shadows_.size(); ++s) {
+                        if (spot_shadows_[s].point || !spot_shadows_[s].render) {
+                            continue;
+                        }
+                        ctx.cmd.push_debug_group("SpotShadow");
+                        rhi::RenderingInfo ri;
+                        ri.render_area = ss;
+                        ri.has_depth = true;
+                        ri.depth.texture = spot_shadow_map_.texture;
+                        ri.depth.layer = spot_shadows_[s].layer;
+                        ri.depth.load = rhi::LoadOp::Clear;
+                        ri.depth.store = rhi::StoreOp::Store;
+                        ri.depth.clear_depth = 0.0f; // reverse-Z
+                        ctx.cmd.begin_rendering(ri);
+                        ctx.cmd.set_viewport(full_viewport(ss));
+                        ctx.cmd.set_scissor(full_scissor(ss));
+                        // Reverse-Z: negative bias pushes occluders away from the light; the shader
+                        // adds a normal offset scaled by the texel size at the receiver's distance.
+                        ctx.cmd.set_depth_bias(-1.0f, 0.0f, -1.5f);
+                        MeshPush push;
+                        push.frame = frame_addr;
+                        push.view_index = 1 + kMaxCascades + s;
+                        push.pass_flags = kPassFlagShadow;
+                        draw_view(ctx.cmd, spot_draws_[s], push);
+                        ctx.cmd.end_rendering();
+                        ctx.cmd.pop_debug_group();
                     }
-                    ctx.cmd.push_debug_group("SpotShadow");
-                    rhi::RenderingInfo ri;
-                    ri.render_area = ss;
-                    ri.has_depth = true;
-                    ri.depth.texture = spot_shadow_map_.texture;
-                    ri.depth.layer = spot_shadows_[s].layer;
-                    ri.depth.load = rhi::LoadOp::Clear;
-                    ri.depth.store = rhi::StoreOp::Store;
-                    ri.depth.clear_depth = 0.0f; // reverse-Z
-                    ctx.cmd.begin_rendering(ri);
-                    ctx.cmd.set_viewport(full_viewport(ss));
-                    ctx.cmd.set_scissor(full_scissor(ss));
-                    // Reverse-Z: negative bias pushes occluders away from the light; the shader
-                    // adds a normal offset scaled by the texel size at the receiver's distance.
-                    ctx.cmd.set_depth_bias(-1.0f, 0.0f, -1.5f);
-                    MeshPush push;
-                    push.frame = frame_addr;
-                    push.view_index = 1 + kMaxCascades + s;
-                    push.pass_flags = kPassFlagShadow;
-                    draw_view(ctx.cmd, spot_draws_[s], push);
-                    ctx.cmd.end_rendering();
-                    ctx.cmd.pop_debug_group();
-                }
-            });
+                });
+        }
     }
 
     // ---- point-light shadow maps: 6 cube-face views per light (ADR-0015) ----
@@ -1881,37 +1884,39 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                                         rhi::ResourceState::ShaderRead, "PointShadowMaps", didx(point_shadow_map_.sampled));
         // Cached layers are only re-read: the import keeps their contents.
         const bool dirty = std::any_of(spot_shadows_.begin(), spot_shadows_.end(),
-                                       [](const SpotShadowSetup& v) { return v.point == true && v.render; });
-        if (dirty) g.add_pass("PointShadows")
-            .write(point_shadow, rhi::ResourceState::DepthStencilAttachment)
-            .execute([this, frame_addr](RGContext& ctx) {
-                const UVec2 ps = point_shadow_map_.size;
-                for (u32 s = 0; s < spot_shadows_.size(); ++s) {
-                    if (!spot_shadows_[s].point || !spot_shadows_[s].render) {
-                        continue;
+                                       [](const SpotShadowSetup& v) { return v.point && v.render; });
+        if (dirty) {
+            g.add_pass("PointShadows")
+                .write(point_shadow, rhi::ResourceState::DepthStencilAttachment)
+                .execute([this, frame_addr](RGContext& ctx) {
+                    const UVec2 ps = point_shadow_map_.size;
+                    for (u32 s = 0; s < spot_shadows_.size(); ++s) {
+                        if (!spot_shadows_[s].point || !spot_shadows_[s].render) {
+                            continue;
+                        }
+                        ctx.cmd.push_debug_group("PointShadowFace");
+                        rhi::RenderingInfo ri;
+                        ri.render_area = ps;
+                        ri.has_depth = true;
+                        ri.depth.texture = point_shadow_map_.texture;
+                        ri.depth.layer = spot_shadows_[s].layer;
+                        ri.depth.load = rhi::LoadOp::Clear;
+                        ri.depth.store = rhi::StoreOp::Store;
+                        ri.depth.clear_depth = 0.0f; // reverse-Z
+                        ctx.cmd.begin_rendering(ri);
+                        ctx.cmd.set_viewport(full_viewport(ps));
+                        ctx.cmd.set_scissor(full_scissor(ps));
+                        ctx.cmd.set_depth_bias(-1.0f, 0.0f, -1.5f); // as the spot maps
+                        MeshPush push;
+                        push.frame = frame_addr;
+                        push.view_index = 1 + kMaxCascades + s;
+                        push.pass_flags = kPassFlagShadow;
+                        draw_view(ctx.cmd, spot_draws_[s], push);
+                        ctx.cmd.end_rendering();
+                        ctx.cmd.pop_debug_group();
                     }
-                    ctx.cmd.push_debug_group("PointShadowFace");
-                    rhi::RenderingInfo ri;
-                    ri.render_area = ps;
-                    ri.has_depth = true;
-                    ri.depth.texture = point_shadow_map_.texture;
-                    ri.depth.layer = spot_shadows_[s].layer;
-                    ri.depth.load = rhi::LoadOp::Clear;
-                    ri.depth.store = rhi::StoreOp::Store;
-                    ri.depth.clear_depth = 0.0f; // reverse-Z
-                    ctx.cmd.begin_rendering(ri);
-                    ctx.cmd.set_viewport(full_viewport(ps));
-                    ctx.cmd.set_scissor(full_scissor(ps));
-                    ctx.cmd.set_depth_bias(-1.0f, 0.0f, -1.5f); // as the spot maps
-                    MeshPush push;
-                    push.frame = frame_addr;
-                    push.view_index = 1 + kMaxCascades + s;
-                    push.pass_flags = kPassFlagShadow;
-                    draw_view(ctx.cmd, spot_draws_[s], push);
-                    ctx.cmd.end_rendering();
-                    ctx.cmd.pop_debug_group();
-                }
-            });
+                });
+        }
     }
 
     // ---- GI probe capture + projection (ADR-0016) ----
