@@ -1509,7 +1509,14 @@ variable all worked. Fixes:
   race caused by declaring the viewport image `Undefined` every frame. That was wrong:
   `vk_convert.cpp` maps `Undefined` to a wait on ALL earlier GPU commands, so the previous frame's reads
   were always waited for. Declaring `ShaderRead` is still the more precise state and stays, but it
-  cannot have fixed the flicker. Next step: ROADMAP 1.3 (record the presented frames).
+  cannot have fixed the flicker.
+  **Candidate fix (2026-12-25, not yet confirmed on the owner's Arc):** the final barrier to `Present`
+  had destination stage NONE, so nothing ordered that transition before the present semaphore's signal.
+  Synchronization validation reported one `PRESENT_AFTER_WRITE` per frame (50 in 50 frames); with
+  ALL_COMMANDS it reports 0. If flashes remain: `AETHER_FLICKER_WATCH=1` or View > Record flicker saves
+  the frames around a flash in `<cache>/flicker/`. The watch copies the image before that last
+  transition, so "no flash recorded" points at presentation, the driver or the compositor.
+  `AETHER_PRESENT_MODE=fifo|mailbox|immediate` compares present modes.
 * The **Visual Script** window opens as a tab next to the Viewport (once per session, then it
   stays where the user puts it). Floating panels are opaque now: the dark theme's translucent
   window background had only been made opaque while multi-viewports were on.

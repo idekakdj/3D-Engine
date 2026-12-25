@@ -67,5 +67,7 @@ animation graph editor, consoles, macOS.
 | Item | State |
 |---|---|
 | 2.1 Audio | done on Linux (WAV, FLAC, MP3, OGG); audible output on Windows not yet confirmed |
-| 1.1-1.5, 2.2 | in progress |
+| 1.3 Flicker watch | done; a real presentation bug found and fixed; waiting for the owner's Arc run |
+| 1.4 Profiler | done on Linux (Engine panel > Profiler) |
+| 1.1, 1.2, 1.5, 2.2, 2.4, 2.5 | in progress |
 | everything else | planned |
