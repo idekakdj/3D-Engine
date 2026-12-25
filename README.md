@@ -57,6 +57,9 @@ Windows (the primary platform; MSVC 2022 Build Tools, see `scripts/build.ps1`):
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset msvc-x64-debug
 ```
 
+Build trees go to `%USERPROFILE%/.aether`; set `AETHER_BUILD_ROOT` to use another folder. Run all tests
+with `scripts/test.ps1`. On Linux, `scripts/dev.sh` configures, builds and tests (`--help` lists options).
+
 Linux (GCC 13 / Clang; also the headless verification path):
 
 ```bash

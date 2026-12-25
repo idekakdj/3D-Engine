@@ -71,5 +71,6 @@ animation graph editor, consoles, macOS.
 | 1.4 Profiler | done on Linux (Engine panel > Profiler) |
 | 2.2 Visual scripting 2 | done on Linux (mouse gestures and MSVC not yet confirmed). Limits: menu, save and restart nodes in progress; character controllers raise no collision events |
 | 2.4 In-game UI, 2.5 Saves and scene switching | done on Linux as the Lua tables `ui`, `save`, `game`; demo `scenes/mini_game.aescene`. No cursor hide / capture yet |
-| 1.1, 1.2, 1.5, 4.1 | in progress |
+| 1.5 CI and portable scripts | in: `.github/workflows/ci.yml` builds Windows (MSVC) and Linux on every push; first runs being watched |
+| 1.1, 1.2, 4.1 | in progress |
 | everything else | planned |

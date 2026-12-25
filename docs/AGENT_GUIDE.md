@@ -26,7 +26,7 @@ integration; work that violates them is sent back.
 | M2 graphics agent (ADR-0009) | `engine/rhi/**`, `engine/renderer/**`, `shaders/renderer/**`, `shaders/sandbox/**`, `samples/sandbox/**`, `cmake/deps/rhi.cmake`, `cmake/deps/renderer.cmake`; new golden cases + reviewed re-records under `tests/golden/**` for its own features |
 | M2 assets agent (ADR-0009) | `engine/assets/**`, `cmake/deps/assets.cmake`, `content/samples/**` |
 | M2 editor agent (ADR-0009) | `editor/**`, `cmake/deps/editor.cmake` |
-| validation agent | `scripts/provision_validation.ps1`, `C:/Users/paulc/.aether/tools/vvl/**` |
+| validation agent | `scripts/provision_validation.ps1`, `%USERPROFILE%/.aether/tools/vvl/**` |
 
 Never edit another owner's files. If you need something from another module, code against
 its frozen header; if the header is missing something, **work around it inside your module**
@@ -56,7 +56,7 @@ All builds go through the wrapper (it imports the MSVC environment; `cl.exe` is 
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset wip-<module> -Reconfigure   # after any CMakeLists change
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset wip-<module> -Target aether.<module>
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset wip-<module> -Target test.<module>
-C:/Users/paulc/.aether/build/wip-<module>/bin/test.<module>.exe
+%USERPROFILE%/.aether/build/wip-<module>/bin/test.<module>.exe
 ```
 
 - Use **only your preset** (`wip-core-rhi`, `wip-scene`, `wip-assets`, `wip-renderer`, `wip-physics`,

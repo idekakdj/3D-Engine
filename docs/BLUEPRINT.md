@@ -563,7 +563,7 @@ until it builds and its acceptance check passes.
 ## ADR-0001 — Fable 5 review resolution (authoritative amendments)
 
 **Build environment**
-- **Out-of-OneDrive build:** `CMakePresets.json` sets `binaryDir` = `C:/Users/paulc/.aether/build/${presetName}` and `FETCHCONTENT_BASE_DIR` = `C:/Users/paulc/.aether/deps`. Source stays in the OneDrive repo; nothing generated is written there. `.gitignore` excludes `build/`, `desktop.ini`, `*.user`.
+- **Out-of-OneDrive build:** `CMakePresets.json` sets `binaryDir` = `%USERPROFILE%/.aether/build/${presetName}` and `FETCHCONTENT_BASE_DIR` = `%USERPROFILE%/.aether/deps`. Source stays in the OneDrive repo; nothing generated is written there. `.gitignore` excludes `build/`, `desktop.ini`, `*.user`.
 - **MSVC activation:** all builds go through `scripts/build.ps1` (imports `vcvars64.bat` env, then runs the bundled CMake+Ninja). Agents never assume `cl.exe` is on PATH. Orchestrator is the build authority; breadth agents author to contract and do **not** run global builds (avoids concurrent-Ninja thrash on the shared `binaryDir`).
 - **Python:** confirmed present (3.14.2) → glslang FetchContent configure works. glslang fetched with `ENABLE_OPT=OFF`, `ENABLE_HLSL=OFF`, tests/examples off (drops SPIRV-Tools, cuts build time). shaderc/DXC deferred.
 
@@ -662,7 +662,7 @@ critical path personally".
 11. **Real Vulkan validation.** Reversing the review's advice not to build validation layers from source:
     with 22 cores the one-off build is affordable, and correctness of a hand-written Vulkan backend is
     unverifiable without it. `scripts/provision_validation.ps1` builds `VK_LAYER_KHRONOS_validation`
-    (tag `vulkan-sdk-1.4.328.0`) into `C:/Users/paulc/.aether/tools/vvl`; `scripts/run.ps1` enables it
+    (tag `vulkan-sdk-1.4.328.0`) into `%USERPROFILE%/.aether/tools/vvl`; `scripts/run.ps1` enables it
     automatically. M0 acceptance is again "validation-clean" once provisioned.
 12. **Dependency smoke test.** Before fan-out, every dependency block is compiled and executed once in an
     isolated project (volk init, VMA impl, glslang compile, ImGui context, GLFW init, EnTT+json, cgltf+stb,
