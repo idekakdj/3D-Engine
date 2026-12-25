@@ -47,6 +47,10 @@ aether_add_module(editor
         aether_imguizmo
         nlohmann_json::nlohmann_json
         aether_stb) # thumbnail image decoding (stb_image's implementation is in aether.assets)
+if(TARGET aether.audio) # AudioSource inspector section + preview
+    target_link_libraries(aether.editor PRIVATE aether::audio)
+    target_compile_definitions(aether.editor PRIVATE AE_WITH_AUDIO=1)
+endif()
 
 add_executable(aether-editor app/main.cpp)
 target_link_libraries(aether-editor PRIVATE aether::editor aether::runtime) # projects / workspace (ADR-0013)

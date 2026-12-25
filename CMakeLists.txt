@@ -77,7 +77,7 @@ endif()
 # ---------------------------------------------------------------------------
 # Engine modules (layer order), then apps, then samples.
 # ---------------------------------------------------------------------------
-set(AE_ENGINE_MODULES core rhi renderer scene assets physics animation scripting gameplay)
+set(AE_ENGINE_MODULES core rhi renderer scene assets physics animation scripting audio gameplay)
 foreach(m IN LISTS AE_ENGINE_MODULES)
     ae_module_enabled(${m} "engine/${m}" _enabled)
     if(_enabled)

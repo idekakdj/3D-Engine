@@ -23,6 +23,8 @@ Aether bundles the following open-source components. Their full license texts ar
 | Jolt Physics | MIT | physics |
 | Lua | MIT | scripting |
 | sol2 | MIT | Lua bindings |
+| miniaudio | public domain or MIT-0 | audio playback and WAV / FLAC / MP3 decoding |
+| stb_vorbis (bundled with miniaudio) | MIT or public domain | OGG Vorbis decoding |
 
 Microsoft Visual C++ runtime libraries (Windows builds) are redistributed under the Microsoft
 Visual Studio redistribution terms.

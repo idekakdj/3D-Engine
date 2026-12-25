@@ -13,6 +13,9 @@
 #include "editor_app.h"
 
 #include "aether/animation/components.h"
+#if AE_WITH_AUDIO
+#    include "aether/audio/audio_subsystem.h"
+#endif
 #include "aether/editor/material_instance.h"
 #include "aether/editor/multi_edit.h"
 #include "aether/editor/prefab.h"
@@ -535,6 +538,58 @@ void EditorApp::draw_inspector() {
         }
     }
 
+#if AE_WITH_AUDIO
+    // ---- audio ----
+    if (auto* as = w.try_get<audio::AudioSourceComponent>(e);
+        shown(as, std::type_identity<audio::AudioSourceComponent>{})) {
+        const audio::AudioSourceComponent before = *as;
+        bool                              remove = false;
+        if (component_header("Audio Source", &remove)) {
+            with("Audio clip").drag(input_text("Clip##audio", as->clip));
+            if (ImGui::BeginDragDropTarget()) {
+                if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("AE_ASSET_PATH")) {
+                    as->clip = static_cast<const char*>(pl->Data);
+                    defer_commit("Audio clip");
+                }
+                ImGui::EndDragDropTarget();
+            }
+            with("Volume").drag(ImGui::DragFloat("Volume##audio", &as->volume, 0.01f, 0.0f, 4.0f));
+            with("Pitch").drag(ImGui::DragFloat("Pitch##audio", &as->pitch, 0.01f, 0.1f, 4.0f));
+            with("Loop").toggle(ImGui::Checkbox("Loop##audio", &as->loop));
+            with("Play on start").toggle(ImGui::Checkbox("Play on start", &as->play_on_start));
+            with("Spatial").toggle(ImGui::Checkbox("Spatial (3D)", &as->spatial));
+            if (as->spatial) {
+                with("Min distance").drag(ImGui::DragFloat("Min distance##audio", &as->min_distance, 0.05f, 0.0f, 1000.0f));
+                with("Max distance").drag(ImGui::DragFloat("Max distance##audio", &as->max_distance, 0.2f, 0.0f, 10000.0f));
+            }
+            int group = static_cast<int>(as->group);
+            if (with("Audio group").toggle(ImGui::Combo("Group##audio", &group, "master\0music\0sfx\0ui\0"))) {
+                as->group = static_cast<audio::AudioGroup>(group);
+            }
+            if (auto* sys = find_subsystem<audio::AudioSubsystem>(); sys != nullptr) {
+                if (ImGui::Button("Preview##audio")) {
+                    sys->preview(*as);
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Stop##audio")) {
+                    sys->stop_preview();
+                }
+            }
+        }
+        if (multi) {
+            propagate_fields(w, before, *as, others, &audio::AudioSourceComponent::clip,
+                             &audio::AudioSourceComponent::volume, &audio::AudioSourceComponent::pitch,
+                             &audio::AudioSourceComponent::loop, &audio::AudioSourceComponent::play_on_start,
+                             &audio::AudioSourceComponent::spatial, &audio::AudioSourceComponent::min_distance,
+                             &audio::AudioSourceComponent::max_distance, &audio::AudioSourceComponent::group);
+        }
+        if (remove) {
+            remove_all<audio::AudioSourceComponent>(w, sel);
+            defer_commit("Remove Audio Source");
+        }
+    }
+#endif
+
     // ---- script (single selection) ----
     if (auto* sc = w.try_get<scripting::ScriptComponent>(e); sc != nullptr && !multi) {
         bool remove = false;
@@ -730,6 +785,10 @@ void EditorApp::draw_inspector() {
              [&](Entity x) { w.add<CharacterControllerComponent>(x); });
         ImGui::Separator();
         item("Script", std::type_identity<scripting::ScriptComponent>{}, [&](Entity x) { w.add<scripting::ScriptComponent>(x); });
+#if AE_WITH_AUDIO
+        item("Audio Source", std::type_identity<audio::AudioSourceComponent>{},
+             [&](Entity x) { w.add<audio::AudioSourceComponent>(x); });
+#endif
         ImGui::EndPopup();
     }
     finish();
