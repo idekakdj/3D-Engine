@@ -1546,3 +1546,14 @@ variable all worked. Fixes:
   `__gt(key)` on each exec wire (`ScriptVM::set_graph_trace`). Closed, nothing is emitted. Handlers that
   *On Start* registered before the window opened keep their untraced code until the next Play.
 * Demo: `content/scenes/catch_the_balls.aescene`.
+
+**ADR-0019 — instanced secondary views and skipping unchanged work (2026-12-25).**
+* Cascades, spot / point shadow faces and GI / reflection capture faces draw each (mesh, pipeline, arena)
+  once per view with `instance_count > 1`. `AE_PASS_INSTANCE_LIST` makes `mesh.vert` map
+  `gl_InstanceIndex` through `FrameData::draw_instances`; materials are per instance and never split a
+  batch. If the list cannot be allocated, views fall back to one draw per instance.
+* `shadow_caching`: a spot / point map is kept while the hash of its views and of every caster in range
+  is unchanged; skinned casters always redraw. GI and real-time reflections drop to
+  `gi_idle_probes_per_frame` / `reflection_idle_interval` after `gi_converge_refreshes` /
+  `reflection_converge_captures` (16) unchanged refreshes; any change restores the full rate. Fewer
+  refreshes changed the GI golden. Stats: `shadow_maps_rendered`, `shadow_maps_cached`.
