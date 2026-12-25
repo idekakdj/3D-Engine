@@ -11,6 +11,7 @@
 #include "aether/gameplay/asset_hot_reload.h"
 #include "aether/gameplay/component_codecs.h"
 #include "aether/gameplay/fixed_step.h"
+#include "aether/gameplay/game_subsystem.h"
 #include "aether/gameplay/input_subsystem.h"
 #include "aether/gameplay/render_bridge.h"
 #include "aether/physics/components.h"
@@ -34,6 +35,7 @@
 #endif
 #include "app_identity.h"
 #include "audio_lua_bindings.h"
+#include "game_lua_bindings.h"
 #include "lua_bindings.h"
 
 #include <imgui.h>
@@ -88,6 +90,7 @@ struct Application::Impl {
     InputSubsystem*            input_sys   = nullptr;
     physics::PhysicsSubsystem* physics_sys = nullptr;
     RenderBridgeSubsystem*     bridge_sys  = nullptr;
+    GameSubsystem*             game_sys    = nullptr; // ui / save / game
 #if AE_WITH_SCRIPTING
     scripting::ScriptingSubsystem* scripting_sys = nullptr;
 #endif
@@ -264,6 +267,7 @@ Result<void> Application::initialize() {
     // ---- default engine ---------------------------------------------------------------------------
     if (s.desc.default_subsystems) {
         s.input_sys = &add_subsystem<InputSubsystem>(SubsystemKind::Engine);
+        s.game_sys  = &add_subsystem<GameSubsystem>(SubsystemKind::Engine, *this); // before scripting
         add_subsystem<AnimationAssetBinder>(SubsystemKind::Engine, s.assets.get());
         s.physics_sys = &add_subsystem<physics::PhysicsSubsystem>(SubsystemKind::Simulation);
 #if AE_WITH_AUDIO
@@ -278,6 +282,7 @@ Result<void> Application::initialize() {
         s.scripting_sys = &add_subsystem<scripting::ScriptingSubsystem>(SubsystemKind::Simulation, sc);
         s.scripting_sys->add_binding_registrar([&s](scripting::ScriptVM& vm) {
             register_gameplay_lua_bindings(vm, LuaBindingContext{ s.physics_sys, s.input_sys });
+            register_game_lua_bindings(vm, s.game_sys);
 #    if AE_WITH_AUDIO
             register_audio_lua_bindings(vm, s.audio_sys);
 #    endif
@@ -385,6 +390,13 @@ int Application::run() {
             break;
         }
 
+        if (s.game_sys != nullptr) {
+            s.game_sys->apply_pending(); // scene change / quit requested by scripts
+            if (s.exit_requested) {
+                break;
+            }
+        }
+
         // ---- time ----
         const f64 now       = now_seconds();
         const f32 raw       = static_cast<f32>(now - last);
@@ -397,13 +409,16 @@ int Application::run() {
             s.time.fps_smoothed = s.time.fps_smoothed <= 0.0f ? fps : s.time.fps_smoothed * 0.95f + fps * 0.05f;
         }
         FrameContext frame_ctx{ &s.engine, s.time };
+        FrameContext sim_ctx = frame_ctx; // game.time_scale applies to the simulation only
+        const f32    time_scale = s.game_sys != nullptr ? s.game_sys->time_scale() : 1.0f;
+        sim_ctx.time.delta *= time_scale;
 
         for (ISubsystem* sub : s.raw) {
             sub->on_begin_frame(frame_ctx);
         }
 
         // ---- fixed steps ----
-        u32 steps = s.accumulator.advance(s.simulation ? s.time.delta : 0.0f);
+        u32 steps = s.accumulator.advance(s.simulation ? sim_ctx.time.delta : 0.0f);
         if (!s.simulation && s.step_once) {
             steps = 1;
         }
@@ -432,7 +447,7 @@ int Application::run() {
             if (e.kind == SubsystemKind::Simulation && !s.simulation) {
                 continue;
             }
-            e.subsystem->on_update(frame_ctx);
+            e.subsystem->on_update(e.kind == SubsystemKind::Simulation ? sim_ctx : frame_ctx);
         }
         if (s.physics_sys != nullptr) {
             s.physics_sys->set_interpolation_alpha(s.simulation ? s.accumulator.alpha() : 1.0f);
@@ -453,6 +468,9 @@ int Application::run() {
         if (s.imgui) {
             rhi::imgui_new_frame();
             on_imgui();
+            if (s.game_sys != nullptr) {
+                s.game_sys->draw_overlay();
+            }
         }
 
         // ---- render scene ----
@@ -499,6 +517,7 @@ int Application::run() {
     s.input_sys   = nullptr;
     s.physics_sys = nullptr;
     s.bridge_sys  = nullptr;
+    s.game_sys    = nullptr;
 #if AE_WITH_SCRIPTING
     s.scripting_sys = nullptr;
 #endif

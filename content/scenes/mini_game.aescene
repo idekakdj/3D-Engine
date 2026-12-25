@@ -1,0 +1,891 @@
+{
+  "format": "aether.scene",
+  "version": 1,
+  "kind": "scene",
+  "entities": [
+    {
+      "uuid": "e002322a9adb3628",
+      "components": {
+        "Name": {
+          "name": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            13.0,
+            10.0
+          ],
+          "rotation": [
+            -0.450531,
+            -0.0,
+            -0.0,
+            0.892761
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Camera": {
+          "fov_y_deg": 50.0,
+          "near_z": 0.1,
+          "far_z": 200.0,
+          "primary": true
+        }
+      }
+    },
+    {
+      "uuid": "244c82fcad1c223c",
+      "components": {
+        "Name": {
+          "name": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -0.440377,
+            0.266729,
+            0.13885,
+            0.845957
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Directional",
+          "color": [
+            1.0,
+            0.95,
+            0.88
+          ],
+          "intensity": 2.6,
+          "range": 10.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "uuid": "d3e21b5c3f227f60",
+      "components": {
+        "Name": {
+          "name": "Warm Lamp"
+        },
+        "Transform": {
+          "position": [
+            -6.0,
+            3.0,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Point",
+          "color": [
+            1.0,
+            0.55,
+            0.25
+          ],
+          "intensity": 14.0,
+          "range": 10.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "uuid": "ae3bce4ee3293d3f",
+      "components": {
+        "Name": {
+          "name": "Cool Lamp"
+        },
+        "Transform": {
+          "position": [
+            6.0,
+            3.0,
+            3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Point",
+          "color": [
+            0.35,
+            0.6,
+            1.0
+          ],
+          "intensity": 14.0,
+          "range": 10.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "uuid": "e39f2468f05de60d",
+      "components": {
+        "Name": {
+          "name": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6,
+            1.0,
+            1.2
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "33b10daa37b0966582d2f15a68c204b8",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "48fcb9c101b4a344",
+      "components": {
+        "Name": {
+          "name": "Wall North"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.4,
+            -6.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            16.4,
+            0.8,
+            0.3
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "c60cb23e63223893b144842abd91e230",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "35e731f3ff979c76",
+      "components": {
+        "Name": {
+          "name": "Wall South"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.2,
+            6.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            16.4,
+            0.4,
+            0.3
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "c60cb23e63223893b144842abd91e230",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "7e27ba546bc63abc",
+      "components": {
+        "Name": {
+          "name": "Wall West"
+        },
+        "Transform": {
+          "position": [
+            -8.1,
+            0.4,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3,
+            0.8,
+            12.2
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "c60cb23e63223893b144842abd91e230",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "36663ec78c489224",
+      "components": {
+        "Name": {
+          "name": "Wall East"
+        },
+        "Transform": {
+          "position": [
+            8.1,
+            0.4,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3,
+            0.8,
+            12.2
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "c60cb23e63223893b144842abd91e230",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "484e90d55a03c390",
+      "components": {
+        "Name": {
+          "name": "Player"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "a3dda6cfaa172e2ae744affcda30bbbb",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/player.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "76423a862ac3509b",
+      "components": {
+        "Name": {
+          "name": "Coin 1"
+        },
+        "Transform": {
+          "position": [
+            3.0,
+            0.65,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "7ddd8a60162b79a8",
+      "components": {
+        "Name": {
+          "name": "Coin 2"
+        },
+        "Transform": {
+          "position": [
+            5.5,
+            0.65,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "8f5029ebd72911c7",
+      "components": {
+        "Name": {
+          "name": "Coin 3"
+        },
+        "Transform": {
+          "position": [
+            1.5,
+            0.65,
+            -3.8
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "96e5056f192af847",
+      "components": {
+        "Name": {
+          "name": "Coin 4"
+        },
+        "Transform": {
+          "position": [
+            -3.5,
+            0.65,
+            -3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "552ab6da1de9469c",
+      "components": {
+        "Name": {
+          "name": "Coin 5"
+        },
+        "Transform": {
+          "position": [
+            -6.0,
+            0.65,
+            0.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "206526c8a2aa3757",
+      "components": {
+        "Name": {
+          "name": "Coin 6"
+        },
+        "Transform": {
+          "position": [
+            -3.0,
+            0.65,
+            3.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "63af173dfce811ae",
+      "components": {
+        "Name": {
+          "name": "Coin 7"
+        },
+        "Transform": {
+          "position": [
+            1.0,
+            0.65,
+            3.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "43316eb55789d3a6",
+      "components": {
+        "Name": {
+          "name": "Coin 8"
+        },
+        "Transform": {
+          "position": [
+            5.5,
+            0.65,
+            2.8
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.95,
+            0.95,
+            0.24
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Script": {
+          "script": "mini_game/coin.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    },
+    {
+      "uuid": "3b28ff534e5f5e27",
+      "components": {
+        "Name": {
+          "name": "Game"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Script": {
+          "script": "mini_game/game.lua",
+          "enabled": true,
+          "properties": []
+        }
+      }
+    }
+  ]
+}
