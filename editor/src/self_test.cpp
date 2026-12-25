@@ -3,7 +3,7 @@
 // instantiate a model, attach a script; M2: multi-select + group transform + undo, snapping,
 // multi-edit, selection duplicate/delete/reparent, prefab create/instantiate/revert, asset
 // drag-and-drop, material instance edit + undo, async GPU picking with CPU fallback, animation
-// view; thumbnails of images / models / prefabs / scenes; projects) with the real UI running, then exits 0 on
+// view; thumbnails of images / models / prefabs / scenes; projects; game flow) with the real UI running, then exits 0 on
 // success.
 // Used for headless verification (Xvfb + llvmpipe) and CI.
 #include "editor_app.h"
@@ -16,6 +16,7 @@
 #include "aether/editor/material_instance.h"
 #include "aether/editor/multi_edit.h"
 #include "aether/editor/prefab.h"
+#include "aether/gameplay/game_subsystem.h"
 #include "aether/gameplay/procedural_mesh.h"
 #include "aether/gameplay/render_bridge.h"
 #include "aether/gameplay/components.h"
@@ -684,7 +685,58 @@ void EditorApp::self_test_tick() {
         next();
         break;
     }
-    case 27: { // final checks
+    case 27: { // game flow in Play: time scale, restart / load_scene / quit; Stop restores the edited world
+        const std::filesystem::path other = content_root() / "scenes" / "_selftest_flow.aescene";
+        auto*                       game  = find_subsystem<gameplay::GameSubsystem>();
+        auto                        lua   = [&](const char* code) {
+            auto* scripting = find_subsystem<scripting::ScriptingSubsystem>();
+            check(scripting != nullptr && scripting->vm() != nullptr && scripting->vm()->run_string(code).has_value(),
+                  std::format("script call {}", code));
+        };
+        const Entity box    = scene::find_by_name(w, "Flow Box");
+        const f32    height = box != kNullEntity ? scene::world_position(w, box).y : -999.0f;
+        if (self_test_frame_ == 3) {
+            new_scene();
+            w.create("Flow Target");
+            check(save_scene(other), "save the scene to switch to");
+            new_scene(); // unsaved: restart() has to come from the play snapshot
+            const Entity e = create_entity(CreateKind::Cube);
+            w.get<NameComponent>(e).name = "Flow Box";
+            scene::set_local_position(w, e, Vec3(0.0f, 50.0f, 0.0f));
+            w.add<physics::RigidBodyComponent>(e);
+            w.add<physics::ColliderComponent>(e, physics::ColliderComponent::box(Vec3(0.5f)));
+            self_test_count_ = w.entity_count();
+            play();
+            lua("game.time_scale(0)");
+        } else if (self_test_frame_ == 6) {
+            self_test_value_ = height;
+        } else if (self_test_frame_ == 16) {
+            check(std::abs(height - self_test_value_) < 1e-4f, "time_scale(0) freezes the simulation");
+            lua("game.time_scale(1)");
+        } else if (self_test_frame_ == 30) {
+            check(height < self_test_value_ - 0.01f, "time_scale(1) resumes it");
+            self_test_value_ = height;
+            lua("game.time_scale(0.01); game.restart()");
+        } else if (self_test_frame_ == 33) {
+            check(height > self_test_value_ && game != nullptr && game->time_scale() == 1.0f,
+                  "restart() reloads the edited (unsaved) scene at normal speed");
+            lua("game.load_scene('scenes/_selftest_flow.aescene')");
+        } else if (self_test_frame_ == 36) {
+            check(scene::find_by_name(w, "Flow Target") != kNullEntity && box == kNullEntity, "load_scene switched");
+            check(play_state_ == PlayState::Playing, "still playing after load_scene");
+            lua("game.quit()");
+        } else if (self_test_frame_ == 39) {
+            check(play_state_ == PlayState::Edit, "quit() stops Play");
+            check(w.entity_count() == self_test_count_ && std::abs(height - 50.0f) < 1e-4f &&
+                      scene::find_by_name(w, "Flow Target") == kNullEntity,
+                  "Stop restored the world being edited");
+            std::error_code ec;
+            std::filesystem::remove(other, ec);
+            next();
+        }
+        break;
+    }
+    case 28: { // final checks
         auto* bridge = find_subsystem<gameplay::RenderBridgeSubsystem>();
         check(bridge != nullptr && bridge->last_stats().instances >= 2, "the viewport renders the scene");
         check(viewport_.texture.is_valid(), "viewport render target exists");

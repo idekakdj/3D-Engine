@@ -51,6 +51,10 @@ aether_add_module(gameplay
         src/asset_hot_reload.cpp
         src/lua_bindings.cpp
         src/audio_lua_bindings.cpp
+        src/game_lua_bindings.cpp
+        src/game_subsystem.cpp
+        src/game_ui.cpp
+        src/save_game.cpp
         src/imgui_panels.cpp
     PUBLIC_DEPS
         aether::core
@@ -71,7 +75,8 @@ aether_add_test(gameplay
     tests/test_scene_instantiation.cpp
     tests/test_component_codecs.cpp
     tests/test_camera_controller.cpp
-    tests/test_audio_lua.cpp)
+    tests/test_audio_lua.cpp
+    tests/test_game.cpp)
 
 if(TARGET test.gameplay)
     # Tests build physics components / query the private test seams.

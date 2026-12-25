@@ -214,3 +214,70 @@ Demo graphs in `graphs/`: `spin_and_hop.aegraph` (the *Graph Cube*) and
 2. A *For Loop* drops three copies of `Ball` into the `Goal` sensor. Each one scores and plays
    `sounds/coin.wav`; three win and turn the goal's light green. **R** drops more.
 3. Select `Goal` and open its graph while playing to watch the wires light up.
+
+
+## Game UI (`ui`)
+
+Immediate mode: call these from `on_update` every frame for as long as the element should show.
+(Calls made from `on_fixed_update` or event handlers that run outside the update are not drawn.)
+The player draws over the whole window; the editor draws inside the Viewport while playing.
+
+Layouts use a **virtual resolution of 1080 lines**, so they scale with the window; the width
+follows the aspect ratio (`ui.size()` returns both, 1920 × 1080 at 16:9). `anchor` picks a point of
+the screen (`"top_left"` (default), `"top"`, `"top_right"`, `"left"`, `"center"`, `"right"`,
+`"bottom_left"`, `"bottom"`, `"bottom_right"`) and the same point of the element sits on it.
+`x` moves right and `y` moves down from there, so `bottom_right` usually takes negative offsets.
+Elements are drawn in call order.
+
+| Call | |
+|---|---|
+| `ui.text(text [, opts])` | Text (or a number) with a drop shadow. `size` is the font height (36). |
+| `ui.rect(opts)` | Filled rectangle (100 × 100, white). |
+| `ui.panel(opts)` | Rounded dark backdrop (400 × 300). |
+| `ui.bar(value [, opts])` | Progress bar, `value` 0..1 (320 × 24). `color` fills, `background` is the rest. |
+| `ui.image(path [, opts])` | A texture from `content/` (PNG, JPG). `size` defaults to the image's; `color` tints. |
+| `ui.button(label [, opts])` | Returns `true` once when clicked (pressed and released on it). |
+| `ui.size()` | Virtual width and height. |
+
+`opts`: `anchor`, `x`, `y`, `size` (`{w, h}` or a `Vec2`; for `ui.text` a number), `font_size`
+(button label, 36), `color`, `text_color` (button), `background` (bar), `align`
+(`"left" "center" "right"`: which side of a text sits on the anchor point, or where a button's label
+goes) and `shadow` (true). Colours are `{r, g, b [, a]}` in 0..1, a `Vec3` or a `Vec4`.
+
+Wrong types and non-finite numbers are script errors. Text is cut at 512 bytes, and elements past
+1024 in one frame are dropped with one warning. There is no mouse capture or cursor hiding yet.
+
+## Save games (`save`)
+
+A key/value store in memory that survives scene changes, written to and read from named slots.
+
+| Call | |
+|---|---|
+| `save.set(key, value)` | Booleans, numbers, strings, `Vec3`, and (nested) tables of those. `nil` removes the key. |
+| `save.get(key [, default])` | A copy of the value, else `default`. |
+| `save.has(key)` / `save.delete(key)` | |
+| `save.write(slot)` | Writes the whole store to the slot. Returns `false` (with a warning) if it cannot. |
+| `save.read(slot)` | Replaces the store with the slot's. Returns `true`, or `nil` if the slot is missing or corrupt (the store is then unchanged). |
+| `save.slots()` / `save.erase(slot)` | Sorted slot names; delete a slot's file. |
+
+Files are versioned JSON, replaced atomically, in `<Documents>/Aether Saves/<game name>/<slot>.json`
+(the `AETHER_SAVE_DIR` environment variable replaces `<Documents>/Aether Saves`), never next to the
+game, so an exported game works from a read-only folder. Slot names keep letters, digits, space,
+`_` and `-` (others become `_`, at most 64). Limits: 4096 keys, 64 KiB per string, 4 MiB per file.
+In the editor each Play starts with an empty store.
+
+## Game flow (`game`)
+
+| Call | |
+|---|---|
+| `game.load_scene(path)` | Switch to a scene (`"scenes/level2.aescene"`) before the next frame. Physics, scripts and sounds of the old scene are shut down. A missing scene is a script error. |
+| `game.restart()` | Reload the running scene. |
+| `game.quit()` | The player exits; the editor stops Play. |
+| `game.time_scale([x])` | Sets (0..10) and returns the simulation speed. 0 pauses physics, animation and timers; `on_update` still runs with `dt` 0, so menus keep working. Sounds are not affected. Reset to 1 by every scene change. |
+| `game.name()` | The project's name. |
+
+In the editor, `load_scene` never touches the scene being edited: Stop restores it as usual, and
+`restart()` restarts from the edited (even unsaved) version.
+
+`scenes/mini_game.aescene` with `scripts/mini_game/` is a small complete example:
+`aether-player --scene scenes/mini_game.aescene`.

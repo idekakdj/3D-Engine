@@ -1,8 +1,10 @@
 // player.cpp — the runtime player application (see aether/runtime/player.h).
 #include "aether/runtime/player.h"
+#include "aether/runtime/workspace.h"
 
 #include "aether/core/log.h"
 #include "aether/gameplay/camera_controller.h"
+#include "aether/gameplay/game_subsystem.h"
 #include "aether/gameplay/input_subsystem.h"
 #include "aether/gameplay/render_bridge.h"
 #include "aether/physics/components.h"
@@ -30,6 +32,11 @@ PlayerApp::~PlayerApp() = default;
 
 Result<void> PlayerApp::on_init() {
     const ProjectDesc& p = options_.project;
+
+    if (auto* game = find_subsystem<GameSubsystem>()) {
+        game->set_name(p.name);
+        game->set_save_base(documents_dir() / "Aether Saves"); // never the (read-only) game folder
+    }
 
     // ---- input ----------------------------------------------------------------------------------
     auto* input = find_subsystem<InputSubsystem>();

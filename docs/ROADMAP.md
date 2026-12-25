@@ -69,6 +69,7 @@ animation graph editor, consoles, macOS.
 | 2.1 Audio | done on Linux (WAV, FLAC, MP3, OGG); audible output on Windows not yet confirmed |
 | 1.3 Flicker watch | done; a real presentation bug found and fixed; waiting for the owner's Arc run |
 | 1.4 Profiler | done on Linux (Engine panel > Profiler) |
-| 2.2 Visual scripting 2 | done on Linux (mouse gestures and MSVC not yet confirmed). Limits: no quit / restart nodes until 2.5 lands; character controllers raise no collision events |
-| 1.1, 1.2, 1.5, 2.4, 2.5 | in progress |
+| 2.2 Visual scripting 2 | done on Linux (mouse gestures and MSVC not yet confirmed). Limits: menu, save and restart nodes in progress; character controllers raise no collision events |
+| 2.4 In-game UI, 2.5 Saves and scene switching | done on Linux as the Lua tables `ui`, `save`, `game`; demo `scenes/mini_game.aescene`. No cursor hide / capture yet |
+| 1.1, 1.2, 1.5, 4.1 | in progress |
 | everything else | planned |

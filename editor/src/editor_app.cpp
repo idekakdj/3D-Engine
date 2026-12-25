@@ -11,6 +11,7 @@
 #include "aether/editor/console.h"
 #include "aether/editor/material_instance.h"
 #include "aether/editor/prefab.h"
+#include "aether/gameplay/game_subsystem.h"
 #include "aether/gameplay/components.h"
 #include "aether/gameplay/debug_ui.h"
 #include "aether/gameplay/render_bridge.h"
@@ -92,6 +93,15 @@ Result<void> EditorApp::on_init() {
         if (!open_scene(scene_path_)) {
             history_.mark_clean(world());
         }
+    }
+    if (auto* game = find_subsystem<gameplay::GameSubsystem>()) {
+        // The game UI is drawn inside the Viewport only (draw_viewport), and game.quit() stops Play.
+        game->set_overlay_enabled(false);
+        game->set_quit_handler([this] { stop(); });
+        if (!options_.project_name.empty()) {
+            game->set_name(options_.project_name);
+        }
+        game->set_save_base(runtime::documents_dir() / "Aether Saves");
     }
     set_editor_camera(Vec3(6.0f, 5.0f, 10.0f), Vec3(0.0f, 0.5f, 0.0f));
     if (!options_.select.empty()) {
@@ -812,6 +822,9 @@ void EditorApp::play() {
         return;
     }
     play_snapshot_ = std::move(*snap);
+    if (auto* game = find_subsystem<gameplay::GameSubsystem>()) {
+        game->begin_session(scene_path_, play_snapshot_);
+    }
     play_state_    = PlayState::Playing;
     set_simulation_enabled(true);
     AE_LOG_INFO("Editor", "play");
@@ -823,6 +836,9 @@ void EditorApp::stop() {
     }
     set_simulation_enabled(false);
     play_state_ = PlayState::Edit;
+    if (auto* game = find_subsystem<gameplay::GameSubsystem>()) {
+        game->end_session();
+    }
     restore_snapshot(play_snapshot_);
     play_snapshot_.clear();
     history_.mark_clean(world());

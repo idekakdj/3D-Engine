@@ -2,6 +2,7 @@
 // box select, asset drops and the group transform gizmo.
 #include "editor_app.h"
 
+#include "aether/gameplay/game_subsystem.h"
 #include "aether/scene/components.h"
 #include "aether/scene/id.h"
 #include "aether/scene/transform_utils.h"
@@ -92,12 +93,19 @@ void EditorApp::draw_viewport() {
     const char* hint = play_state_ == PlayState::Edit
                            ? "RMB + WASD/QE: fly   Wheel: dolly   LMB: select (Ctrl toggle, Shift add, drag: box)   W/E/R: gizmo   F: focus"
                            : "Playing - Ctrl+P / Stop to return to editing (changes are discarded)";
-    dl->AddText(ImVec2(origin.x + 8.0f, origin.y + viewport_size_.y - 22.0f), IM_COL32(220, 220, 220, 180), hint);
+    auto*      game    = find_subsystem<gameplay::GameSubsystem>();
+    const bool game_ui = game != nullptr && play_state_ != PlayState::Edit && game->has_ui();
+    if (!game_ui) { // the game's own UI owns the image while it shows one
+        dl->AddText(ImVec2(origin.x + 8.0f, origin.y + viewport_size_.y - 22.0f), IM_COL32(220, 220, 220, 180), hint);
+    }
     const usize count = selection_.size();
     if (count > 0 || !last_pick_source_.empty()) {
         const std::string info = std::format("{} selected   pick: {}{}", count, last_pick_source_.empty() ? "-" : last_pick_source_,
                                              pick_tracker_.gpu_available() ? "" : " (GPU picking unavailable)");
         dl->AddText(ImVec2(origin.x + 8.0f, origin.y + 6.0f), IM_COL32(220, 220, 220, 160), info.c_str());
+    }
+    if (game != nullptr && play_state_ != PlayState::Edit) {
+        game->draw(dl, viewport_min_, viewport_size_, viewport_hovered_);
     }
     ImGui::End();
 }
