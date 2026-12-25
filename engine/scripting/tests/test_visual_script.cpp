@@ -992,3 +992,36 @@ TEST_CASE("visual script: a debug build records the wires that ran") {
     CHECK(vm.instance_state(e) == ScriptInstanceState::Running);
     CHECK(vm.error_count() == 0);
 }
+
+TEST_CASE("visual script: the shipped demo graphs compile, and the ball game scores and wins") {
+    for (const char* file : { "catch_the_balls.aegraph", "spin_and_hop.aegraph" }) {
+        const auto g = load_graph(paths::content_dir() / "scripts" / "graphs" / file);
+        REQUIRE(g);
+        CHECK(compile_graph_to_lua(*g).ok());
+    }
+    const auto g = load_graph(paths::content_dir() / "scripts" / "graphs" / "catch_the_balls.aegraph");
+    ScriptFixture f;
+    f.write("catch.aegraph", graph_to_json(*g));
+    ScriptVM&    vm = f.start();
+    const Entity ball = f.world.create("Ball");
+    const Entity goal = f.spawn("catch.aegraph", "Goal");
+    f.world.add<LightComponent>(goal);
+    vm.update(0.1f);
+    CHECK(f.world.get<TagComponent>(ball).tag == 1u);
+    std::vector<Entity> balls;
+    f.world.registry().view<const NameComponent>().each([&](Entity e, const NameComponent& n) {
+        if (n.name == "Ball" && e != ball) {
+            balls.push_back(e);
+        }
+    });
+    REQUIRE(balls.size() == 3);
+    for (const Entity b : balls) {
+        const ScriptProperty p[] = { { "a", goal }, { "b", b }, { "trigger", true } };
+        vm.emit_event("physics.contact_begin", p);
+        vm.update(0.1f);
+    }
+    CHECK(std::get<f64>(*vm.get_field(goal, "score")) == 3.0);
+    CHECK(f.world.get<LightComponent>(goal).color == Vec3(0.2f, 1.0f, 0.3f));
+    CHECK_FALSE(f.world.valid(balls[0]));
+    CHECK(vm.error_count() == 0);
+}

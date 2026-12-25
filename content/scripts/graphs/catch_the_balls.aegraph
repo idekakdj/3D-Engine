@@ -1,0 +1,695 @@
+{
+  "format": "aether.graph",
+  "version": 1,
+  "variables": [
+    {
+      "name": "score",
+      "type": "number",
+      "value": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "type": "event.start",
+      "pos": [
+        40,
+        80
+      ],
+      "values": {}
+    },
+    {
+      "id": 2,
+      "type": "data.find_entity",
+      "pos": [
+        40,
+        200
+      ],
+      "values": {
+        "name": "Ball"
+      }
+    },
+    {
+      "id": 3,
+      "type": "action.set_tag",
+      "pos": [
+        300,
+        80
+      ],
+      "values": {
+        "tag": 1
+      }
+    },
+    {
+      "id": 4,
+      "type": "flow.for_loop",
+      "pos": [
+        560,
+        80
+      ],
+      "values": {
+        "first": 1,
+        "last": 3
+      }
+    },
+    {
+      "id": 5,
+      "type": "action.clone",
+      "pos": [
+        1340,
+        80
+      ],
+      "values": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "event.key_pressed",
+      "pos": [
+        300,
+        220
+      ],
+      "values": {
+        "key": "r"
+      }
+    },
+    {
+      "id": 7,
+      "type": "data.get_world_position",
+      "pos": [
+        820,
+        420
+      ],
+      "values": {}
+    },
+    {
+      "id": 8,
+      "type": "math.multiply",
+      "pos": [
+        560,
+        240
+      ],
+      "values": {
+        "a": 1,
+        "b": 0.6
+      }
+    },
+    {
+      "id": 9,
+      "type": "math.subtract",
+      "pos": [
+        820,
+        240
+      ],
+      "values": {
+        "a": 0,
+        "b": 1.2
+      }
+    },
+    {
+      "id": 10,
+      "type": "vector.make",
+      "pos": [
+        1080,
+        240
+      ],
+      "values": {
+        "x": 0,
+        "y": 3,
+        "z": 0
+      }
+    },
+    {
+      "id": 11,
+      "type": "vector.add",
+      "pos": [
+        1080,
+        400
+      ],
+      "values": {
+        "a": [
+          0,
+          0,
+          0
+        ],
+        "b": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "event.trigger_enter",
+      "pos": [
+        40,
+        660
+      ],
+      "values": {}
+    },
+    {
+      "id": 21,
+      "type": "data.get_tag",
+      "pos": [
+        40,
+        800
+      ],
+      "values": {}
+    },
+    {
+      "id": 22,
+      "type": "compare.greater",
+      "pos": [
+        300,
+        800
+      ],
+      "values": {
+        "a": 0,
+        "b": 0.5
+      }
+    },
+    {
+      "id": 23,
+      "type": "flow.branch",
+      "pos": [
+        300,
+        660
+      ],
+      "values": {}
+    },
+    {
+      "id": 24,
+      "type": "action.set_variable",
+      "pos": [
+        560,
+        660
+      ],
+      "values": {},
+      "variable": "score"
+    },
+    {
+      "id": 25,
+      "type": "data.get_variable",
+      "pos": [
+        40,
+        920
+      ],
+      "values": {},
+      "variable": "score"
+    },
+    {
+      "id": 26,
+      "type": "math.add",
+      "pos": [
+        300,
+        920
+      ],
+      "values": {
+        "a": 0,
+        "b": 1
+      }
+    },
+    {
+      "id": 27,
+      "type": "action.destroy",
+      "pos": [
+        820,
+        660
+      ],
+      "values": {}
+    },
+    {
+      "id": 28,
+      "type": "action.play_sound",
+      "pos": [
+        1080,
+        660
+      ],
+      "values": {
+        "path": "sounds/coin.wav",
+        "volume": 1
+      }
+    },
+    {
+      "id": 29,
+      "type": "action.print",
+      "pos": [
+        1340,
+        660
+      ],
+      "values": {}
+    },
+    {
+      "id": 30,
+      "type": "text.format_number",
+      "pos": [
+        820,
+        860
+      ],
+      "values": {
+        "value": 0,
+        "decimals": 0
+      }
+    },
+    {
+      "id": 31,
+      "type": "text.join",
+      "pos": [
+        1080,
+        860
+      ],
+      "values": {
+        "a": "Score: "
+      }
+    },
+    {
+      "id": 32,
+      "type": "flow.branch",
+      "pos": [
+        1600,
+        660
+      ],
+      "values": {}
+    },
+    {
+      "id": 33,
+      "type": "compare.greater",
+      "pos": [
+        1340,
+        860
+      ],
+      "values": {
+        "a": 0,
+        "b": 2.5
+      }
+    },
+    {
+      "id": 34,
+      "type": "flow.do_once",
+      "pos": [
+        1860,
+        660
+      ],
+      "values": {}
+    },
+    {
+      "id": 35,
+      "type": "action.set_light_color",
+      "pos": [
+        2120,
+        660
+      ],
+      "values": {
+        "color": [
+          0.2,
+          1,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": 36,
+      "type": "action.print",
+      "pos": [
+        2440,
+        660
+      ],
+      "values": {
+        "value": "You win!"
+      }
+    },
+    {
+      "id": 37,
+      "type": "util.reroute",
+      "pos": [
+        600,
+        820
+      ],
+      "values": {}
+    }
+  ],
+  "links": [
+    {
+      "from": [
+        1,
+        "then"
+      ],
+      "to": [
+        3,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        2,
+        "entity"
+      ],
+      "to": [
+        3,
+        "target"
+      ]
+    },
+    {
+      "from": [
+        3,
+        "then"
+      ],
+      "to": [
+        4,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        6,
+        "then"
+      ],
+      "to": [
+        4,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        4,
+        "body"
+      ],
+      "to": [
+        5,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        2,
+        "entity"
+      ],
+      "to": [
+        5,
+        "source"
+      ]
+    },
+    {
+      "from": [
+        4,
+        "index"
+      ],
+      "to": [
+        8,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        8,
+        "result"
+      ],
+      "to": [
+        9,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        9,
+        "result"
+      ],
+      "to": [
+        10,
+        "x"
+      ]
+    },
+    {
+      "from": [
+        7,
+        "position"
+      ],
+      "to": [
+        11,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        10,
+        "vector"
+      ],
+      "to": [
+        11,
+        "b"
+      ]
+    },
+    {
+      "from": [
+        11,
+        "result"
+      ],
+      "to": [
+        5,
+        "position"
+      ]
+    },
+    {
+      "from": [
+        20,
+        "then"
+      ],
+      "to": [
+        23,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        20,
+        "other"
+      ],
+      "to": [
+        21,
+        "target"
+      ]
+    },
+    {
+      "from": [
+        21,
+        "tag"
+      ],
+      "to": [
+        22,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        22,
+        "result"
+      ],
+      "to": [
+        23,
+        "condition"
+      ]
+    },
+    {
+      "from": [
+        23,
+        "true"
+      ],
+      "to": [
+        24,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        25,
+        "value"
+      ],
+      "to": [
+        26,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        26,
+        "result"
+      ],
+      "to": [
+        24,
+        "value"
+      ]
+    },
+    {
+      "from": [
+        24,
+        "then"
+      ],
+      "to": [
+        27,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        20,
+        "other"
+      ],
+      "to": [
+        37,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        37,
+        "out"
+      ],
+      "to": [
+        27,
+        "target"
+      ]
+    },
+    {
+      "from": [
+        27,
+        "then"
+      ],
+      "to": [
+        28,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        28,
+        "then"
+      ],
+      "to": [
+        29,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        25,
+        "value"
+      ],
+      "to": [
+        30,
+        "value"
+      ]
+    },
+    {
+      "from": [
+        30,
+        "text"
+      ],
+      "to": [
+        31,
+        "b"
+      ]
+    },
+    {
+      "from": [
+        31,
+        "text"
+      ],
+      "to": [
+        29,
+        "value"
+      ]
+    },
+    {
+      "from": [
+        29,
+        "then"
+      ],
+      "to": [
+        32,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        25,
+        "value"
+      ],
+      "to": [
+        33,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        33,
+        "result"
+      ],
+      "to": [
+        32,
+        "condition"
+      ]
+    },
+    {
+      "from": [
+        32,
+        "true"
+      ],
+      "to": [
+        34,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        34,
+        "then"
+      ],
+      "to": [
+        35,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        35,
+        "then"
+      ],
+      "to": [
+        36,
+        "in"
+      ]
+    }
+  ],
+  "comments": [
+    {
+      "id": 1,
+      "pos": [
+        20,
+        20
+      ],
+      "size": [
+        1560,
+        520
+      ],
+      "title": "Drop three balls (copies of the entity named Ball). R drops more."
+    },
+    {
+      "id": 2,
+      "pos": [
+        20,
+        600
+      ],
+      "size": [
+        2660,
+        450
+      ],
+      "title": "Goal: a ball entering this trigger scores; three win"
+    }
+  ]
+}

@@ -142,12 +142,26 @@ error isolation and hot reload.
   `scripts/<entity name>.aegraph` with a starter graph and opens the **Visual Script** window.
   Double-click an `.aegraph` file in the Assets panel to edit it, or press **Edit Graph** in the
   inspector.
-* **Events** (red) start execution: *On Start*, *On Update*, *On Key Pressed / Released*,
-  *On Event* (fired by *Emit Event* from any script) and *Every N Seconds*.
-* **Execution wires** (white) run nodes in order. *Branch*, *Sequence* and *Delay* control the
-  flow. Actions: *Print*, *Set Position*, *Set World Position*, *Move By*, *Rotate*,
-  *Set Scale*, *Set Visible*, *Look At*, *Spawn Entity*, *Destroy Entity*, *Emit Event* and
-  *Set Variable*.
+* **Events** (red) start execution: *On Start*, *On Update*, *On Fixed Update*, *On Destroy*,
+  *On Key Pressed / Released*, *On Mouse Pressed*, *On Event* and *Every N Seconds*.
+  * *Emit Event* fires *On Event* in every script and can carry one **payload** (number, text,
+    entity, ...), read from *On Event*'s `value` (Lua sees `{ value = x }`).
+  * *On Collision Begin / End* and *On Trigger Enter / Exit* give the `other` entity (Begin also
+    the contact `point` and `speed`). They need a physics body. A trigger is a body with
+    *is_sensor*; a static sensor only notices awake (moving) bodies. *End / Exit* also fire when a
+    body is destroyed or falls asleep, so check *Is Valid* before using `other` there. Character
+    controllers do not raise these events.
+* **Execution wires** (white) run nodes in order. Flow nodes: *Branch*, *Sequence*, *Delay*,
+  *For Loop*, *While* (stops after 10000 rounds with a warning), *For Each Child*, *Do Once*,
+  *Gate*, *Flip Flop*, *Retriggerable Delay* and *Cooldown*.
+* **Loop and event outputs** (`index`, `child`, `other`, `value`, raycast results) can only be
+  read on the path that follows from their node, for example inside a loop's `body`. Store them in
+  a variable to use them elsewhere.
+* **Actions:** *Print*, *Set Position / World Position / Scale / Visible / Name / Tag*, *Move By*,
+  *Rotate*, *Look At*, *Set Light Color / Intensity*, *Spawn Entity*, *Clone Entity* (a copy with
+  its components: the way to spawn "prefabs" from a template in the scene), *Destroy Entity*,
+  *Emit Event*, *Set Variable*, *Apply Impulse*, *Set Velocity*, *Raycast* and *Play Sound*
+  (does nothing without the audio module).
 * **Smooth motion:** *Move By Over Time*, *Move To Over Time* and *Rotate Over Time* animate over
   a number of seconds, with optional ease in/out. Their *then* output continues immediately;
   *finished* runs when the motion ends. Chain the *finished* outputs for sequences, such as a hop
@@ -159,13 +173,31 @@ error isolation and hot reload.
   `properties`, so the inspector can override them per entity.
 * **Editing:**
   * Right-click the canvas, or drop a wire on empty space, to add a node. The list is filtered
-    to nodes that fit the wire.
+    to nodes that fit the wire. The palette on the left has a search box.
   * Drag between pins to connect them. Dragging a connected input picks up its wire, and
     Alt+click clears a pin.
-  * Drag empty canvas space (or right-drag) to pan, and use the mouse wheel to zoom.
+  * Drag empty canvas space (or right-drag) to pan, use the mouse wheel to zoom and press **F** to
+    fit the selection (or everything).
+  * **Shift+drag** box-selects. Ctrl/Shift+click toggles a node. Ctrl+A selects all.
+  * Ctrl+C / X / V copy, cut and paste, also between graphs (the clipboard holds JSON text).
+  * **C** puts a comment box around the selected nodes. Drag its title to move it with everything
+    inside, its corner to resize, and double-click the title to rename.
+  * Double-click a wire to add a **Reroute** dot.
   * Del deletes, Ctrl+D duplicates, Ctrl+Z / Ctrl+Y undo and redo, and Ctrl+S saves.
+* **Live view:** while the game plays and this window is open, execution wires glow as they run.
+  If you open the window during play, chains started by *On Start*, events and timers light up
+  from the next Play.
 * **Errors:** nodes with errors are outlined red, with a clickable list below the canvas. A
   graph with errors does not replace the running version.
 * **Generated Lua:** *View > Show generated Lua* shows the code the graph turns into, which is
   handy for learning the Lua API.
 
+Demo graphs in `graphs/`: `spin_and_hop.aegraph` (the *Graph Cube*) and
+`catch_the_balls.aegraph`, a small game. To try the game:
+
+1. Make a box for the goal with a static *Rigid Body* (*is_sensor* on) and a *Collider*, and give
+   it the script `graphs/catch_the_balls.aegraph` (add a *Light* to see it turn green).
+2. Make a small entity named `Ball` with a dynamic *Rigid Body* and a *Collider*, away from the
+   goal. It is the template.
+3. Press Play: a *For Loop* drops three copies into the goal, each scores, three win. **R** drops
+   more. For a sound, put a file at the path in the *Play Sound* node or change the path.
