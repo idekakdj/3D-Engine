@@ -10,6 +10,7 @@ aether_add_module(core
         src/job_system.cpp
         src/input.cpp
         src/window_glfw.cpp
+        src/profiler.cpp
     PUBLIC_DEPS
         glm::glm
     PRIVATE_DEPS

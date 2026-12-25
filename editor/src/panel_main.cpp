@@ -4,6 +4,7 @@
 
 #include "aether/core/input.h"
 #include "aether/editor/prefab.h"
+#include "aether/rhi/device_ext.h"
 #include "aether/scene/components.h"
 #include "aether/scene/hierarchy_utils.h"
 #include "aether/scene/world.h"
@@ -201,6 +202,14 @@ void EditorApp::draw_menu_bar() {
         ImGui::MenuItem("Animation", nullptr, &show_animation_);
         ImGui::MenuItem("Console", nullptr, &show_console_);
         ImGui::MenuItem("Engine stats", nullptr, &show_stats_);
+        bool record_flicker = rhi::flicker_watch(device());
+        if (ImGui::MenuItem("Record flicker", nullptr, &record_flicker)) {
+            rhi::set_flicker_watch(device(), record_flicker);
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Watches every presented image and saves before / flash / after pictures\n"
+                              "to the cache folder (flicker/) when the window flashes. See the Console.");
+        }
         if (ImGui::MenuItem("Reset Layout")) {
             reset_layout_ = true;
             show_assets_ = show_material_ = show_animation_ = show_console_ = show_stats_ = true;

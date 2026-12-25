@@ -18,7 +18,7 @@
 #include <imgui_internal.h>
 
 #include <cstdlib>
-
+#include <format>
 #include <string>
 #include <unordered_set>
 
@@ -145,6 +145,9 @@ void imgui_render(CommandList& cmd) {
         for (const ImTextureData* t : *dd->Textures) {
             if (t->Status == ImTextureStatus_WantCreate) {
                 AE_LOG_INFO("ImGui", "UI texture #{} created ({}x{})", t->UniqueID, t->Width, t->Height);
+                if (g_bridge.device != nullptr) {
+                    g_bridge.device->note_event(std::format("UI texture #{} created {}x{}", t->UniqueID, t->Width, t->Height));
+                }
             }
         }
     }

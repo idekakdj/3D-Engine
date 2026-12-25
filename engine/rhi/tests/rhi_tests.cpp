@@ -3,10 +3,12 @@
 
 #include "aether/core/paths.h"
 #include "aether/core/paths_ext.h"
+#include "aether/rhi/flicker.h"
 #include "aether/rhi/shader_compiler.h"
 #include "resource_pool.h"
 #include "vk_convert.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -183,6 +185,8 @@ TEST_CASE("ResourceState -> sync2 mapping") {
     CHECK(texture_state(ResourceState::TransferDst, false).layout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     CHECK(texture_state(ResourceState::TransferSrc, false).layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     CHECK(texture_state(ResourceState::Present, false).layout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+    // The transition to Present must chain into the present semaphore's signal.
+    CHECK(texture_state(ResourceState::Present, false).stages == VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
 
     // As a source only writes are made available; reads are never in srcAccessMask.
     CHECK(texture_state(ResourceState::ShaderRead, true).access == VK_ACCESS_2_NONE);
@@ -233,4 +237,144 @@ TEST_CASE("ADR-0009: VertexAttribute::binding selects the source binding") {
     GraphicsPipelineDesc legacy;
     legacy.vertex_bindings = { VertexBinding{ 3, 24, false } };
     CHECK(vk::vertex_attribute_binding(legacy, VertexAttribute{ 0, 0, Format::RGB32F }) == 3);
+}
+
+// ---- flicker watch: the pure detector ------------------------------------------------------
+namespace {
+
+using Image = FlickerImage;
+
+Image ui_image(u32 seed = 0) { // a structured, editor-like picture: blocks of different greys
+    Image i{ 160, 90, std::vector<u8>(160 * 90 * 4, 255) };
+    for (u32 y = 0; y < 90; ++y) {
+        for (u32 x = 0; x < 160; ++x) {
+            const u32 v = 30 + ((x / 20 + y / 15 * 3 + seed) % 5) * 40;
+            for (u32 c = 0; c < 3; ++c) i.rgba8[(y * 160 + x) * 4 + c] = static_cast<u8>(v);
+        }
+    }
+    return i;
+}
+
+void fill_rect(Image& i, u32 x0, u32 y0, u32 w, u32 h, u8 v) {
+    for (u32 y = y0; y < std::min(y0 + h, i.height); ++y) {
+        for (u32 x = x0; x < std::min(x0 + w, i.width); ++x) {
+            for (u32 c = 0; c < 3; ++c) i.rgba8[(y * i.width + x) * 4 + c] = v;
+        }
+    }
+}
+
+// Feeds the frames one at a time, like the watch does, and returns every detection.
+std::vector<FlickerDetection> run_detector(const std::vector<Image>& frames) {
+    std::vector<const Image*>     history;
+    std::vector<FlickerDetection> out;
+    for (const Image& f : frames) {
+        history.push_back(&f);
+        if (history.size() > 8) history.erase(history.begin());
+        if (const auto d = detect_flicker(history)) out.push_back(*d);
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("flicker: a static picture and a moving object are not flashes") {
+    CHECK(run_detector(std::vector<Image>(12, ui_image())).empty());
+    for (const u32 size : { 6u, 40u, 70u }) { // cursor, window, large panel being dragged
+        for (const u32 step : { 3u, 45u }) {
+            std::vector<Image> frames;
+            for (u32 f = 0; f < 10; ++f) {
+                Image i = ui_image();
+                fill_rect(i, f * step % 150, 20, size, size, 255);
+                frames.push_back(i);
+            }
+            CAPTURE(size);
+            CAPTURE(step);
+            if (step * 10 < 150) CHECK(run_detector(frames).empty()); // never wraps around
+        }
+    }
+}
+
+TEST_CASE("flicker: a scene cut and a fade are not flashes") {
+    std::vector<Image> cut(5, ui_image(0));
+    cut.insert(cut.end(), 6, ui_image(2));
+    CHECK(run_detector(cut).empty());
+
+    std::vector<Image> fade;
+    for (int f = 0; f < 12; ++f) {
+        Image i = ui_image();
+        for (usize p = 0; p < i.rgba8.size(); ++p) i.rgba8[p] = static_cast<u8>(i.rgba8[p] * (11 - f) / 11);
+        fade.push_back(i);
+    }
+    for (const FlickerDetection& d : run_detector(fade)) CHECK(d.kind == FlickerKind::Blank); // only the end
+}
+
+TEST_CASE("flicker: one and several black frames are caught once") {
+    for (const u32 run : { 1u, 2u, 3u }) {
+        std::vector<Image> frames(5, ui_image());
+        Image black = ui_image();
+        fill_rect(black, 0, 0, 160, 90, 0);
+        frames.insert(frames.end(), run, black);
+        frames.insert(frames.end(), 6, ui_image());
+        const auto found = run_detector(frames);
+        CAPTURE(run);
+        REQUIRE(found.size() == 1);
+        CHECK(found[0].kind == FlickerKind::BlankFlash);
+        CHECK(found[0].flash_frames == run);
+    }
+}
+
+TEST_CASE("flicker: a very dark UI flashing to black is still caught") {
+    Image dark{ 160, 90, std::vector<u8>(160 * 90 * 4, 14) };
+    fill_rect(dark, 0, 0, 30, 90, 40); // a slightly lighter panel
+    Image black{ 160, 90, std::vector<u8>(160 * 90 * 4, 0) };
+    const auto found = run_detector({ dark, dark, black, dark });
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].kind == FlickerKind::BlankFlash);
+}
+
+TEST_CASE("flicker: a partial one-frame flash is caught, a small one is ignored") {
+    Image part = ui_image();
+    fill_rect(part, 40, 20, 80, 50, 255); // about a quarter of the window
+    Image small = ui_image();
+    fill_rect(small, 40, 20, 20, 15, 255);
+    const Image good  = ui_image();
+    const auto  found = run_detector({ good, good, part, good, good });
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].kind == FlickerKind::Flash);
+    CHECK(found[0].flash_frames == 1);
+    CHECK(run_detector({ good, good, small, good, good }).empty());
+}
+
+TEST_CASE("flicker: a flash is caught while another part of the picture animates") {
+    std::vector<Image> frames;
+    for (u32 f = 0; f < 6; ++f) {
+        Image i = ui_image(f == 3 ? 2 : 0);
+        fill_rect(i, 130, f * 8, 20, 20, 255);
+        frames.push_back(i);
+    }
+    const auto found = run_detector(frames);
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].kind == FlickerKind::Flash);
+}
+
+TEST_CASE("flicker: a picture that stays black is reported once") {
+    std::vector<Image> frames(5, ui_image());
+    Image black{ 160, 90, std::vector<u8>(160 * 90 * 4, 0) };
+    frames.insert(frames.end(), 20, black);
+    const auto found = run_detector(frames);
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].kind == FlickerKind::Blank);
+}
+
+TEST_CASE("flicker: the PNG writer emits a well-formed file") {
+    const Image           image = ui_image();
+    const std::vector<u8> png   = encode_png(image);
+    REQUIRE(png.size() > 160 * 90 * 3);
+    CHECK(png[1] == 'P');
+    CHECK(png[19] == 160); // IHDR width (big endian, bytes 16..19)
+    CHECK(png[23] == 90);
+    // IEND: zero length, type, the well-known CRC.
+    const std::vector<u8> tail{ 0, 0, 0, 0, 'I', 'E', 'N', 'D', 0xAE, 0x42, 0x60, 0x82 };
+    CHECK(std::equal(tail.begin(), tail.end(), png.end() - 12));
+    CHECK(encode_png(Image{}).empty());
 }

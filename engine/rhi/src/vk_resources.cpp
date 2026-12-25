@@ -200,6 +200,7 @@ TextureHandle VulkanDevice::create_texture(const TextureDesc& in) {
         vmaSetAllocationName(allocator_, rec.allocation, desc.debug_name.c_str());
     }
     const TextureHandle h = textures_.allocate(std::move(rec));
+    note_event(std::format("texture created '{}' {}x{}", desc.debug_name, desc.width, desc.height));
     if (!h) {
         AE_LOG_ERROR("RHI", "create_texture: texture pool exhausted");
     }

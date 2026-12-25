@@ -17,6 +17,7 @@
 
 #include "aether/rhi/device.h"
 #include "aether/rhi/device_ext.h"
+#include "vk_command_list.h"
 #include "resource_pool.h"
 #include "vk_common.h"
 
@@ -25,12 +26,13 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace aether::rhi::vk {
 
-class VulkanCommandList;
+class FlickerWatch; // vk_flicker.h
 
 struct BufferRecord {
     VkBuffer        buffer     = VK_NULL_HANDLE;
@@ -112,6 +114,7 @@ struct FrameSlot {
     VkQueryPool                        timestamps         = VK_NULL_HANDLE;
     bool                               timestamps_written = false;
     FrameStats                         recorded_stats{};
+    GpuZoneRecorder                    zones; // queries 2.. of `timestamps`
     std::unique_ptr<VulkanCommandList> list;
 };
 
@@ -201,6 +204,15 @@ public:
     bool       vsync() const { return vsync_; }
     DeviceInfo info() const;
 
+    // ---- diagnostics (flicker watch, GPU zones) ----
+    void                             set_flicker_watch(bool enabled);
+    bool                             flicker_watch_enabled() const;
+    FlickerStats                     flicker_stats() const;
+    const std::vector<profile::Row>& gpu_zones() const { return last_zones_; }
+    // A short history of notable events, written into flicker reports. Thread-safe.
+    void                             note_event(std::string text);
+    std::string                      recent_history() const;
+
 private:
     VulkanDevice() = default;
 
@@ -214,6 +226,8 @@ private:
     void         create_frames();
     void         teardown();
     void         query_timestamps(FrameSlot& slot);
+    void         init_diagnostics();
+    void         request_swapchain_recreate(const char* reason); // logged when it happens
 
     // bindless + layout (vk_bindless.cpp)
     void create_bindless();
@@ -324,6 +338,24 @@ private:
     std::unique_ptr<VulkanCommandList> immediate_list_;
 
     FrameStats            last_stats_{};
+    std::vector<profile::Row> last_zones_;
+
+    // ---- diagnostics ----
+    struct FrameRecord {
+        u64      frame       = 0;
+        f64      time        = 0.0; // seconds, at end_frame
+        VkResult present     = VK_SUCCESS;
+        u64      swapchain   = 0; // swapchain generation
+        bool     injected    = false;
+    };
+    std::unique_ptr<FlickerWatch>   watch_;
+    std::optional<VkPresentModeKHR> forced_present_mode_; // AETHER_PRESENT_MODE
+    u64                             inject_frame_ = ~0ull; // AETHER_FLICKER_INJECT
+    std::string                     swapchain_reason_ = "initial";
+    u64                             swapchain_generation_ = 0;
+    std::deque<FrameRecord>         frame_records_;
+    std::deque<std::string>         events_;
+    mutable std::mutex              events_mutex_;
     std::function<void()> post_present_hook_;
 };
 

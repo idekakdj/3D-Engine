@@ -1,6 +1,7 @@
 // imgui_panels.cpp — the engine statistics panel (debug_ui.h).
 #include "aether/gameplay/debug_ui.h"
 
+#include "aether/core/profiler.h"
 #include "aether/gameplay/animation_bridge.h"
 #include "aether/gameplay/application.h"
 #include "aether/gameplay/asset_hot_reload.h"
@@ -8,6 +9,7 @@
 #include "aether/physics/physics_subsystem.h"
 #include "aether/renderer/renderer.h"
 #include "aether/rhi/device.h"
+#include "aether/rhi/device_ext.h"
 #include "aether/scene/world.h"
 
 #if AE_WITH_ANIMATION
@@ -19,7 +21,64 @@
 
 #include <imgui.h>
 
+#include <algorithm>
+#include <format>
+#include <string>
+
 namespace aether::gameplay {
+
+namespace {
+
+// Name, smoothed milliseconds and a bar relative to `scale_ms`, one row per zone.
+void profile_table(const char* id, std::span<const profile::Row> rows, f64 scale_ms) {
+    if (!ImGui::BeginTable(id, 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+        return;
+    }
+    ImGui::TableSetupColumn("zone", ImGuiTableColumnFlags_WidthStretch, 3.0f);
+    ImGui::TableSetupColumn("ms", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("share", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+    for (const profile::Row& r : rows) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::Text("%*s%s", static_cast<int>(r.depth) * 2, "", r.name.c_str());
+        ImGui::TableNextColumn();
+        ImGui::Text("%.3f", r.ms);
+        ImGui::TableNextColumn();
+        const f32 share = scale_ms > 0.0 ? static_cast<f32>(std::min(r.ms / scale_ms, 1.0)) : 0.0f;
+        ImGui::ProgressBar(share, ImVec2(-1.0f, ImGui::GetTextLineHeight()), "");
+    }
+    ImGui::EndTable();
+}
+
+void profiler_section(Application& app) {
+    static profile::ProfileSmoother cpu, gpu;
+    static f64                      gpu_frame_ms = 0.0;
+    cpu.add(profile::last_frame());
+    const std::vector<profile::Row> zones = rhi::gpu_zones(app.device());
+    gpu.add(zones);
+    gpu_frame_ms += (app.device().last_frame_stats().gpu_time_ms - gpu_frame_ms) * 0.05;
+    if (!ImGui::CollapsingHeader("Profiler")) {
+        return;
+    }
+    const f64 cpu_total = profile::top_level_ms(cpu.rows());
+    const f64 gpu_sum   = profile::top_level_ms(gpu.rows());
+    const std::string summary =
+        std::format("GPU passes {:.3f} ms of {:.3f} ms frame", gpu_sum, gpu_frame_ms);
+    if (ImGui::Button("Copy")) {
+        const std::string text = profile::format_profile("CPU (main thread, smoothed)", cpu.rows()) +
+                                 std::format("  total {:.3f} ms\n", cpu_total) +
+                                 profile::format_profile("GPU (smoothed)", gpu.rows()) + "  " + summary + "\n";
+        ImGui::SetClipboardText(text.c_str());
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(summary.c_str());
+    ImGui::Text("CPU %.3f ms", cpu_total);
+    profile_table("cpu zones", cpu.rows(), cpu_total);
+    ImGui::Text("GPU %.3f ms", gpu_frame_ms);
+    profile_table("gpu zones", gpu.rows(), gpu_frame_ms);
+}
+
+} // namespace
 
 void draw_engine_stats(Application& app, bool* open) {
     ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_FirstUseEver);
@@ -44,6 +103,8 @@ void draw_engine_stats(Application& app, bool* open) {
         app.step_simulation_once();
     }
     ImGui::EndDisabled();
+
+    profiler_section(app);
 
     // ---- rendering ----
     if (ImGui::CollapsingHeader("Rendering", ImGuiTreeNodeFlags_DefaultOpen)) {
