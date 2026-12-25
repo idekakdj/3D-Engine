@@ -585,7 +585,7 @@ bool ScriptVM::Impl::read_script(const std::string& rel, std::string& text, std:
             error = std::format("visual script '{}': {}", rel, graph.error().message);
             return false;
         }
-        GraphCompileResult compiled = compile_graph_to_lua(graph.value(), rel);
+        GraphCompileResult compiled = compile_graph_to_lua(graph.value(), rel, GraphCompileOptions{ graph_trace });
         if (!compiled.ok()) {
             error = std::format("visual script '{}' has {} error(s):", rel, compiled.errors.size());
             for (const GraphError& e : compiled.errors) {
@@ -651,6 +651,10 @@ bool ScriptVM::Impl::load_version(const std::string& path, Version& out, std::st
     env.push(L);
     if (lua_setupvalue(L, -2, 1) == nullptr) {
         lua_pop(L, 1);
+    }
+
+    if (graph_trace && path.ends_with(".aegraph")) {
+        env.set_function("__gt", [this, path](i64 key) { traces[path][static_cast<u64>(key)] = time.time; });
     }
 
     // Execute the chunk (top-level code: `properties`, function definitions, requires).
@@ -1603,6 +1607,41 @@ usize ScriptVM::emit_event(std::string_view name, std::span<const ScriptProperty
         impl_->flush();
         return delivered;
     });
+}
+
+void ScriptVM::set_graph_trace(bool enabled) {
+    if (impl_->graph_trace == enabled) {
+        return;
+    }
+    impl_->graph_trace = enabled;
+    impl_->traces.clear();
+    guarded_void(*impl_, "set_graph_trace", [&]() {
+        std::vector<ScriptModule*> graphs;
+        for (auto& [path, m] : impl_->modules) {
+            if (path.ends_with(".aegraph") && m->loaded) {
+                graphs.push_back(m.get());
+            }
+        }
+        for (ScriptModule* m : graphs) {
+            // A reload revives failed instances; watching a graph must not do that.
+            const bool failed = std::any_of(impl_->instances.begin(), impl_->instances.end(),
+                                            [&](const auto& i) { return !i->dead && i->failed && i->module == m; });
+            if (!failed) {
+                impl_->reload_module(*m);
+            }
+        }
+        impl_->flush();
+    });
+}
+
+bool ScriptVM::graph_trace_enabled() const noexcept { return impl_->graph_trace; }
+
+std::vector<std::pair<u64, f64>> ScriptVM::graph_trace(std::string_view script_path) const {
+    const auto it = impl_->traces.find(std::string(script_path));
+    if (it == impl_->traces.end()) {
+        return {};
+    }
+    return { it->second.begin(), it->second.end() };
 }
 
 usize ScriptVM::memory_used() const noexcept { return impl_->alloc.used; }
