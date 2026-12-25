@@ -105,7 +105,7 @@ entity raises an error. The only exceptions are `valid()` and `id()`.
 
 ## Globals
 
-* **`world`**: `spawn([name [, parent]])`, `find(name)`, `find_path("A/B")`,
+* **`world`**: `spawn([name [, parent]])`, `clone(e)` (copy with children and components), `find(name)`, `find_path("A/B")`,
   `find_uuid(hex)`, `destroy(e)`, `count()`, `roots()`.
 * **`input`**: `key_down/key_pressed/key_released(name)`,
   `mouse_down/mouse_pressed/mouse_released("left"|"right"|"middle"|"button4"|"button5")`,
