@@ -7,6 +7,8 @@
 //                run) "Documents/Aether Projects/Starter Project" (ADR-0013).
 //   --browse     open the asset browser in this content-relative folder (e.g. samples/props)
 //   --projects   open the Projects window (open / create projects) at startup
+//   --export <dir>  File > Export Game without clicks, then exit (0 ok, 1 failed); with
+//                [--export-name <name>] [--export-scene <content-relative>] [--export-zip].
 //   --self-test  run the scripted editor workflow (self_test.cpp) and exit with its result.
 #include "aether/core/log.h"
 #include "aether/core/paths.h"
@@ -76,6 +78,14 @@ int main(int argc, char** argv) {
             options.browse = argv[++i];
         } else if (std::strcmp(argv[i], "--projects") == 0) {
             options.show_projects = true;
+        } else if (std::strcmp(argv[i], "--export") == 0 && i + 1 < argc) {
+            options.export_dir = argv[++i];
+        } else if (std::strcmp(argv[i], "--export-name") == 0 && i + 1 < argc) {
+            options.export_name = argv[++i];
+        } else if (std::strcmp(argv[i], "--export-scene") == 0 && i + 1 < argc) {
+            options.export_scene = argv[++i];
+        } else if (std::strcmp(argv[i], "--export-zip") == 0) {
+            options.export_zip = true;
         }
     }
 

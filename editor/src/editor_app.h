@@ -49,6 +49,7 @@ namespace aether::editor {
 
 class ThumbnailCache;
 class GraphEditor;
+class ExportDialog;
 
 struct EditorOptions {
     bool        self_test = false; // run the scripted self-test and exit with its result
@@ -57,6 +58,11 @@ struct EditorOptions {
     std::filesystem::path project_file; // the open project's manifest (empty: the engine content folder)
     std::string           project_name;
     bool                  show_projects = false; // open the Projects window at startup
+    // --export: run File > Export Game with these values and exit (empty dir: no export).
+    std::filesystem::path export_dir;
+    std::string           export_name;  // empty: the project's name
+    std::string           export_scene; // content-relative; empty: the project's start scene
+    bool                  export_zip = false;
 };
 
 enum class CreateKind : u8 {
@@ -152,6 +158,10 @@ public:
     [[nodiscard]] assets::MaterialData material_data_for(const AssetId& id);
     [[nodiscard]] PlayState play_state() const noexcept { return play_state_; }
 
+    // ---- export game (roadmap 4.1) --------------------------------------------------------------
+    void open_export_dialog();
+    [[nodiscard]] ExportDialog& export_dialog() noexcept { return *export_; }
+
     // ---- projects (ADR-0014) --------------------------------------------------------------------
     // Reopens the editor on `manifest` (a new editor process; this one exits). Unsaved scene
     // changes must have been handled by the caller (the UI asks). Returns false if the launch failed.
@@ -189,6 +199,9 @@ protected:
     void         on_render_frame(rhi::FrameInfo& frame, renderer::RenderScene& scene) override;
 
 private:
+    friend class ExportDialog; // reads the open project / scene and saves before exporting
+    void export_from_command_line();
+
     // ---- panels (panel_*.cpp) -------------------------------------------------------------------
     void draw_dockspace();
     void draw_menu_bar();
@@ -300,6 +313,7 @@ private:
     std::filesystem::path assets_dir_; // content-relative directory being browsed
     std::unique_ptr<ThumbnailCache> thumbnails_;
     std::unique_ptr<GraphEditor>    graph_editor_; // ADR-0018
+    std::unique_ptr<ExportDialog>   export_;
     // UI scale (View > UI Scale): 0 = auto (follows the window height), else a fixed factor.
     // Persisted in <cache_dir>/editor_prefs.json. The style is rebuilt from base_style_ on change.
     bool                            grid_this_frame_ = false; // set by the viewport, drawn in on_render_frame

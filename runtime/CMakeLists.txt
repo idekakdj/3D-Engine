@@ -12,6 +12,8 @@ aether_add_module(runtime
         src/project.cpp
         src/player.cpp
         src/workspace.cpp
+        src/export.cpp
+        src/export_zip.cpp
     PUBLIC_DEPS
         aether::core
         aether::gameplay
@@ -20,6 +22,8 @@ aether_add_module(runtime
         aether::scene
         aether::physics
         aether::scripting
+        aether::scripting_lua # syntax check of scripts before an export
+        aether_stb            # deflate for the export zip
         glfw
         nlohmann_json::nlohmann_json)
 
@@ -34,9 +38,13 @@ if(MSVC)
     target_compile_options(aether-player PRIVATE /permissive- /Zc:preprocessor /Zc:__cplusplus)
 endif()
 set_target_properties(aether-player PROPERTIES FOLDER "apps")
+if(MSVC) # UTF-8 as the process code page: exported games run from folders with any characters
+    target_sources(aether-player PRIVATE app/utf8.manifest)
+endif()
 
 aether_add_test(runtime
     tests/test_project.cpp
+    tests/test_export.cpp
     tests/test_workspace.cpp)
 if(TARGET test.runtime)
     target_link_libraries(test.runtime PRIVATE aether::assets)

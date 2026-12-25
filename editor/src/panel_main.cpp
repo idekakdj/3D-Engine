@@ -1,5 +1,6 @@
 // panel_main.cpp — dock layout, main menu, toolbar, shortcuts and the open/save dialog.
 #include "editor_app.h"
+#include "export_dialog.h"
 #include "graph_editor.h"
 
 #include "aether/core/input.h"
@@ -82,6 +83,10 @@ void EditorApp::draw_menu_bar() {
             file_dialog_      = FileDialog::SaveAs;
             file_dialog_path_ = scene_path_.empty() ? "scenes/untitled.aescene"
                                                     : scene_path_.lexically_relative(content_root()).generic_string();
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Export Game...")) {
+            open_export_dialog();
         }
         ImGui::Separator();
         if (ImGui::MenuItem("New Project...")) {
@@ -312,6 +317,9 @@ void EditorApp::draw_toolbar() {
 }
 
 void EditorApp::handle_shortcuts() {
+    if (export_ && export_->visible()) {
+        return; // the modal owns the keyboard
+    }
     const ImGuiIO& io = ImGui::GetIO();
     if (io.WantTextInput) {
         return;

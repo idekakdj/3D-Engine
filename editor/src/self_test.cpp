@@ -7,6 +7,7 @@
 // success.
 // Used for headless verification (Xvfb + llvmpipe) and CI.
 #include "editor_app.h"
+#include "export_dialog.h"
 #include "graph_editor.h"
 #include "thumbnail_cache.h"
 
@@ -684,7 +685,61 @@ void EditorApp::self_test_tick() {
         next();
         break;
     }
-    case 27: { // final checks
+    case 27: { // File > Export Game (roadmap 4.1): a small project through the dialog's code path
+        ExportDialog& d = export_dialog();
+        const std::filesystem::path out = self_test_dir_ / std::filesystem::path(u8"Exported Gam\u00e9");
+        if (self_test_frame_ == 3) {
+            play();
+            open_export_dialog();
+            check(play_state_ == PlayState::Edit && d.stage() == ExportDialog::Stage::Form, "opening the dialog stops Play");
+            return;
+        }
+        if (self_test_frame_ == 8) { // the form was drawn; now export a small project of its own
+            auto manifest = runtime::create_project(self_test_dir_ / "export_src", "Self Test Game",
+                                                    runtime::ProjectTemplate::Empty, {});
+            check(manifest.has_value(), "create a small project");
+            if (!manifest) {
+                d.close();
+                next();
+                return;
+            }
+            auto project = runtime::load_project(*manifest);
+            check(project.has_value(), "load its manifest");
+            if (project) {
+                d.set_project(std::move(*project)); // what open() does with the editor's own project
+            }
+            history_.mark_saved(); // the earlier steps' scene is not part of this export
+            const std::u8string u = out.u8string();
+            d.output.assign(reinterpret_cast<const char*>(u.data()), u.size());
+            d.open_when_done = false;
+            check(d.name == "Self Test Game" && d.scene == "scenes/main.aescene", "the form is filled from the manifest");
+            const bool started = d.start(*this);
+            check(started, "start the export: " + d.error());
+            return;
+        }
+        if (self_test_frame_ < 9 || (d.stage() == ExportDialog::Stage::Running && self_test_frame_ < 100000)) {
+            return;
+        }
+        check(d.stage() == ExportDialog::Stage::Finished && d.report().has_value(), "the export finished: " + d.error());
+        if (d.report()) {
+            const runtime::ExportReport& r = *d.report();
+            std::error_code             ec;
+            check(std::filesystem::is_regular_file(r.executable, ec) &&
+                      r.executable.stem() == std::filesystem::path("Self Test Game"),
+                  "the player was copied under the game's name");
+            check(std::filesystem::is_regular_file(out / "game.aeproject", ec) &&
+                      std::filesystem::is_regular_file(out / "content" / "scenes" / "main.aescene", ec) &&
+                      std::filesystem::is_regular_file(out / "assets" / "asset_db.json", ec) &&
+                      std::filesystem::is_directory(out / "shaders", ec),
+                  "manifest, scene, cooked database and shaders were exported");
+            check(r.issues.empty() && r.files > 10 && r.bytes > 0, "no problems reported for the empty project");
+            check(runtime::inspect_export_dir(out) == runtime::ExportDirState::PreviousExport, "the folder is marked");
+        }
+        d.close();
+        next();
+        break;
+    }
+    case 28: { // final checks
         auto* bridge = find_subsystem<gameplay::RenderBridgeSubsystem>();
         check(bridge != nullptr && bridge->last_stats().instances >= 2, "the viewport renders the scene");
         check(viewport_.texture.is_valid(), "viewport render target exists");
