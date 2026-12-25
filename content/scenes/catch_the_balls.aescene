@@ -1,0 +1,354 @@
+{
+  "format": "aether.scene",
+  "version": 1,
+  "kind": "scene",
+  "entities": [
+    {
+      "uuid": "ec1dcede6f299c75",
+      "components": {
+        "Name": {
+          "name": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            5.0,
+            14.0
+          ],
+          "rotation": [
+            -0.15643448,
+            0.0,
+            0.0,
+            0.98768836
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Camera": {
+          "fov_y_deg": 60.0,
+          "near_z": 0.1,
+          "far_z": 500.0,
+          "primary": true
+        },
+        "FlyCamera": {
+          "boost_multiplier": 4.0,
+          "look_sensitivity": 0.15000000596046448,
+          "max_speed": 500.0,
+          "min_speed": 0.10000000149011612,
+          "move_speed": 5.0,
+          "require_look_button": true,
+          "speed_scroll_factor": 1.2000000476837158
+        }
+      }
+    },
+    {
+      "uuid": "7581d68a07f7650c",
+      "components": {
+        "Name": {
+          "name": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -0.40305826,
+            0.27253202,
+            0.12708378,
+            0.86436117
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Directional",
+          "color": [
+            1.0,
+            0.96,
+            0.9
+          ],
+          "intensity": 3.0,
+          "range": 10.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "uuid": "1b4c1c4b9396aa2e",
+      "components": {
+        "Name": {
+          "name": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0,
+            1.0,
+            2.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "33b10daa37b0966582d2f15a68c204b8",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            5.0,
+            0.10000000149011612,
+            5.0
+          ],
+          "local_offset": [
+            0.0,
+            -0.10000000149011612,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "00000000ca7c0001",
+      "components": {
+        "Name": {
+          "name": "Goal"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0.5,
+            0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.5,
+            1,
+            2.5
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a3dda6cfaa172e2ae744affcda30bbbb",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "RigidBody": {
+          "allow_sleeping": true,
+          "angular_damping": 0.05000000074505806,
+          "collision_layer": 0,
+          "continuous_collision": false,
+          "friction": 0.5,
+          "gravity_factor": 1.0,
+          "initial_angular_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "initial_linear_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "is_sensor": true,
+          "linear_damping": 0.05000000074505806,
+          "locked_dofs": 0,
+          "mass": 0.0,
+          "motion": "static",
+          "restitution": 0.0
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        },
+        "Script": {
+          "enabled": true,
+          "properties": [],
+          "script": "graphs/catch_the_balls.aegraph"
+        },
+        "Light": {
+          "kind": "Point",
+          "color": [
+            1.0,
+            0.55,
+            0.25
+          ],
+          "intensity": 20.0,
+          "range": 12.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "uuid": "00000000ca7c0002",
+      "components": {
+        "Name": {
+          "name": "Ball"
+        },
+        "Transform": {
+          "position": [
+            5,
+            0.3,
+            0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a3dda6cfaa172e2ae744affcda30bbbb",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "RigidBody": {
+          "allow_sleeping": true,
+          "angular_damping": 0.05000000074505806,
+          "collision_layer": 0,
+          "continuous_collision": false,
+          "friction": 0.5,
+          "gravity_factor": 1.0,
+          "initial_angular_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "initial_linear_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "is_sensor": false,
+          "linear_damping": 0.05000000074505806,
+          "locked_dofs": 0,
+          "mass": 0.0,
+          "motion": "dynamic",
+          "restitution": 0.0
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    }
+  ]
+}

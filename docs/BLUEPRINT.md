@@ -1536,3 +1536,13 @@ variable all worked. Fixes:
 * Visual Script canvas: dragging empty space with the left button pans the view (a plain click
   still clears the selection); right / middle drag still pan too.
 
+**ADR-0018 addendum — visual scripting 2 (2026-12-25).**
+* Loops (*For*, *While* with a logged safety cap, *For Each Child*), *Do Once*, *Flip Flop* / gate,
+  cooldown; collision and trigger events with the other entity; event payloads; clone, physics, light
+  and sound nodes. Old `.aegraph` files compile to the same Lua as before (tested).
+* Format, additive: `util.reroute` nodes are transparent and take the type of what feeds them;
+  `comments` is a list of titled rectangles that the compiler ignores.
+* Live wires: while the graph window is open the VM compiles graphs as trace builds that call
+  `__gt(key)` on each exec wire (`ScriptVM::set_graph_trace`). Closed, nothing is emitted. Handlers that
+  *On Start* registered before the window opened keep their untraced code until the next Play.
+* Demo: `content/scenes/catch_the_balls.aescene`.

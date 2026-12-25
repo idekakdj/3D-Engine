@@ -210,9 +210,7 @@ error isolation and hot reload.
 Demo graphs in `graphs/`: `spin_and_hop.aegraph` (the *Graph Cube*) and
 `catch_the_balls.aegraph`, a small game. To try the game:
 
-1. Make a box for the goal with a static *Rigid Body* (*is_sensor* on) and a *Collider*, and give
-   it the script `graphs/catch_the_balls.aegraph` (add a *Light* to see it turn green).
-2. Make a small entity named `Ball` with a dynamic *Rigid Body* and a *Collider*, away from the
-   goal. It is the template.
-3. Press Play: a *For Loop* drops three copies into the goal, each scores, three win. **R** drops
-   more. For a sound, put a file at the path in the *Play Sound* node or change the path.
+1. Open `scenes/catch_the_balls.aescene` and press Play.
+2. A *For Loop* drops three copies of `Ball` into the `Goal` sensor. Each one scores and plays
+   `sounds/coin.wav`; three win and turn the goal's light green. **R** drops more.
+3. Select `Goal` and open its graph while playing to watch the wires light up.
