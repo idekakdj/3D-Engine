@@ -1,11 +1,14 @@
 // vk_frame.cpp — frame pacing, submission/present, uploads, deferred deletion, staging.
+#include "aether/core/time.h"
 #include "aether/core/window.h"
 #include "vk_command_list.h"
 #include "vk_convert.h"
 #include "vk_device.h"
+#include "vk_flicker.h"
 
 #include <algorithm>
 #include <cstring>
+#include <format>
 
 namespace aether::rhi::vk {
 namespace {
@@ -126,6 +129,9 @@ void VulkanDevice::prepare_slot(FrameSlot& slot) {
         wi.pValues        = &slot.submitted_value;
         VK_CHECK(vkWaitSemaphores(device_, &wi, UINT64_MAX));
         query_timestamps(slot);
+        if (watch_) {
+            watch_->collect(static_cast<u32>(&slot - frames_.data()));
+        }
     }
     slot.staging.reset();
     VK_CHECK(vkResetCommandPool(device_, slot.pool, 0));
@@ -143,6 +149,20 @@ void VulkanDevice::query_timestamps(FrameSlot& slot) {
                                                         sizeof(u64), VK_QUERY_RESULT_64_BIT);
         if (r == VK_SUCCESS && ticks[1] >= ticks[0]) {
             stats.gpu_time_ms = static_cast<f64>(ticks[1] - ticks[0]) * static_cast<f64>(timestamp_period_) * 1e-6;
+        }
+        const u32 zone_count = static_cast<u32>(slot.zones.zones.size());
+        std::vector<u64> zone_ticks(static_cast<usize>(zone_count) * 2);
+        last_zones_.clear();
+        if (zone_count > 0 &&
+            vkGetQueryPoolResults(device_, slot.timestamps, 2, zone_count * 2, zone_ticks.size() * sizeof(u64),
+                                  zone_ticks.data(), sizeof(u64), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+            for (u32 i = 0; i < zone_count; ++i) {
+                const u64 begin = zone_ticks[2 * i], end = zone_ticks[2 * i + 1];
+                last_zones_.push_back({ slot.zones.zones[i].name, slot.zones.zones[i].depth,
+                                        end >= begin ? static_cast<f64>(end - begin) *
+                                                           static_cast<f64>(timestamp_period_) * 1e-6
+                                                     : 0.0 });
+            }
         }
         slot.timestamps_written = false;
     }
@@ -411,26 +431,32 @@ FrameInfo VulkanDevice::begin_frame() {
     u32      image = 0;
     VkResult r     = vkAcquireNextImageKHR(device_, swapchain_, UINT64_MAX, slot.acquire, VK_NULL_HANDLE, &image);
     if (r == VK_ERROR_OUT_OF_DATE_KHR) {
-        swapchain_dirty_ = true; // nothing acquired, semaphore untouched
+        request_swapchain_recreate("out of date (acquire)"); // nothing acquired, semaphore untouched
         return info;
     }
     if (r == VK_SUBOPTIMAL_KHR) {
-        swapchain_dirty_ = true; // image IS acquired: render + present it, recreate next frame
+        request_swapchain_recreate("suboptimal (acquire)"); // image IS acquired: present it, recreate next
     } else if (r != VK_SUCCESS) {
         AE_LOG_ERROR("RHI", "vkAcquireNextImageKHR failed: {}", result_string(r));
         if (r == VK_ERROR_DEVICE_LOST) {
             vk_check_failed(r, "vkAcquireNextImageKHR", __FILE__, __LINE__);
         }
-        swapchain_dirty_ = true;
+        note_event(std::format("frame {}: acquire failed: {}", frame_index_, result_string(r)));
+        request_swapchain_recreate("acquire error");
         return info;
     }
 
     begin_one_time(slot.cmd);
     if (slot.timestamps) {
-        vkCmdResetQueryPool(slot.cmd, slot.timestamps, 0, 2);
+        vkCmdResetQueryPool(slot.cmd, slot.timestamps, 0, 2 + 2 * GpuZoneRecorder::kMaxZones);
         vkCmdWriteTimestamp2(slot.cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, slot.timestamps, 0);
     }
     slot.list->begin(slot.cmd);
+    slot.zones.zones.clear();
+    slot.zones.open.clear();
+    if (slot.timestamps) {
+        slot.list->set_zone_recorder(&slot.zones);
+    }
     frame_open_    = true;
     current_image_ = image;
 
@@ -456,9 +482,33 @@ void VulkanDevice::end_frame(const FrameInfo& info) {
         slot.list->end_rendering();
     }
 
+    while (!slot.zones.open.empty()) {
+        slot.zones.end_zone(cmd); // unbalanced push: every begun query must be written
+    }
+
+    // ---- diagnostics on the final image: test-hook blackout, flicker watch thumbnail ----
+    const VkImage       backbuffer = swapchain_images_[current_image_];
+    const TextureUsage  usage      = textures_.get(swapchain_textures_[current_image_])->desc.usage;
+    ResourceState       state      = ResourceState::ColorAttachment;
+    const bool          inject     = frame_index_ == inject_frame_;
+    auto transition = [&](ResourceState to) {
+        image_barrier(cmd, make_image_barrier(backbuffer, VK_IMAGE_ASPECT_COLOR_BIT, state, to));
+        state = to;
+    };
+    if (inject && any(usage & TextureUsage::TransferDst)) {
+        transition(ResourceState::TransferDst);
+        const VkClearColorValue       black{ { 0.0f, 0.0f, 0.0f, 1.0f } };
+        const VkImageSubresourceRange range{ VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        vkCmdClearColorImage(cmd, backbuffer, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+        AE_LOG_WARN("RHI", "AETHER_FLICKER_INJECT: frame {} blacked out", frame_index_);
+    }
+    if (watch_ && watch_->enabled() && any(usage & TextureUsage::TransferSrc)) {
+        transition(ResourceState::TransferSrc);
+        watch_->record(cmd, backbuffer, swapchain_extent_.width, swapchain_extent_.height,
+                       static_cast<u32>(&slot - frames_.data()), frame_index_);
+    }
     // Swapchain state contract: ColorAttachment -> Present.
-    image_barrier(cmd, make_image_barrier(swapchain_images_[current_image_], VK_IMAGE_ASPECT_COLOR_BIT,
-                                          ResourceState::ColorAttachment, ResourceState::Present));
+    transition(ResourceState::Present);
     make_host_visible(cmd);
     if (slot.timestamps) {
         vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, slot.timestamps, 1);
@@ -508,14 +558,20 @@ void VulkanDevice::end_frame(const FrameInfo& info) {
     present.pSwapchains        = &swapchain_;
     present.pImageIndices      = &current_image_;
     const VkResult r           = vkQueuePresentKHR(queue_, &present);
-    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) {
-        swapchain_dirty_ = true;
+    frame_records_.push_back({ frame_index_, now_seconds(), r, swapchain_generation_, inject });
+    if (frame_records_.size() > 24) {
+        frame_records_.pop_front();
+    }
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) {
+        request_swapchain_recreate("out of date (present)");
+    } else if (r == VK_SUBOPTIMAL_KHR) {
+        request_swapchain_recreate("suboptimal (present)");
     } else if (r != VK_SUCCESS) {
         AE_LOG_ERROR("RHI", "vkQueuePresentKHR failed: {}", result_string(r));
         if (r == VK_ERROR_DEVICE_LOST) {
             vk_check_failed(r, "vkQueuePresentKHR", __FILE__, __LINE__);
         }
-        swapchain_dirty_ = true;
+        request_swapchain_recreate("present error");
     }
     ++frame_index_;
 
@@ -525,7 +581,7 @@ void VulkanDevice::end_frame(const FrameInfo& info) {
 }
 
 void VulkanDevice::on_resize(u32 /*width*/, u32 /*height*/) {
-    swapchain_dirty_ = true; // recreated lazily by the next begin_frame (safe from callbacks)
+    request_swapchain_recreate("resize"); // lazily, by the next begin_frame (safe from callbacks)
 }
 
 void VulkanDevice::wait_idle() {

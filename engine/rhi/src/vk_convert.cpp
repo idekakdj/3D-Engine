@@ -371,10 +371,11 @@ StateInfo texture_state(ResourceState s, bool as_source) {
               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL };
         break;
     case ResourceState::Present:
-        // Leaving Present (re-acquired image): wait for everything; entering it: the
-        // semaphore signal after the barrier orders presentation.
-        r = { as_source ? VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT : VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE,
-              VK_IMAGE_LAYOUT_PRESENT_SRC_KHR };
+        // Both ways ALL_COMMANDS. Entering it, the layout transition must chain into the
+        // present semaphore's signal (stage ALL_COMMANDS): with a NONE destination nothing
+        // orders the transition before presentation (synchronization validation:
+        // SYNC-HAZARD-PRESENT-AFTER-WRITE).
+        r = { VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_NONE, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR };
         break;
     }
     return make_source(r, as_source);

@@ -14,6 +14,8 @@ aether_add_module(rhi
         src/command_list.cpp
         src/vk_command_list.cpp
         src/vk_readback.cpp
+        src/flicker.cpp
+        src/vk_flicker.cpp
         src/vma_impl.cpp
         src/shader_compiler.cpp
         src/imgui_backend.cpp

@@ -7,6 +7,7 @@
 #include "aether/core/job_system.h"
 #include "aether/core/log.h"
 #include "aether/core/paths.h"
+#include "aether/core/profiler.h"
 #include "aether/gameplay/animation_bridge.h"
 #include "aether/gameplay/asset_hot_reload.h"
 #include "aether/gameplay/component_codecs.h"
@@ -40,6 +41,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -377,6 +379,9 @@ int Application::run() {
     s.time.fixed_delta = s.accumulator.fixed_delta();
 
     while (!s.exit_requested) {
+        profile::new_frame(); // Engine panel "Profiler": the zones below, one frame late
+        std::optional<profile::ScopedTimer> phase;
+        phase.emplace("events");
         s.window->poll_events();
         if (s.window->should_close()) {
             break;
@@ -403,6 +408,7 @@ int Application::run() {
         }
 
         // ---- fixed steps ----
+        phase.emplace("fixed update");
         u32 steps = s.accumulator.advance(s.simulation ? s.time.delta : 0.0f);
         if (!s.simulation && s.step_once) {
             steps = 1;
@@ -412,17 +418,20 @@ int Application::run() {
             FixedContext fixed{ &s.engine, s.accumulator.fixed_delta(), s.fixed_step_index++ };
             for (Impl::Entry& e : s.entries) {
                 if (e.kind == SubsystemKind::Simulation) {
+                    profile::ScopedTimer timer(e.subsystem->name());
                     e.subsystem->on_fixed_update(fixed);
                 }
             }
         }
 #if AE_WITH_SCRIPTING
         if (s.scripting_sys != nullptr && s.physics_sys != nullptr && s.scripting_sys->vm() != nullptr && steps > 0) {
+            profile::ScopedTimer timer("script contacts");
             dispatch_contact_events(*s.scripting_sys->vm(), *s.physics_sys);
         }
 #endif
 
         // ---- variable update ----
+        phase.emplace("update");
 #if AE_WITH_AUDIO
         if (s.audio_sys != nullptr) {
             s.audio_sys->engine().set_suspended(!s.simulation);
@@ -432,12 +441,17 @@ int Application::run() {
             if (e.kind == SubsystemKind::Simulation && !s.simulation) {
                 continue;
             }
+            profile::ScopedTimer timer(e.subsystem->name());
             e.subsystem->on_update(frame_ctx);
         }
         if (s.physics_sys != nullptr) {
             s.physics_sys->set_interpolation_alpha(s.simulation ? s.accumulator.alpha() : 1.0f);
         }
-        on_update(s.time);
+        {
+            profile::ScopedTimer timer("application");
+            on_update(s.time);
+        }
+        phase.emplace("transforms");
         s.world->update_transforms();
 
         if (s.window->minimized()) {
@@ -450,12 +464,14 @@ int Application::run() {
         }
 
         // ---- UI ----
+        phase.emplace("ui");
         if (s.imgui) {
             rhi::imgui_new_frame();
             on_imgui();
         }
 
         // ---- render scene ----
+        phase.emplace("extract");
         const UVec2 extent = s.render_extent.value_or(UVec2(s.window->width(), s.window->height()));
         if (s.bridge_sys != nullptr) {
             s.bridge_sys->set_viewport(UVec2(std::max(extent.x, 1u), std::max(extent.y, 1u)));
@@ -474,14 +490,18 @@ int Application::run() {
         }
 #endif
 
+        phase.emplace("wait for gpu + acquire");
         rhi::FrameInfo frame = s.device->begin_frame();
         if (frame.valid) {
+            phase.emplace("record");
             on_render_frame(frame, s.scene);
+            phase.emplace("submit + present");
             s.device->end_frame(frame);
         } else if (s.imgui && ImGui::GetCurrentContext() != nullptr) {
             ImGui::EndFrame(); // nothing was rendered: close the UI frame cleanly
         }
 
+        phase.emplace("end frame");
         for (ISubsystem* sub : s.raw) {
             sub->on_end_frame(frame_ctx);
         }
@@ -604,7 +624,8 @@ void Application::render_imgui_overlay(rhi::FrameInfo& frame, bool clear_first) 
     if (!impl_->imgui) {
         return;
     }
-    rhi::CommandList& cmd = *frame.cmd;
+    profile::ScopedTimer timer("imgui draw");
+    rhi::CommandList&    cmd = *frame.cmd;
     if (clear_first) {
         cmd.barrier(frame.swapchain_image, rhi::ResourceState::Undefined, rhi::ResourceState::ColorAttachment);
     }

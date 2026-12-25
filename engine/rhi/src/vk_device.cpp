@@ -1,5 +1,6 @@
 // vk_device.cpp — instance / adapter / logical device / VMA bring-up and teardown.
 #include "vk_device.h"
+#include "vk_flicker.h"
 
 #include "aether/core/window.h"
 #include "aether/rhi/diagnostics.h"
@@ -170,6 +171,7 @@ Result<void> VulkanDevice::init(const DeviceDesc& desc) {
     load_pipeline_cache();
     create_frames();
     create_bindless(); // also the universal pipeline layout + fallback descriptors
+    init_diagnostics();
     swapchain_dirty_ = true;
     if (!window_->minimized()) {
         recreate_swapchain();
@@ -620,8 +622,10 @@ void VulkanDevice::create_frames() {
         if (timestamps_supported_) {
             VkQueryPoolCreateInfo q{ VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
             q.queryType  = VK_QUERY_TYPE_TIMESTAMP;
-            q.queryCount = 2;
+            q.queryCount = 2 + 2 * GpuZoneRecorder::kMaxZones; // frame + debug groups
             VK_CHECK(vkCreateQueryPool(device_, &q, nullptr, &f.timestamps));
+            f.zones.pool        = f.timestamps;
+            f.zones.first_query = 2;
         }
         f.staging.init(allocator_, device_, 8ull << 20);
         f.list = std::make_unique<VulkanCommandList>(*this);
@@ -668,6 +672,9 @@ void VulkanDevice::teardown() {
                 vkEndCommandBuffer(f.upload_open);
                 f.upload_open = VK_NULL_HANDLE;
             }
+        }
+        if (watch_) {
+            watch_->destroy(); // its textures / buffers are not application leaks
         }
         process_deferred(0, true);
         destroy_swapchain(false);
@@ -795,6 +802,22 @@ bool vsync(const Device& device) {
 
 DeviceInfo device_info(const Device& device) {
     return vk::as_vulkan(device).info();
+}
+
+void set_flicker_watch(Device& device, bool enabled) {
+    vk::as_vulkan(device).set_flicker_watch(enabled);
+}
+
+bool flicker_watch(const Device& device) {
+    return vk::as_vulkan(device).flicker_watch_enabled();
+}
+
+FlickerStats flicker_stats(const Device& device) {
+    return vk::as_vulkan(device).flicker_stats();
+}
+
+std::vector<profile::Row> gpu_zones(const Device& device) {
+    return vk::as_vulkan(device).gpu_zones();
 }
 
 } // namespace aether::rhi

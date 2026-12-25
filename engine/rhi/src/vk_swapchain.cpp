@@ -60,6 +60,15 @@ bool VulkanDevice::recreate_swapchain() {
         }
     }
 
+    if (forced_present_mode_) {
+        if (has_mode(*forced_present_mode_)) {
+            mode = *forced_present_mode_;
+        } else {
+            AE_LOG_WARN("RHI", "AETHER_PRESENT_MODE: {} is not supported by this surface; using {}",
+                        present_mode_name(*forced_present_mode_), present_mode_name(mode));
+        }
+    }
+
     u32 image_count = caps.minImageCount + 1;
     if (caps.maxImageCount > 0) {
         image_count = std::min(image_count, caps.maxImageCount);
@@ -98,6 +107,8 @@ bool VulkanDevice::recreate_swapchain() {
     r                      = vkCreateSwapchainKHR(device_, &ci, nullptr, &created);
     if (r != VK_SUCCESS) {
         AE_LOG_ERROR("RHI", "vkCreateSwapchainKHR failed: {}", result_string(r));
+        // `old` is retired even though creation failed: it must not be passed again.
+        destroy_swapchain(false);
         return false;
     }
 
@@ -129,7 +140,9 @@ bool VulkanDevice::recreate_swapchain() {
         t.desc.format = Format::BGRA8Unorm;
         t.desc.width  = extent.width;
         t.desc.height = extent.height;
-        t.desc.usage  = TextureUsage::ColorAttach | TextureUsage::TransferDst;
+        t.desc.usage  = TextureUsage::ColorAttach;
+        if (usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT) t.desc.usage = t.desc.usage | TextureUsage::TransferDst;
+        if (usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) t.desc.usage = t.desc.usage | TextureUsage::TransferSrc;
         t.desc.debug_name = std::format("swapchain image {}", i);
 
         VkImageViewCreateInfo vi{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
@@ -163,7 +176,15 @@ bool VulkanDevice::recreate_swapchain() {
     }
 
     swapchain_dirty_ = false;
-    AE_LOG_INFO("RHI", "swapchain {}x{}, {} images, {}", extent.width, extent.height, count, present_mode_name(mode));
+    ++swapchain_generation_;
+    const std::string what = std::format("swapchain {}x{}, {} images, {} (reason: {})", extent.width, extent.height,
+                                         count, present_mode_name(mode), swapchain_reason_);
+    AE_LOG_INFO("RHI", "{}", what);
+    note_event(what);
+    swapchain_reason_.clear();
+    if (flicker_watch_enabled() && !(usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) {
+        AE_LOG_WARN("RHI", "flicker watch: this surface's images cannot be read (no TRANSFER_SRC): nothing is checked");
+    }
     return true;
 }
 
@@ -192,8 +213,16 @@ void VulkanDevice::destroy_swapchain(bool keep_handle) {
 
 void VulkanDevice::set_vsync(bool enabled) {
     if (vsync_ != enabled) {
-        vsync_           = enabled;
-        swapchain_dirty_ = true;
+        vsync_ = enabled;
+        request_swapchain_recreate("vsync changed");
+    }
+}
+
+void VulkanDevice::request_swapchain_recreate(const char* reason) {
+    swapchain_dirty_ = true;
+    if (swapchain_reason_.find(reason) == std::string::npos) { // resize fires repeatedly
+        swapchain_reason_ += swapchain_reason_.empty() ? "" : ", ";
+        swapchain_reason_ += reason;
     }
 }
 

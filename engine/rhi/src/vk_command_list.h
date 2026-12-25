@@ -5,9 +5,30 @@
 #include "aether/rhi/device.h"
 #include "vk_common.h"
 
+#include <string>
+#include <vector>
+
 namespace aether::rhi::vk {
 
 class VulkanDevice;
+
+// Timestamps around debug groups (queries [first_query, first_query + 2 * kMax) of a frame pool).
+struct GpuZoneRecorder {
+    static constexpr u32 kMaxZones = 256;
+    static constexpr u32 kMaxDepth = 3; // e.g. Renderer > pass > sub-group
+
+    struct Zone {
+        std::string name;
+        u32         depth = 0;
+    };
+    VkQueryPool       pool        = VK_NULL_HANDLE;
+    u32               first_query = 0;
+    std::vector<Zone> zones; // zone i owns queries first_query + 2i (begin) and + 2i + 1 (end)
+    std::vector<i32>  open;  // zone index per open debug group; -1 = not measured
+
+    void begin_zone(VkCommandBuffer cmd, const char* name);
+    void end_zone(VkCommandBuffer cmd);
+};
 
 class VulkanCommandList final : public CommandList {
 public:
@@ -16,6 +37,8 @@ public:
     // Attach to an already-begun command buffer and reset all tracking/counters.
     void            begin(VkCommandBuffer cmd);
     VkCommandBuffer vk() const { return cmd_; }
+    // Frame command list only (after begin()).
+    void            set_zone_recorder(GpuZoneRecorder* zones) { zones_ = zones; }
     // Foreign code (the ImGui backend) bound its own layout/pipeline: re-bind lazily.
     void            invalidate_bindings() { graphics_set_bound_ = compute_set_bound_ = false; }
     bool            in_rendering() const { return in_rendering_; }
@@ -58,6 +81,7 @@ private:
     bool            compute_set_bound_  = false;
     bool            in_rendering_       = false;
     FrameStats      stats_{};
+    GpuZoneRecorder* zones_ = nullptr;
 };
 
 } // namespace aether::rhi::vk

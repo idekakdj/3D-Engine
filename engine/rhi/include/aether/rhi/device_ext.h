@@ -3,6 +3,7 @@
 // Main thread only. All functions take the Device returned by rhi::create_device().
 #pragma once
 
+#include "aether/core/profiler.h"
 #include "aether/core/types.h"
 #include "aether/rhi/device.h"
 
@@ -40,5 +41,23 @@ struct TextureReadback {
 };
 [[nodiscard]] Result<TextureReadback> read_texture_rgba8(Device& device, TextureHandle texture,
                                                          ResourceState state);
+
+// Flicker watch (flicker.h): every frame the final swapchain image is downscaled and read back
+// (no stall); flashes are logged and written to <cache_dir>/flicker/. Also enabled by
+// AETHER_FLICKER_WATCH=1. Related environment variables, read at device creation:
+// AETHER_FLICKER_INJECT=<frame index> blacks out that frame's final image (test hook),
+// AETHER_PRESENT_MODE=fifo|mailbox|immediate overrides the vsync choice.
+void               set_flicker_watch(Device& device, bool enabled);
+[[nodiscard]] bool flicker_watch(const Device& device);
+
+struct FlickerStats {
+    u64 frames_checked = 0;
+    u32 flashes        = 0;
+};
+[[nodiscard]] FlickerStats flicker_stats(const Device& device);
+
+// GPU time of the debug groups (CommandList::push_debug_group, three nesting levels) of the most
+// recently completed frame, in recording order. Empty without timestamp support.
+[[nodiscard]] std::vector<profile::Row> gpu_zones(const Device& device);
 
 } // namespace aether::rhi

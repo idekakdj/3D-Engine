@@ -22,6 +22,7 @@ void VulkanCommandList::begin(VkCommandBuffer cmd) {
     compute_set_bound_  = false;
     in_rendering_       = false;
     stats_              = {};
+    zones_              = nullptr;
 }
 
 void VulkanCommandList::bind_set(VkPipelineBindPoint point) {
@@ -315,7 +316,33 @@ void VulkanCommandList::copy_buffer_to_texture(BufferHandle src, TextureHandle d
     vkCmdCopyBufferToImage(cmd_, s->buffer, t->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 }
 
+void GpuZoneRecorder::begin_zone(VkCommandBuffer cmd, const char* name) {
+    if (open.size() >= kMaxDepth || zones.size() >= kMaxZones) {
+        open.push_back(-1);
+        return;
+    }
+    open.push_back(static_cast<i32>(zones.size()));
+    zones.push_back({ name, static_cast<u32>(open.size() - 1) });
+    // ALL_COMMANDS at both ends: passes tile the frame instead of overlapping.
+    vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, pool,
+                         first_query + 2 * static_cast<u32>(zones.size() - 1));
+}
+
+void GpuZoneRecorder::end_zone(VkCommandBuffer cmd) {
+    if (open.empty()) {
+        return;
+    }
+    if (const i32 zone = open.back(); zone >= 0) {
+        vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, pool,
+                             first_query + 2 * static_cast<u32>(zone) + 1);
+    }
+    open.pop_back();
+}
+
 void VulkanCommandList::push_debug_group(const char* name) {
+    if (zones_ != nullptr) {
+        zones_->begin_zone(cmd_, name ? name : "");
+    }
     if (!device_.debug_utils_enabled()) {
         return;
     }
@@ -325,6 +352,9 @@ void VulkanCommandList::push_debug_group(const char* name) {
 }
 
 void VulkanCommandList::pop_debug_group() {
+    if (zones_ != nullptr) {
+        zones_->end_zone(cmd_);
+    }
     if (device_.debug_utils_enabled()) {
         vkCmdEndDebugUtilsLabelEXT(cmd_);
     }

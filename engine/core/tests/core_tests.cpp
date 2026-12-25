@@ -12,6 +12,7 @@
 #include "aether/core/log_ext.h"
 #include "aether/core/math.h"
 #include "aether/core/paths.h"
+#include "aether/core/profiler.h"
 #include "aether/core/paths_ext.h"
 #include "aether/core/time.h"
 #include "input_internal.h"
@@ -484,4 +485,50 @@ TEST_CASE("JobSystem shutdown drains queued jobs and can restart") {
     JobSystem::initialize(2);
     CHECK(JobSystem::worker_count() == 2);
     JobSystem::shutdown();
+}
+
+// ---- profiler --------------------------------------------------------------------------------
+TEST_CASE("profiler: zones nest, accumulate per parent and publish on new_frame") {
+    namespace prof = aether::profile;
+    prof::new_frame();
+    for (int step = 0; step < 3; ++step) {
+        prof::ScopedTimer fixed("fixed");
+        prof::ScopedTimer physics("physics");
+    }
+    {
+        prof::ScopedTimer update("update");
+        prof::ScopedTimer physics("physics"); // same name, other parent: its own row
+    }
+    prof::new_frame();
+    const std::vector<prof::Row>& rows = prof::last_frame();
+    REQUIRE(rows.size() == 4);
+    CHECK(rows[0].name == "fixed");
+    CHECK(rows[1].name == "physics");
+    CHECK(rows[1].depth == 1);
+    CHECK(rows[2].name == "update");
+    CHECK(rows[3].depth == 1);
+    CHECK(rows[0].ms >= rows[1].ms);
+    prof::new_frame();
+    CHECK(prof::last_frame().empty());
+}
+
+TEST_CASE("profiler: smoothing keeps order, decays missing zones and formats as text") {
+    namespace prof = aether::profile;
+    prof::ProfileSmoother s;
+    const std::vector<prof::Row> a{ { "update", 0, 4.0 }, { "record", 0, 2.0 } };
+    const std::vector<prof::Row> b{ { "update", 0, 8.0 }, { "script", 1, 1.0 }, { "record", 0, 2.0 } };
+    s.add(a, 0.5);
+    CHECK(s.rows()[0].ms == doctest::Approx(4.0)); // first sample is taken as it is
+    s.add(b, 0.5);
+    REQUIRE(s.rows().size() == 3);
+    CHECK(s.rows()[0].ms == doctest::Approx(6.0));
+    CHECK(s.rows()[1].name == "script"); // inserted under its parent
+    s.add(a, 0.5);
+    CHECK(s.rows()[1].ms == doctest::Approx(0.5));
+    CHECK(prof::top_level_ms(s.rows()) == doctest::Approx(7.0));
+    const std::string text = prof::format_profile("CPU", s.rows());
+    CHECK(text.rfind("CPU\n  update", 0) == 0);
+    CHECK(text.find("\n    script") != std::string::npos);
+    for (u32 i = 0; i <= prof::ProfileSmoother::kForgetAfter; ++i) s.add(a, 0.5);
+    CHECK(s.rows().size() == 2);
 }
