@@ -58,6 +58,7 @@ Result<void> RendererImpl::initialize() {
         return make_error(ErrorCode::OutOfMemory, "geometry arena creation failed");
     }
     frame_arena_.init(device_, frames_in_flight_, 4ull << 20);
+    list_arena_.init(device_, frames_in_flight_, 64ull << 10, "InstanceList");
 
     rg_pool_ = std::make_unique<RGResourcePool>(
         device_, RGResourcePool::Samplers{ linear_clamp_, point_clamp_ }, 4);
@@ -121,6 +122,7 @@ RendererImpl::~RendererImpl() {
     graph_.reset();
     rg_pool_.reset();
     frame_arena_.shutdown();
+    list_arena_.shutdown();
     geometry_.shutdown();
     if (pipelines_) {
         pipelines_->shutdown();
@@ -209,6 +211,7 @@ void RendererImpl::process_releases(bool force_all) {
 // Meshes
 // ===========================================================================
 MeshHandle RendererImpl::register_mesh(const MeshUpload& up) {
+    ++resource_epoch_;
     if (up.vertices.empty() || up.indices.empty() || (up.indices.size() % 3) != 0) {
         AE_LOG_ERROR(kLogCat, "register_mesh('{}'): empty data or index count not a multiple of 3",
                      up.debug_name);
@@ -298,6 +301,7 @@ void RendererImpl::build_mesh_meshlets(MeshRecord& rec, const MeshUpload& up) {
 }
 
 void RendererImpl::release(MeshHandle h) {
+    ++resource_epoch_;
     auto rec = meshes_.remove(h);
     if (!rec) {
         return;
@@ -313,6 +317,7 @@ void RendererImpl::release(MeshHandle h) {
 // Textures
 // ===========================================================================
 TextureHandle RendererImpl::register_texture(const TextureUpload& up) {
+    ++resource_epoch_;
     const bool bc = is_block_compressed(up.format);
     const bool format_ok = bc || up.format == rhi::Format::RGBA8Srgb || up.format == rhi::Format::RGBA8Unorm ||
                            up.format == rhi::Format::RGBA16F || up.format == rhi::Format::RGBA32F;
@@ -380,6 +385,7 @@ TextureHandle RendererImpl::register_texture(const TextureUpload& up) {
 }
 
 void RendererImpl::release(TextureHandle h) {
+    ++resource_epoch_;
     auto rec = textures_.remove(h);
     if (!rec) {
         return;
@@ -430,6 +436,10 @@ void RendererImpl::rebuild_material_table() {
         material_table_[static_cast<usize>(h.index()) + 1] = make_gpu_material(rec.desc);
     });
     materials_dirty_ = false;
+    ContentHash h;
+    h.add(material_table_.size());
+    h.add_bytes(material_table_.data(), material_table_.size() * sizeof(GpuMaterial));
+    material_hash_ = h.value;
 }
 
 MaterialHandle RendererImpl::register_material(const MaterialDesc& desc) {
@@ -456,6 +466,7 @@ void RendererImpl::release(MaterialHandle h) {
 // Environments
 // ===========================================================================
 EnvHandle RendererImpl::register_environment(const EnvironmentUpload& up) {
+    ++resource_epoch_;
     ensure_brdf_lut();
     auto maps = create_environment_maps(device_, *pipelines_, IblSamplers{ linear_clamp_, material_sampler_ }, up);
     if (!maps) {
@@ -470,6 +481,7 @@ EnvHandle RendererImpl::register_environment(const EnvironmentUpload& up) {
 }
 
 void RendererImpl::release(EnvHandle h) {
+    ++resource_epoch_;
     auto rec = environments_.remove(h);
     if (!rec) {
         return;
@@ -495,6 +507,7 @@ void RendererImpl::resize(UVec2 output_size) {
 Result<void> RendererImpl::reload_shaders() {
     auto r = pipelines_->reload();
     ensure_brdf_lut(); // generate it now if its shader only just started compiling
+    invalidate_cached_work();
     return r;
 }
 

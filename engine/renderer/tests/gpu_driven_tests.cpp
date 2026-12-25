@@ -457,7 +457,8 @@ TEST_CASE("point shadows: six faces per light, budget, pass, mixed with spots (A
     CHECK(f.r->stats().spot_shadow_maps == 1);
     CHECK(f.r->stats().point_shadow_maps == kMaxPointShadows);
     CHECK(f.logged("SpotShadow"));
-    CHECK(f.logged("PointShadowFace"));
+    CHECK_FALSE(f.logged("PointShadowFace")); // unchanged point maps are kept (shadow caching)
+    CHECK(f.r->stats().shadow_maps_cached == kMaxPointShadows * kPointShadowFaces);
 
     f.r->settings().point_shadows = false;
     f.device.state.log.clear();

@@ -148,6 +148,20 @@ struct RendererSettings {
     // mesh shaders (per-meshlet frustum + backface-cone culling). Needs gpu_culling and
     // DeviceFeatures::mesh_shaders; otherwise the indexed indirect path is used.
     bool      mesh_shading = true;
+    // Skip unchanged work (additive). shadow_caching keeps a spot / point shadow map until its light
+    // or a caster within the light's range changes (skinned casters: re-rendered every frame).
+    bool      shadow_caching = true;
+    // GI: after gi_converge_refreshes full refreshes of the volume with unchanged lights, environment,
+    // instances and settings, only gi_idle_probes_per_frame probes (0 = none) are re-captured per
+    // frame; any change restores gi_probes_per_frame. 0 refreshes = never slow down. Camera motion is
+    // not a change (the trickle tracks the camera-fitted sun cascades and shadow-light selection).
+    u32       gi_converge_refreshes = 16;
+    u32       gi_idle_probes_per_frame = 1;
+    // Realtime reflections, likewise: after reflection_converge_captures captures of every probe with
+    // nothing changed (and GI converged) one probe is re-captured every reflection_idle_interval
+    // frames (0 = none). 0 captures = never slow down.
+    u32       reflection_converge_captures = 16;
+    u32       reflection_idle_interval = 60;
 };
 
 struct RendererStats {
@@ -162,7 +176,7 @@ struct RendererStats {
     u32 instances_gpu_occlusion_culled = 0;
     // ADR-0010: GPU-driven candidates drawn as meshlets this frame (0 when mesh shading is off).
     u32 meshlet_instances = 0;
-    // ADR-0012: spot shadow maps rendered this frame.
+    // ADR-0012: spot shadow maps in use this frame.
     u32 spot_shadow_maps = 0;
     // ADR-0015: point lights with a (6-face) shadow map this frame.
     u32 point_shadow_maps = 0;
@@ -172,6 +186,9 @@ struct RendererStats {
     // ADR-0017: reflection probes in use / captured this frame.
     u32 reflection_probes = 0;
     u32 reflection_captures = 0;
+    // Spot views + point faces (additive): rendered this frame / kept from an earlier frame.
+    u32 shadow_maps_rendered = 0;
+    u32 shadow_maps_cached = 0;
 };
 
 struct RendererDesc {

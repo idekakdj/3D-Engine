@@ -19,7 +19,7 @@ bool FrameArena::create_slot(Slot& s, u64 capacity) {
     desc.usage = rhi::BufferUsage::Storage | rhi::BufferUsage::Vertex | rhi::BufferUsage::Index |
                  rhi::BufferUsage::Indirect | rhi::BufferUsage::TransferSrc;
     desc.memory = rhi::MemoryUsage::CpuToGpu;
-    desc.debug_name = std::format("FrameArena.Slot{}", static_cast<usize>(&s - slots_.data()));
+    desc.debug_name = std::format("{}.Slot{}", name_, static_cast<usize>(&s - slots_.data()));
     s.buffer = device_->create_buffer(desc);
     if (!s.buffer.is_valid()) {
         AE_LOG_ERROR("Renderer", "FrameArena: failed to create {} byte upload buffer", capacity);
@@ -35,8 +35,9 @@ bool FrameArena::create_slot(Slot& s, u64 capacity) {
     return true;
 }
 
-void FrameArena::init(rhi::Device& device, u32 slot_count, u64 initial_capacity) {
+void FrameArena::init(rhi::Device& device, u32 slot_count, u64 initial_capacity, const char* name) {
     device_ = &device;
+    name_ = name;
     slots_.resize(std::max(1u, slot_count));
     for (Slot& s : slots_) {
         create_slot(s, initial_capacity);
