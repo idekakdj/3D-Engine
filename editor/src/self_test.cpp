@@ -154,7 +154,9 @@ void EditorApp::self_test_tick() {
         break;
     }
     case 7: { // save / new / open
-        self_test_dir_ = std::filesystem::temp_directory_path() / "aether_editor_self_test";
+        // Unique per run: several self-tests may run at once and each deletes its folder at the end.
+        self_test_dir_ = std::filesystem::temp_directory_path() /
+                         std::format("aether_editor_self_test_{:x}", std::chrono::steady_clock::now().time_since_epoch().count());
         std::filesystem::create_directories(self_test_dir_);
         const usize count = w.entity_count();
         check(save_scene(self_test_dir_ / "test.aescene"), "save");
