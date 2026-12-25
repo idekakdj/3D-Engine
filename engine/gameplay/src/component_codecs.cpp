@@ -10,6 +10,9 @@
 #include "aether/scene/scene_serializer.h"
 #include "aether/scene/world.h"
 
+#if AE_WITH_AUDIO
+#    include "aether/audio/components.h"
+#endif
 #if AE_WITH_ANIMATION
 #    include "aether/animation/serialization.h"
 #endif
@@ -519,6 +522,39 @@ bool register_gameplay_codecs(World& world) {
             c.materials = std::move(ids);
             return true;
         });
+
+#if AE_WITH_AUDIO
+    ok &= add_codec<audio::AudioSourceComponent>(
+        world, "AudioSource",
+        [](const World&, const audio::AudioSourceComponent& c) {
+            return json{ { "clip", c.clip },
+                         { "volume", c.volume },
+                         { "pitch", c.pitch },
+                         { "loop", c.loop },
+                         { "play_on_start", c.play_on_start },
+                         { "spatial", c.spatial },
+                         { "min_distance", c.min_distance },
+                         { "max_distance", c.max_distance },
+                         { "group", audio::group_name(c.group) } };
+        },
+        [](const World&, const json& j, audio::AudioSourceComponent& c) {
+            if (const auto it = j.find("group"); it != j.end()) {
+                const auto group = it->is_string() ? audio::group_from_name(it->get<std::string>()) : std::nullopt;
+                if (!group) {
+                    return false;
+                }
+                c.group = *group;
+            }
+            const auto clip = j.find("clip");
+            if (clip != j.end() && !clip->is_string()) {
+                return false;
+            }
+            return read(j, "clip", c.clip) && read(j, "volume", c.volume) && read(j, "pitch", c.pitch) &&
+                   read(j, "loop", c.loop) && read(j, "play_on_start", c.play_on_start) &&
+                   read(j, "spatial", c.spatial) && read(j, "min_distance", c.min_distance) &&
+                   read(j, "max_distance", c.max_distance);
+        });
+#endif
 
     if (!ok) {
         AE_LOG_ERROR("Gameplay", "failed to register some gameplay component codecs");

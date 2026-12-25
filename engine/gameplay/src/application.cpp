@@ -29,7 +29,11 @@
 #if AE_WITH_SCRIPTING
 #    include "aether/scripting/scripting_subsystem.h"
 #endif
+#if AE_WITH_AUDIO
+#    include "aether/audio/audio_subsystem.h"
+#endif
 #include "app_identity.h"
+#include "audio_lua_bindings.h"
 #include "lua_bindings.h"
 
 #include <imgui.h>
@@ -86,6 +90,9 @@ struct Application::Impl {
     RenderBridgeSubsystem*     bridge_sys  = nullptr;
 #if AE_WITH_SCRIPTING
     scripting::ScriptingSubsystem* scripting_sys = nullptr;
+#endif
+#if AE_WITH_AUDIO
+    audio::AudioSubsystem* audio_sys = nullptr;
 #endif
 
     void start(Entry& e) {
@@ -259,12 +266,21 @@ Result<void> Application::initialize() {
         s.input_sys = &add_subsystem<InputSubsystem>(SubsystemKind::Engine);
         add_subsystem<AnimationAssetBinder>(SubsystemKind::Engine, s.assets.get());
         s.physics_sys = &add_subsystem<physics::PhysicsSubsystem>(SubsystemKind::Simulation);
+#if AE_WITH_AUDIO
+        // Before scripting, so it shuts down after it and silences sounds started by on_destroy.
+        audio::AudioConfig audio_config;
+        audio_config.content_root = ac.content_root;
+        s.audio_sys = &add_subsystem<audio::AudioSubsystem>(SubsystemKind::Simulation, audio_config);
+#endif
 #if AE_WITH_SCRIPTING
         scripting::ScriptVMConfig sc;
         sc.script_root  = ac.content_root / "scripts";
         s.scripting_sys = &add_subsystem<scripting::ScriptingSubsystem>(SubsystemKind::Simulation, sc);
         s.scripting_sys->add_binding_registrar([&s](scripting::ScriptVM& vm) {
             register_gameplay_lua_bindings(vm, LuaBindingContext{ s.physics_sys, s.input_sys });
+#    if AE_WITH_AUDIO
+            register_audio_lua_bindings(vm, s.audio_sys);
+#    endif
         });
 #endif
 #if AE_WITH_ANIMATION
@@ -407,6 +423,11 @@ int Application::run() {
 #endif
 
         // ---- variable update ----
+#if AE_WITH_AUDIO
+        if (s.audio_sys != nullptr) {
+            s.audio_sys->engine().set_suspended(!s.simulation);
+        }
+#endif
         for (Impl::Entry& e : s.entries) {
             if (e.kind == SubsystemKind::Simulation && !s.simulation) {
                 continue;
@@ -445,6 +466,13 @@ int Application::run() {
         for (ISubsystem* sub : s.raw) {
             sub->on_render(render_ctx);
         }
+#if AE_WITH_AUDIO
+        // The listener is whatever camera this frame renders from (game camera or override).
+        if (s.audio_sys != nullptr) {
+            const Mat4 camera = glm::inverse(s.scene.view.view);
+            s.audio_sys->engine().set_listener(Vec3(camera[3]), -Vec3(camera[2]), Vec3(camera[1]));
+        }
+#endif
 
         rhi::FrameInfo frame = s.device->begin_frame();
         if (frame.valid) {
@@ -473,6 +501,9 @@ int Application::run() {
     s.bridge_sys  = nullptr;
 #if AE_WITH_SCRIPTING
     s.scripting_sys = nullptr;
+#endif
+#if AE_WITH_AUDIO
+    s.audio_sys = nullptr;
 #endif
     s.world.reset();
     s.engine.world = nullptr;

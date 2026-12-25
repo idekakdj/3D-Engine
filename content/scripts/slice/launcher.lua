@@ -19,6 +19,7 @@ end
 function launch(self)
     physics.add_impulse(self.entity, Vec3(0, self.impulse, 0))
     self.launches = self.launches + 1
+    if audio then audio.play_at(self.entity, "sounds/hop.wav", { volume = 0.6, max_distance = 40 }) end
 end
 
 function on_update(self, dt)

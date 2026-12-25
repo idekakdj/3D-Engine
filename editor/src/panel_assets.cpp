@@ -47,6 +47,7 @@ const char* kind_of(const std::filesystem::path& p) {
     if (e == ".lua") return "script";
     if (e == ".aegraph") return "graph"; // ADR-0018 visual script
     if (e == ".png" || e == ".jpg" || e == ".hdr" || e == ".ktx2") return "image";
+    if (e == ".wav" || e == ".ogg" || e == ".mp3" || e == ".flac") return "sound";
     if (e == ".json") return "data";
     return "file";
 }

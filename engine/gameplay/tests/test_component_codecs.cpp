@@ -8,6 +8,9 @@
 #include "aether/scene/world.h"
 
 #include <doctest/doctest.h>
+#if AE_WITH_AUDIO
+#    include "aether/audio/components.h"
+#endif
 
 using namespace aether;
 using namespace aether::gameplay;
@@ -175,6 +178,42 @@ TEST_CASE("reflection probe component round-trips (ADR-0017)") {
     CHECK(p.blend_distance == 0.25f);
     CHECK_FALSE(p.enabled);
 }
+
+#if AE_WITH_AUDIO
+TEST_CASE("audio source component round-trips") {
+    World world;
+    REQUIRE(register_default_codecs(world));
+    const Entity e = world.create("Speaker");
+    audio::AudioSourceComponent c;
+    c.clip          = "sounds/hop.wav";
+    c.volume        = 0.25f;
+    c.pitch         = 1.5f;
+    c.loop          = true;
+    c.play_on_start = false;
+    c.spatial       = false;
+    c.min_distance  = 2.0f;
+    c.max_distance  = 30.0f;
+    c.group         = audio::AudioGroup::Music;
+    world.add<audio::AudioSourceComponent>(e, c);
+    const auto doc = scene::save_scene_to_string(world);
+    REQUIRE(doc.has_value());
+
+    World loaded;
+    REQUIRE(register_default_codecs(loaded));
+    REQUIRE(scene::load_scene_from_string(loaded, *doc).has_value());
+    const auto* r = loaded.try_get<audio::AudioSourceComponent>(scene::find_by_name(loaded, "Speaker"));
+    REQUIRE(r != nullptr);
+    CHECK(r->clip == c.clip);
+    CHECK(r->volume == c.volume);
+    CHECK(r->pitch == c.pitch);
+    CHECK(r->loop);
+    CHECK_FALSE(r->play_on_start);
+    CHECK_FALSE(r->spatial);
+    CHECK(r->min_distance == c.min_distance);
+    CHECK(r->max_distance == c.max_distance);
+    CHECK(r->group == audio::AudioGroup::Music);
+}
+#endif
 
 TEST_CASE("malformed component documents are skipped with a warning") {
     World world;

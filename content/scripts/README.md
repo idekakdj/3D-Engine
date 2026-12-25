@@ -130,6 +130,21 @@ entity raises an error. The only exceptions are `valid()` and `id()`.
 
 Engine modules can add more tables, for example `physics`. See `lua_integration.h`.
 
+## Audio
+
+| Call | |
+|---|---|
+| `audio.play(path [, opts])` | Plays a sound file from `content/` (`"sounds/hop.wav"`; WAV, OGG, MP3, FLAC) and returns a handle. |
+| `audio.play_at(entity, path [, opts])` | 3D sound that follows the entity. If it is destroyed, a one-shot finishes and a loop stops. |
+| `audio.set_group_volume(name, v)` / `audio.group_volume(name)` | Group gain: `"master"`, `"music"`, `"sfx"` (default group), `"ui"`. Reset on Stop. |
+| `handle:stop()`, `handle:playing()` | Stop the sound; whether it is still playing. |
+| `handle:set_volume(v)`, `handle:set_pitch(p)`, `handle:set_position(v)` | Change a playing sound. `set_position` makes it 3D. |
+
+`opts`: `volume` (1), `pitch` (1), `loop` (false), `group` (`"sfx"`), `position` (a `Vec3`;
+makes the sound 3D, heard from the active camera), `min_distance` (1) and `max_distance` (50):
+full volume up to the first, silent from the second. A missing or unreadable file logs one
+warning and returns a handle that does nothing. Sounds stop when play stops.
+
 ## Visual scripts (node graphs)
 
 A visual script is a `.aegraph` file: a Blueprint-style node graph that the engine compiles to Lua

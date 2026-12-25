@@ -71,12 +71,14 @@ install(FILES "${PROJECT_BINARY_DIR}/aether-install.json" DESTINATION . COMPONEN
 
 # Third-party license texts, straight from the fetched sources.
 foreach(_dep vulkan_headers volk vma glfw glm glslang imgui imguizmo entt json cgltf stb mikktspace
-             bc7enc_rdo meshoptimizer joltphysics lua sol2)
+             bc7enc_rdo meshoptimizer joltphysics lua sol2 miniaudio)
     if(DEFINED ${_dep}_SOURCE_DIR AND EXISTS "${${_dep}_SOURCE_DIR}")
         file(GLOB _lic LIST_DIRECTORIES false "${${_dep}_SOURCE_DIR}/LICENSE*" "${${_dep}_SOURCE_DIR}/COPYING*"
              "${${_dep}_SOURCE_DIR}/license*" "${${_dep}_SOURCE_DIR}/copying*")
         if(_dep STREQUAL "mikktspace") # the zlib notice lives in the header
             list(APPEND _lic "${${_dep}_SOURCE_DIR}/mikktspace.h")
+        elseif(_dep STREQUAL "miniaudio") # OGG decoding: stb_vorbis carries its own notice
+            list(APPEND _lic "${${_dep}_SOURCE_DIR}/extras/stb_vorbis.c")
         elseif(_dep STREQUAL "lua" AND NOT _lic) # the MIT notice lives at the end of lua.h
             list(APPEND _lic "${${_dep}_SOURCE_DIR}/lua.h")
         endif()

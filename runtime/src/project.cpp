@@ -278,7 +278,8 @@ void apply_project(const ProjectDesc& p, gameplay::AppDesc& desc) {
 // =================================================================================================
 bool is_runtime_content_file(const fs::path& file) {
     const std::string ext = lower(to_utf8(file.extension()));
-    return ext == ".aescene" || ext == ".aeprefab" || ext == ".lua" || ext == ".aegraph" || ext == ".json"; // .aegraph: ADR-0018
+    return ext == ".aescene" || ext == ".aeprefab" || ext == ".lua" || ext == ".aegraph" || ext == ".json" || // .aegraph: ADR-0018
+           ext == ".wav" || ext == ".ogg" || ext == ".mp3" || ext == ".flac"; // aether.audio
 }
 
 Result<PackageReport> package_project(const PackageOptions& o) {
