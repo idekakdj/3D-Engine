@@ -10,6 +10,7 @@
 // only safe if Device::begin_frame() waited for the slot's previous use.
 #pragma once
 
+#include "content_hash.h"
 #include "frame_arena.h"
 #include "geometry_arena.h"
 #include "gpu_data.h"
@@ -24,6 +25,7 @@
 #include "aether/renderer/renderer.h"
 
 #include <array>
+#include <compare>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -128,6 +130,9 @@ private:
         u64  meshlets = 0;
         u64  meshlet_words = 0;
         u8   cascade_mask = 0;
+        bool never_cull = false;
+        u64  caster_hash = 0; // everything a shadow map sees of this instance
+        u64  hash = 0;        // ... plus what a lit capture sees (material, palette range)
         AABB bounds{};
     };
     struct DrawItem {
@@ -140,6 +145,39 @@ private:
         bool skin_arena = false;
         bool skinned = false; // skinned pipeline permutation
         bool double_sided = false;
+        u32  instance_count = 1; // ViewList batches: > 1 = instanced
+    };
+    // Instanced draw list of one secondary view (cascade, shadow view, capture face): `instances`
+    // holds instance indices, each batch covers [instance, instance + instance_count) of it.
+    struct ViewList {
+        std::vector<u32>      instances;
+        std::vector<DrawItem> batches;
+        u32                   base = 0; // offset of `instances` in the frame's uploaded list
+
+        void clear() {
+            instances.clear();
+            batches.clear();
+        }
+    };
+    // One pending cull of a secondary view (all of them run in parallel).
+    struct ViewJob {
+        ViewList*               out = nullptr;
+        const std::vector<u32>* source = nullptr; // instance indices in batch order
+        const Frustum*          frustum = nullptr; // null = cascade (ResolvedInstance::cascade_mask)
+        MeshPass                pass = MeshPass::Shadow;
+        u8                      cascade_bit = 0;
+    };
+    // Sort key that makes instances of one instanced draw adjacent.
+    struct BatchKey {
+        u64 arena_mesh = 0; // skinned, arena, first_index
+        u64 range = 0;      // vertex_offset, index_count
+        u64 order = 0;      // masked, double-sided, instance
+        auto operator<=>(const BatchKey&) const = default;
+    };
+    // What a shadow map layer (spot) / six layers (point) currently hold.
+    struct ShadowCache {
+        bool valid = false;
+        u64  signature = 0;
     };
     // ADR-0012: one shadow view of a local light this frame (a spot, or one cube face of a point
     // light - ADR-0015). Index = GpuSpotShadow entry = view_index - 1 - kMaxCascades.
@@ -150,6 +188,7 @@ private:
         f32     texel_scale = 0.0f;
         u32     layer = 0;        // layer of spot_shadow_map_ or point_shadow_map_
         bool    point = false;    // lives in point_shadow_map_
+        bool    render = true;    // false = the layer still holds this view (shadow cache)
     };
     struct PointCandidate {
         u32  light = 0;
@@ -228,8 +267,19 @@ private:
     void release_refl_slot(ReflSlot& slot, bool deferred);
     bool ensure_refl_capture(u32 size);
     void ensure_history();
+    // With `instances` set the items are ViewList batches: instanced through the uploaded list, or
+    // (upload failed) one draw per listed instance.
     void draw_items(rhi::CommandList& cmd, std::span<const DrawItem> items, MeshPush push,
-                    bool count_stats);
+                    bool count_stats, const std::vector<u32>* instances = nullptr, u32 base = 0);
+    void draw_view(rhi::CommandList& cmd, const ViewList& view, const MeshPush& push) {
+        draw_items(cmd, view.batches, push, false, &view.instances, view.base);
+    }
+    // Instanced secondary views.
+    void build_batch_order();
+    void fill_view(const ViewJob& job) const;
+    void cull_views(u32 slot); // runs view_jobs_ and uploads the instance lists
+    void hash_frame_content(const RenderScene& scene);
+    void invalidate_cached_work();
     void build_graph(const RenderScene& scene, const RenderTarget& target);
     // ADR-0009: GPU-driven culling, Hi-Z, picking readback.
     [[nodiscard]] bool gpu_culling_supported() const;
@@ -261,6 +311,7 @@ private:
     std::unique_ptr<PipelineLibrary> pipelines_;
     GeometryArena                    geometry_;
     FrameArena                       frame_arena_;
+    FrameArena                       list_arena_; // instance lists (sized after culling)
     std::unique_ptr<RGResourcePool>  rg_pool_;
     std::unique_ptr<RenderGraph>     graph_;
 
@@ -288,6 +339,8 @@ private:
         Vec3               max{ 0.0f };
         UVec3              counts{ 0 };
         u32                cursor = 0;     // next probe to capture
+        u64                content = 0;    // frame content hash of the last capture
+        u32                stable_captures = 0; // probes captured since the content changed
         u32                capture_size = 0;
         std::vector<u32>   slots;          // probe index per capture slot this frame
         u64                slots_gpu = 0;  // their frame-arena copy
@@ -321,6 +374,9 @@ private:
     std::array<ReflSlot, kMaxReflectionProbes> refl_{};
     i32                              refl_update_ = -1; // slot captured this frame
     u32                              refl_cursor_ = 0;  // realtime round-robin
+    u64                              refl_content_ = 0; // frame content hash of the last capture
+    u32                              refl_stable_ = 0;  // captures since the content changed
+    u32                              refl_idle_frames_ = 0;
     std::vector<SpotShadowSetup>     refl_views_;       // 6 capture faces of refl_update_
     std::vector<u32>                 refl_order_;       // captured slots, smallest box first
     PersistentTexture                refl_capture_color_{};
@@ -347,13 +403,25 @@ private:
     std::vector<DrawItem>         prepass_draws_;
     std::vector<DrawItem>         opaque_draws_;
     std::vector<DrawItem>         translucent_draws_;
-    std::array<std::vector<DrawItem>, kMaxCascades> cascade_draws_;
+    std::array<ViewList, kMaxCascades> cascade_draws_;
     std::vector<SpotCandidate>                       spot_candidates_;
     std::vector<SpotShadowSetup>                     spot_shadows_;
     std::vector<PointCandidate>                      point_candidates_;
-    std::array<std::vector<DrawItem>, kMaxLocalShadowViews> spot_draws_;
-    std::array<std::vector<DrawItem>, kMaxGiProbesPerFrame * kPointShadowFaces> gi_draws_;
-    std::array<std::vector<DrawItem>, kPointShadowFaces> refl_draws_;
+    std::array<ViewList, kMaxLocalShadowViews> spot_draws_;
+    std::array<ViewList, kMaxGiProbesPerFrame * kPointShadowFaces> gi_draws_;
+    std::array<ViewList, kPointShadowFaces> refl_draws_;
+    std::vector<ViewJob>          view_jobs_;
+    std::vector<BatchKey>         batch_keys_;      // this frame's, unsorted
+    std::vector<BatchKey>         last_batch_keys_; // batch_order_ is re-sorted only when they change
+    std::vector<BatchKey>         sorted_keys_;
+    std::vector<u32>              batch_order_;     // valid non-translucent instances
+    std::array<std::vector<u32>, kMaxSpotShadows + kMaxPointShadows> light_casters_; // within range
+    std::array<ShadowCache, kMaxSpotShadows>  spot_cache_{};
+    std::array<ShadowCache, kMaxPointShadows> point_cache_{};
+    u64                           instance_list_gpu_ = 0; // 0 = no list: draw per instance
+    u64                           material_hash_ = 0;
+    u64                           resource_epoch_ = 0;  // bumped by mesh/texture/environment changes
+    u64                           content_hash_ = 0;    // lights + environment + instances + settings
     u64                           frame_gpu_address_ = 0;
     u32                           line_vertex_count_ = 0;
     u32                           frame_slot_ = 0;

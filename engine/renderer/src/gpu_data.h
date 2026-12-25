@@ -63,6 +63,8 @@ inline constexpr u32 kFrameFlagReverseZ = 1u << 2; // always set; documents the 
 // MeshPush::pass_flags
 inline constexpr u32 kPassFlagShadow = 1u << 0;
 inline constexpr u32 kPassFlagOverdraw = 1u << 1;
+// gl_InstanceIndex addresses GpuFrame::draw_instances (instanced secondary views), not the instance.
+inline constexpr u32 kPassFlagInstanceList = 1u << 2;
 
 // ---------------------------------------------------------------------------
 // Per-instance record (one per RenderMeshInstance, indexed by gl_InstanceIndex).
@@ -193,6 +195,8 @@ struct GpuFrame {
     u64  reflection_probes = 0;              // 1088 ReflectionProbeBuffer
     u32  reflection_probe_count = 0;         // 1096
     u32  reflection_pad = 0;                 // 1100
+    u64  draw_instances = 0;                 // 1104 u32[]: instance indices of the instanced draws
+    u64  draw_pad = 0;                       // 1112
 };
 static_assert(offsetof(GpuFrame, view) == 48);
 static_assert(offsetof(GpuFrame, cascade_view_proj) == 560);
@@ -210,7 +214,8 @@ static_assert(offsetof(GpuFrame, spot_shadow_count) == 1028);
 static_assert(offsetof(GpuFrame, gi_probes) == 1032);
 static_assert(offsetof(GpuFrame, gi_counts) == 1072);
 static_assert(offsetof(GpuFrame, reflection_probes) == 1088);
-static_assert(sizeof(GpuFrame) == 1104);
+static_assert(sizeof(GpuFrame) == 1120);
+static_assert(offsetof(GpuFrame, draw_instances) == 1104);
 
 // ADR-0017: one reflection capture probe (a prefiltered cube captured at `position`, box-projected
 // onto `box_min..box_max`, faded out over `blend_distance` inside the box faces).

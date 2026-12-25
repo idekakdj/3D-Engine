@@ -210,6 +210,25 @@ void RendererImpl::resolve_instances(const RenderScene& scene, GpuInstance* gpu,
                 continue;
             }
             const bool never_cull = instance_flags::has(in.flags, instance_flags::kNeverCull);
+            r.never_cull = never_cull;
+            ContentHash ch;
+            ch.add_value(in.transform);
+            ch.add_value(r.bounds.min);
+            ch.add_value(r.bounds.max);
+            ch.add((static_cast<u64>(in.mesh.value) << 32) | in.submesh);
+            ch.add((static_cast<u64>(gi.flags) << 32) | (static_cast<u64>(r.blend) << 8) |
+                   (r.double_sided ? 2u : 0u) | (r.skinned ? 1u : 0u));
+            if (r.blend == static_cast<u8>(BlendMode::Masked)) {
+                const MaterialRecord* mat = materials_.get(in.material);
+                ch.add((static_cast<u64>(mat->desc.base_color_tex.value) << 32) |
+                       material_table_[r.material].base_color_tex);
+                ch.add_value(mat->desc.base_color.w);
+                ch.add_value(mat->desc.alpha_cutoff);
+            }
+            r.caster_hash = ch.value;
+            ch.add((static_cast<u64>(in.material.value) << 32) | r.material);
+            ch.add((static_cast<u64>(gi.joint_offset) << 32) | gi.joint_count);
+            r.hash = ch.value;
             const bool hidden = instance_flags::has(in.flags, instance_flags::kHiddenInMainView);
             // GPU path: `visible` means "GPU culling candidate" for opaque/masked instances.
             const bool gpu_candidate = gpu_cull && r.blend != static_cast<u8>(BlendMode::Translucent);
@@ -232,6 +251,154 @@ void RendererImpl::resolve_instances(const RenderScene& scene, GpuInstance* gpu,
         }
     }
     has_casters_ = caster_bounds_.valid();
+}
+
+// ===========================================================================
+// Change detection
+// ===========================================================================
+// Everything a GI / reflection capture depends on, except the camera.
+void RendererImpl::hash_frame_content(const RenderScene& scene) {
+    ContentHash h;
+    h.add(resource_epoch_);
+    h.add(material_hash_);
+    h.add(resolved_.size());
+    for (const ResolvedInstance& r : resolved_) {
+        h.add(r.hash);
+    }
+    h.add(scene.joint_matrices.size());
+    h.add_bytes(scene.joint_matrices.data(), scene.joint_matrices.size() * sizeof(Mat4));
+    h.add(scene.lights.size());
+    for (const RenderLight& l : scene.lights) {
+        h.add((static_cast<u64>(l.type) << 1) | (l.cast_shadows ? 1u : 0u));
+        h.add_value(l.position);
+        h.add_value(l.direction);
+        h.add_value(l.color);
+        h.add_value(l.intensity);
+        h.add_value(l.range);
+        h.add_value(l.inner_cone);
+        h.add_value(l.outer_cone);
+    }
+    const EnvironmentSettings& env = scene.environment;
+    h.add(env.skybox.value);
+    h.add_value(env.ambient_color);
+    h.add_value(env.ambient_intensity);
+    h.add_value(env.skybox_lod);
+    h.add_value(scene.gi.min);
+    h.add_value(scene.gi.max);
+    h.add_value(scene.gi.probe_counts);
+    h.add_value(scene.gi.intensity);
+    h.add(scene.gi.enabled ? 1u : 0u);
+    for (const ReflectionProbe& p : scene.reflection_probes) {
+        h.add(p.id);
+        h.add_value(p.position);
+        h.add_value(p.box_min);
+        h.add_value(p.box_max);
+        h.add_value(p.intensity);
+        h.add_value(p.blend_distance);
+    }
+    const RendererSettings& s = settings_;
+    h.add((s.shadows ? 1u : 0u) | (s.spot_shadows ? 2u : 0u) | (s.point_shadows ? 4u : 0u) | (s.ibl ? 8u : 0u) |
+          (s.gi ? 16u : 0u));
+    for (const u32 v : { s.shadow_map_size, s.shadow_cascades, s.spot_shadow_map_size, s.max_spot_shadows,
+                         s.point_shadow_map_size, s.max_point_shadows, s.gi_capture_size, s.reflection_probe_size }) {
+        h.add(v);
+    }
+    h.add_value(s.shadow_distance);
+    content_hash_ = h.value;
+}
+
+void RendererImpl::invalidate_cached_work() {
+    spot_cache_ = {};
+    point_cache_ = {};
+    gi_.stable_captures = 0;
+    refl_stable_ = 0;
+}
+
+// ===========================================================================
+// Instanced secondary views
+// ===========================================================================
+// Instances that can share a draw become adjacent here once, so no view has to sort.
+void RendererImpl::build_batch_order() {
+    batch_keys_.clear();
+    for (u32 i = 0; i < resolved_.size(); ++i) {
+        const ResolvedInstance& r = resolved_[i];
+        if (!r.valid || r.blend == static_cast<u8>(BlendMode::Translucent)) {
+            continue;
+        }
+        BatchKey k;
+        k.arena_mesh = (static_cast<u64>(r.skinned) << 33) | (static_cast<u64>(r.skin_arena) << 32) | r.first_index;
+        k.range = (static_cast<u64>(static_cast<u32>(r.vertex_offset)) << 32) | r.index_count;
+        const u64 masked = r.blend == static_cast<u8>(BlendMode::Masked) ? 1u : 0u;
+        k.order = (masked << 33) | (static_cast<u64>(r.double_sided) << 32) | i;
+        batch_keys_.push_back(k);
+    }
+    if (batch_keys_ == last_batch_keys_) {
+        return; // same instances, meshes and materials: the order still holds
+    }
+    last_batch_keys_ = batch_keys_;
+    sorted_keys_ = batch_keys_;
+    std::sort(sorted_keys_.begin(), sorted_keys_.end());
+    batch_order_.clear();
+    for (const BatchKey& k : sorted_keys_) {
+        batch_order_.push_back(static_cast<u32>(k.order));
+    }
+}
+
+void RendererImpl::fill_view(const ViewJob& job) const {
+    ViewList& out = *job.out;
+    const bool shadow = job.pass == MeshPass::Shadow;
+    for (const u32 i : *job.source) {
+        const ResolvedInstance& r = resolved_[i];
+        if (job.frustum != nullptr ? !(r.never_cull || frustum_intersects_aabb(*job.frustum, r.bounds))
+                                   : (r.cascade_mask & job.cascade_bit) == 0) {
+            continue;
+        }
+        const bool masked = r.blend == static_cast<u8>(BlendMode::Masked);
+        const u32  pipeline = mesh_pipeline_index(job.pass, r.skinned, shadow && masked, shadow && r.double_sided);
+        DrawItem*  last = out.batches.empty() ? nullptr : &out.batches.back();
+        if (last != nullptr && last->pipeline == pipeline && last->skin_arena == r.skin_arena &&
+            last->first_index == r.first_index && last->index_count == r.index_count &&
+            last->vertex_offset == r.vertex_offset) {
+            ++last->instance_count;
+        } else {
+            DrawItem d;
+            d.instance = static_cast<u32>(out.instances.size());
+            d.first_index = r.first_index;
+            d.index_count = r.index_count;
+            d.vertex_offset = r.vertex_offset;
+            d.skin_arena = r.skin_arena;
+            d.skinned = r.skinned;
+            d.pipeline = pipeline;
+            out.batches.push_back(d);
+        }
+        out.instances.push_back(i);
+    }
+}
+
+void RendererImpl::cull_views(u32 slot) {
+    for_each_chunk(static_cast<u32>(view_jobs_.size()), [this](u32 j) { fill_view(view_jobs_[j]); });
+    u32 total = 0;
+    for (const ViewJob& job : view_jobs_) {
+        job.out->base = total;
+        total += static_cast<u32>(job.out->instances.size());
+    }
+    // Sized to what survived culling; a failed allocation only costs the instancing.
+    instance_list_gpu_ = 0;
+    const u64 bytes = std::max<u64>(total, 1) * sizeof(u32);
+    if (!list_arena_.begin_frame(slot, FrameArena::padded(bytes) + FrameArena::kAlignment)) {
+        return;
+    }
+    const auto a = list_arena_.allocate(bytes);
+    if (!a.valid()) {
+        return;
+    }
+    auto* dst = static_cast<u32*>(a.cpu);
+    for (const ViewJob& job : view_jobs_) {
+        if (!job.out->instances.empty()) {
+            std::memcpy(dst + job.out->base, job.out->instances.data(), job.out->instances.size() * sizeof(u32));
+        }
+    }
+    instance_list_gpu_ = a.gpu;
 }
 
 // ===========================================================================
@@ -361,22 +528,14 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
                 opaque_draws_.push_back(d);
             }
         }
-        if (r.cascade_mask != 0) {
-            d.pipeline = mesh_pipeline_index(MeshPass::Shadow, r.skinned, masked, r.double_sided);
-            d.key = (static_cast<u64>(d.pipeline) << 40) | (static_cast<u64>(d.skin_arena) << 32) | r.material;
-            for (u32 c = 0; c < cascades_.count; ++c) {
-                if (r.cascade_mask & (1u << c)) {
-                    cascade_draws_[c].push_back(d);
-                }
-            }
-        }
     }
     auto by_key = [](const DrawItem& a, const DrawItem& b) { return a.key < b.key; };
     std::sort(prepass_draws_.begin(), prepass_draws_.end(), by_key);
     std::sort(opaque_draws_.begin(), opaque_draws_.end(), by_key);
     std::stable_sort(translucent_draws_.begin(), translucent_draws_.end(), by_key);
     for (u32 c = 0; c < cascades_.count; ++c) {
-        std::sort(cascade_draws_[c].begin(), cascade_draws_[c].end(), by_key);
+        view_jobs_.push_back(ViewJob{ &cascade_draws_[c], &batch_order_, nullptr, MeshPass::Shadow,
+                                      static_cast<u8>(1u << c) });
     }
     cpu_visible_ = visible;
     stats_.instances_visible = visible;
@@ -583,7 +742,11 @@ std::optional<u32> RendererImpl::poll_pick() {
 }
 
 void RendererImpl::draw_items(rhi::CommandList& cmd, std::span<const DrawItem> items, MeshPush push,
-                              bool count_stats) {
+                              bool count_stats, const std::vector<u32>* instances, u32 base) {
+    const bool listed = instances != nullptr && instance_list_gpu_ != 0;
+    if (listed) {
+        push.pass_flags |= kPassFlagInstanceList;
+    }
     if (items.empty()) {
         return;
     }
@@ -610,8 +773,15 @@ void RendererImpl::draw_items(rhi::CommandList& cmd, std::span<const DrawItem> i
             cmd.bind_vertex_buffer(0, d.skin_arena ? geometry_.skinned_vertex_buffer()
                                                    : geometry_.static_vertex_buffer(), 0);
         }
-        cmd.draw_indexed(d.index_count, 1, d.first_index, d.vertex_offset, d.instance);
-        ++stats_.draw_calls;
+        if (instances != nullptr && !listed) {
+            for (u32 k = 0; k < d.instance_count; ++k) {
+                cmd.draw_indexed(d.index_count, 1, d.first_index, d.vertex_offset, (*instances)[d.instance + k]);
+                ++stats_.draw_calls;
+            }
+        } else {
+            cmd.draw_indexed(d.index_count, d.instance_count, d.first_index, d.vertex_offset, base + d.instance);
+            ++stats_.draw_calls;
+        }
         if (count_stats) {
             stats_.triangles += d.index_count / 3;
         }
@@ -761,39 +931,50 @@ void RendererImpl::setup_point_views() {
     stats_.point_shadow_maps = slot;
 }
 
+// Per shadowed light: the casters within its range, and a signature of everything its map(s) show.
+// An unchanged signature keeps the layers of an earlier frame; otherwise its views are culled.
 void RendererImpl::cull_spot_shadows(const RenderScene& scene) {
-    for (auto& l : spot_draws_) {
-        l.clear();
-    }
-    if (spot_shadows_.empty()) {
-        return;
-    }
-    for (u32 i = 0; i < resolved_.size(); ++i) {
-        const ResolvedInstance& r = resolved_[i];
-        if (!r.valid || !r.caster) {
-            continue;
+    (void)scene;
+    u32 light = 0;
+    for (u32 first = 0, count = 1; first < spot_shadows_.size(); first += count, ++light) {
+        const bool point = spot_shadows_[first].point;
+        count = point ? kPointShadowFaces : 1u;
+        const GpuLight& l = gpu_lights_[spot_shadows_[first].light];
+        const f32       radius = std::max(l.range, 0.04f); // the views' far plane
+        std::vector<u32>& casters = light_casters_[light];
+        casters.clear();
+        ContentHash sig;
+        for (u32 v = first; v < first + count; ++v) {
+            sig.add_value(spot_shadows_[v].view_proj);
         }
-        const bool never_cull = instance_flags::has(scene.instances[i].flags, instance_flags::kNeverCull);
-        DrawItem d;
-        d.instance = i;
-        d.first_index = r.first_index;
-        d.index_count = r.index_count;
-        d.vertex_offset = r.vertex_offset;
-        d.skin_arena = r.skin_arena;
-        d.skinned = r.skinned;
-        d.double_sided = r.double_sided;
-        const bool masked = r.blend == static_cast<u8>(BlendMode::Masked);
-        d.pipeline = mesh_pipeline_index(MeshPass::Shadow, r.skinned, masked, r.double_sided);
-        d.key = (static_cast<u64>(d.pipeline) << 40) | (static_cast<u64>(d.skin_arena) << 32) | r.material;
-        for (u32 s = 0; s < spot_shadows_.size(); ++s) {
-            if (never_cull || frustum_intersects_aabb(spot_shadows_[s].frustum, r.bounds)) {
-                spot_draws_[s].push_back(d);
+        bool skinned = false; // palettes change without the instance changing
+        for (const u32 i : batch_order_) {
+            const ResolvedInstance& r = resolved_[i];
+            if (!r.caster) {
+                continue;
+            }
+            const Vec3 d = glm::clamp(l.position, r.bounds.min, r.bounds.max) - l.position;
+            if (!r.never_cull && glm::dot(d, d) > radius * radius) {
+                continue;
+            }
+            casters.push_back(i);
+            sig.add(r.caster_hash);
+            skinned = skinned || r.skinned;
+        }
+        // Spot layers come first in spot_shadows_, so a point light's slot is its layer / 6.
+        ShadowCache& cache = point ? point_cache_[spot_shadows_[first].layer / kPointShadowFaces]
+                                   : spot_cache_[spot_shadows_[first].layer];
+        const bool render = !settings_.shadow_caching || skinned || !cache.valid || cache.signature != sig.value;
+        cache.valid = !skinned;
+        cache.signature = sig.value;
+        (render ? stats_.shadow_maps_rendered : stats_.shadow_maps_cached) += count;
+        for (u32 v = first; v < first + count; ++v) {
+            spot_shadows_[v].render = render;
+            if (render) {
+                view_jobs_.push_back(ViewJob{ &spot_draws_[v], &casters, &spot_shadows_[v].frustum,
+                                              MeshPass::Shadow, 0 });
             }
         }
-    }
-    auto by_key = [](const DrawItem& a, const DrawItem& b) { return a.key < b.key; };
-    for (u32 s = 0; s < spot_shadows_.size(); ++s) {
-        std::sort(spot_draws_[s].begin(), spot_draws_[s].end(), by_key);
     }
 }
 
@@ -822,6 +1003,7 @@ void RendererImpl::ensure_spot_shadow_map() {
     spot_shadow_map_.size = UVec2(size);
     spot_shadow_map_.layers = layers;
     spot_shadow_map_.state = rhi::ResourceState::Undefined;
+    spot_cache_ = {}; // new texture: nothing to keep
 }
 
 void RendererImpl::ensure_point_shadow_map() {
@@ -848,6 +1030,7 @@ void RendererImpl::ensure_point_shadow_map() {
     point_shadow_map_.size = UVec2(size);
     point_shadow_map_.layers = layers;
     point_shadow_map_.state = rhi::ResourceState::Undefined;
+    point_cache_ = {}; // new texture: nothing to keep
 }
 
 // ===========================================================================
@@ -882,9 +1065,20 @@ void RendererImpl::setup_gi(const RenderScene& scene) {
         gi_.cursor = 0;
         gi_.clear = true; // stale probes of another volume must not light this one
     }
-    const u32 slots = std::min({ std::clamp(settings_.gi_probes_per_frame, 1u, kMaxGiProbesPerFrame), total });
+    u32 slots = std::min({ std::clamp(settings_.gi_probes_per_frame, 1u, kMaxGiProbesPerFrame), total });
     if (!ensure_gi_resources(total)) {
         return;
+    }
+    // Converged and nothing changed: drop to a trickle.
+    if (gi_.clear || gi_.content != content_hash_) {
+        gi_.content = content_hash_;
+        gi_.stable_captures = 0;
+    }
+    const u64 settled = static_cast<u64>(total) * settings_.gi_converge_refreshes;
+    if (settled != 0 && gi_.stable_captures >= settled) {
+        slots = std::min(slots, settings_.gi_idle_probes_per_frame);
+    } else {
+        gi_.stable_captures += slots;
     }
     gi_.active = true;
     stats_.gi_probes = total;
@@ -913,38 +1107,10 @@ void RendererImpl::setup_gi(const RenderScene& scene) {
 }
 
 void RendererImpl::cull_gi(const RenderScene& scene) {
-    for (auto& l : gi_draws_) {
-        l.clear();
-    }
-    if (!gi_.active) {
-        return;
-    }
+    (void)scene;
     // Every opaque / masked instance (casting shadows or not) is seen by the probes.
-    for (u32 i = 0; i < resolved_.size(); ++i) {
-        const ResolvedInstance& r = resolved_[i];
-        if (!r.valid || r.blend == static_cast<u8>(BlendMode::Translucent)) {
-            continue;
-        }
-        const bool never_cull = instance_flags::has(scene.instances[i].flags, instance_flags::kNeverCull);
-        DrawItem d;
-        d.instance = i;
-        d.first_index = r.first_index;
-        d.index_count = r.index_count;
-        d.vertex_offset = r.vertex_offset;
-        d.skin_arena = r.skin_arena;
-        d.skinned = r.skinned;
-        d.double_sided = r.double_sided;
-        d.pipeline = mesh_pipeline_index(MeshPass::GiCapture, r.skinned, false, false);
-        d.key = (static_cast<u64>(d.pipeline) << 40) | (static_cast<u64>(d.skin_arena) << 32) | r.material;
-        for (u32 v = 0; v < gi_.views.size(); ++v) {
-            if (never_cull || frustum_intersects_aabb(gi_.views[v].frustum, r.bounds)) {
-                gi_draws_[v].push_back(d);
-            }
-        }
-    }
-    auto by_key = [](const DrawItem& a, const DrawItem& b) { return a.key < b.key; };
     for (u32 v = 0; v < gi_.views.size(); ++v) {
-        std::sort(gi_draws_[v].begin(), gi_draws_[v].end(), by_key);
+        view_jobs_.push_back(ViewJob{ &gi_draws_[v], &batch_order_, &gi_.views[v].frustum, MeshPass::GiCapture, 0 });
     }
 }
 
@@ -1192,7 +1358,19 @@ void RendererImpl::setup_reflections(const RenderScene& scene) {
             refl_update_ = static_cast<i32>(i);
         }
     }
-    if (refl_update_ < 0 && settings_.reflection_realtime) {
+    // Realtime re-captures slow down once every probe saw the unchanged scene often enough. Captures
+    // see the GI volume, so it has to settle first.
+    const bool gi_settling = gi_.active && settings_.gi_converge_refreshes != 0 &&
+                             gi_.stable_captures < static_cast<u64>(stats_.gi_probes) * settings_.gi_converge_refreshes;
+    if (refl_content_ != content_hash_ || gi_settling || refl_update_ >= 0) {
+        refl_content_ = content_hash_;
+        refl_stable_ = 0;
+    }
+    const u64  settled = static_cast<u64>(stats_.reflection_probes) * settings_.reflection_converge_captures;
+    const bool idle = settled != 0 && refl_stable_ >= settled;
+    const bool due = !idle || (settings_.reflection_idle_interval != 0 &&
+                               ++refl_idle_frames_ >= settings_.reflection_idle_interval);
+    if (refl_update_ < 0 && settings_.reflection_realtime && due) {
         for (u32 k = 0; k < kMaxReflectionProbes; ++k) {
             const u32 i = (refl_cursor_ + k) % kMaxReflectionProbes;
             if (refl_[i].id != 0 && refl_[i].env.is_valid()) {
@@ -1219,6 +1397,10 @@ void RendererImpl::setup_reflections(const RenderScene& scene) {
                 refl_views_.push_back(v);
             }
             s.dirty = false;
+            refl_idle_frames_ = 0;
+            if (!idle) {
+                ++refl_stable_;
+            }
             s.captured = true; // this frame's forward pass already sees the new capture
             stats_.reflection_captures = 1;
         }
@@ -1236,36 +1418,9 @@ void RendererImpl::setup_reflections(const RenderScene& scene) {
 }
 
 void RendererImpl::cull_reflections(const RenderScene& scene) {
-    for (auto& l : refl_draws_) {
-        l.clear();
-    }
-    if (refl_views_.empty()) {
-        return;
-    }
-    for (u32 i = 0; i < resolved_.size(); ++i) {
-        const ResolvedInstance& r = resolved_[i];
-        if (!r.valid || r.blend == static_cast<u8>(BlendMode::Translucent)) {
-            continue;
-        }
-        const bool never_cull = instance_flags::has(scene.instances[i].flags, instance_flags::kNeverCull);
-        DrawItem d;
-        d.instance = i;
-        d.first_index = r.first_index;
-        d.index_count = r.index_count;
-        d.vertex_offset = r.vertex_offset;
-        d.skin_arena = r.skin_arena;
-        d.skinned = r.skinned;
-        d.double_sided = r.double_sided;
-        d.pipeline = mesh_pipeline_index(MeshPass::GiCapture, r.skinned, false, false);
-        d.key = (static_cast<u64>(d.pipeline) << 40) | (static_cast<u64>(d.skin_arena) << 32) | r.material;
-        for (u32 v = 0; v < refl_views_.size(); ++v) {
-            if (never_cull || frustum_intersects_aabb(refl_views_[v].frustum, r.bounds)) {
-                refl_draws_[v].push_back(d);
-            }
-        }
-    }
-    for (auto& l : refl_draws_) {
-        std::sort(l.begin(), l.end(), [](const DrawItem& a, const DrawItem& b) { return a.key < b.key; });
+    (void)scene;
+    for (u32 v = 0; v < refl_views_.size(); ++v) {
+        view_jobs_.push_back(ViewJob{ &refl_draws_[v], &batch_order_, &refl_views_[v].frustum, MeshPass::GiCapture, 0 });
     }
 }
 
@@ -1462,8 +1617,20 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     // ---- CPU culling (parallel) ----
     resolve_instances(scene, static_cast<GpuInstance*>(a_inst.cpu),
                       pick_this_frame_ ? static_cast<u32*>(a_uid.cpu) : nullptr);
+    view_jobs_.clear();
+    for (auto& l : spot_draws_) {
+        l.clear();
+    }
+    for (auto& l : gi_draws_) {
+        l.clear();
+    }
+    for (auto& l : refl_draws_) {
+        l.clear();
+    }
+    hash_frame_content(scene);
     setup_cascades();
     cull_cascades(scene);
+    build_batch_order();
     build_draw_lists(scene);
     setup_spot_shadows(); // assigns GpuLight::shadow before the light upload below
     cull_spot_shadows(scene);
@@ -1471,6 +1638,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     cull_gi(scene);
     setup_reflections(scene);
     cull_reflections(scene);
+    cull_views(slot);
     if (gpu_.active) {
         write_cull_data(static_cast<GpuCullInstance*>(a_cull.cpu), static_cast<GpuCullView*>(a_cull_view.cpu));
         gpu_.candidates_gpu = a_cull.gpu;
@@ -1509,6 +1677,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     GpuFrame frame;
     write_frame_constants(scene, frame, a_inst.gpu, a_mat.gpu, a_light.gpu, a_joint.gpu, a_line.gpu);
     frame.user_ids = a_uid.gpu;
+    frame.draw_instances = instance_list_gpu_;
     if (!spot_shadows_.empty()) { // ADR-0012
         auto* dst = static_cast<GpuSpotShadow*>(a_spot.cpu);
         for (u32 i = 0; i < spot_shadows_.size(); ++i) {
@@ -1530,7 +1699,9 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
             g.view_proj = gi_.views[i].view_proj;
             std::memcpy(&dst[i], &g, sizeof(GpuSpotShadow));
         }
-        std::memcpy(a_gi_slots.cpu, gi_.slots.data(), gi_.slots.size() * sizeof(u32));
+        if (!gi_.slots.empty()) {
+            std::memcpy(a_gi_slots.cpu, gi_.slots.data(), gi_.slots.size() * sizeof(u32));
+        }
         gi_.slots_gpu = a_gi_slots.gpu;
         const Vec3 spacing = (gi_.max - gi_.min) / Vec3(gi_.counts - UVec3(1u));
         frame.spot_shadows = a_spot.gpu;
@@ -1644,7 +1815,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                     push.frame = frame_addr;
                     push.view_index = 1 + c;
                     push.pass_flags = kPassFlagShadow;
-                    draw_items(ctx.cmd, cascade_draws_[c], push, false);
+                    draw_view(ctx.cmd, cascade_draws_[c], push);
                     ctx.cmd.end_rendering();
                     ctx.cmd.pop_debug_group();
                 }
@@ -1661,12 +1832,15 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
         sd.array_layers = spot_shadow_map_.layers;
         spot_shadow = g.import_texture(spot_shadow_map_.texture, sd, spot_shadow_map_.state,
                                        rhi::ResourceState::ShaderRead, "SpotShadowMaps", didx(spot_shadow_map_.sampled));
-        g.add_pass("SpotShadows")
+        // Cached layers are only re-read: the import keeps their contents.
+        const bool dirty = std::any_of(spot_shadows_.begin(), spot_shadows_.end(),
+                                       [](const SpotShadowSetup& v) { return v.point == false && v.render; });
+        if (dirty) g.add_pass("SpotShadows")
             .write(spot_shadow, rhi::ResourceState::DepthStencilAttachment)
             .execute([this, frame_addr](RGContext& ctx) {
                 const UVec2 ss = spot_shadow_map_.size;
                 for (u32 s = 0; s < spot_shadows_.size(); ++s) {
-                    if (spot_shadows_[s].point) {
+                    if (spot_shadows_[s].point || !spot_shadows_[s].render) {
                         continue;
                     }
                     ctx.cmd.push_debug_group("SpotShadow");
@@ -1688,7 +1862,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                     push.frame = frame_addr;
                     push.view_index = 1 + kMaxCascades + s;
                     push.pass_flags = kPassFlagShadow;
-                    draw_items(ctx.cmd, spot_draws_[s], push, false);
+                    draw_view(ctx.cmd, spot_draws_[s], push);
                     ctx.cmd.end_rendering();
                     ctx.cmd.pop_debug_group();
                 }
@@ -1705,12 +1879,15 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
         pd.array_layers = point_shadow_map_.layers;
         point_shadow = g.import_texture(point_shadow_map_.texture, pd, point_shadow_map_.state,
                                         rhi::ResourceState::ShaderRead, "PointShadowMaps", didx(point_shadow_map_.sampled));
-        g.add_pass("PointShadows")
+        // Cached layers are only re-read: the import keeps their contents.
+        const bool dirty = std::any_of(spot_shadows_.begin(), spot_shadows_.end(),
+                                       [](const SpotShadowSetup& v) { return v.point == true && v.render; });
+        if (dirty) g.add_pass("PointShadows")
             .write(point_shadow, rhi::ResourceState::DepthStencilAttachment)
             .execute([this, frame_addr](RGContext& ctx) {
                 const UVec2 ps = point_shadow_map_.size;
                 for (u32 s = 0; s < spot_shadows_.size(); ++s) {
-                    if (!spot_shadows_[s].point) {
+                    if (!spot_shadows_[s].point || !spot_shadows_[s].render) {
                         continue;
                     }
                     ctx.cmd.push_debug_group("PointShadowFace");
@@ -1730,7 +1907,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                     push.frame = frame_addr;
                     push.view_index = 1 + kMaxCascades + s;
                     push.pass_flags = kPassFlagShadow;
-                    draw_items(ctx.cmd, spot_draws_[s], push, false);
+                    draw_view(ctx.cmd, spot_draws_[s], push);
                     ctx.cmd.end_rendering();
                     ctx.cmd.pop_debug_group();
                 }
@@ -1749,71 +1926,73 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                 .write(gi_probes, rhi::ResourceState::TransferDst)
                 .execute([gi_probes](RGContext& ctx) { ctx.cmd.fill_buffer(ctx.buffer(gi_probes), 0, ~0ull, 0u); });
         }
-        RGTextureDesc cd;
-        cd.type = rhi::TextureType::Tex2DArray;
-        cd.format = kHdrFormat;
-        cd.width = cd.height = gi_capture_color_.size.x;
-        cd.array_layers = gi_capture_color_.layers;
-        const RGTexture capture = g.import_texture(gi_capture_color_.texture, cd, gi_capture_color_.state,
-                                                   rhi::ResourceState::ShaderRead, "GI.Capture",
-                                                   didx(gi_capture_color_.sampled));
-        gi_capture_color_.state = rhi::ResourceState::ShaderRead;
-        cd.format = kDepthFormat;
-        const RGTexture capture_depth = g.import_texture(gi_capture_depth_.texture, cd, gi_capture_depth_.state,
-                                                         rhi::ResourceState::DepthStencilAttachment, "GI.CaptureDepth");
-        gi_capture_depth_.state = rhi::ResourceState::DepthStencilAttachment;
-        g.add_pass("GI.Capture")
-            .write(capture, rhi::ResourceState::ColorAttachment)
-            .write(capture_depth, rhi::ResourceState::DepthStencilAttachment)
-            .read(gi_probes, rhi::ResourceState::ShaderRead)
-            .read(shadow, rhi::ResourceState::ShaderRead)
-            .read(spot_shadow, rhi::ResourceState::ShaderRead)
-            .read(point_shadow, rhi::ResourceState::ShaderRead)
-            .execute([this, frame_addr](RGContext& ctx) {
-                const UVec2 cs = gi_capture_color_.size;
-                for (u32 v = 0; v < gi_.views.size(); ++v) {
-                    ctx.cmd.push_debug_group("GI.CaptureFace");
-                    rhi::RenderingInfo ri;
-                    ri.render_area = cs;
-                    rhi::ColorAttachment ca;
-                    ca.texture = gi_capture_color_.texture;
-                    ca.layer = gi_.views[v].layer;
-                    ca.load = rhi::LoadOp::Clear;
-                    ca.clear_color = Vec4(0.0f); // alpha 0 = nothing hit (sky)
-                    ri.color.push_back(ca);
-                    ri.has_depth = true;
-                    ri.depth.texture = gi_capture_depth_.texture;
-                    ri.depth.layer = gi_.views[v].layer;
-                    ri.depth.load = rhi::LoadOp::Clear;
-                    ri.depth.store = rhi::StoreOp::DontCare;
-                    ri.depth.clear_depth = 0.0f; // reverse-Z
-                    ctx.cmd.begin_rendering(ri);
-                    ctx.cmd.set_viewport(full_viewport(cs));
-                    ctx.cmd.set_scissor(full_scissor(cs));
-                    MeshPush push;
-                    push.frame = frame_addr;
-                    push.view_index = 1 + kMaxCascades + kMaxLocalShadowViews + v;
-                    draw_items(ctx.cmd, gi_draws_[v], push, false);
-                    ctx.cmd.end_rendering();
-                    ctx.cmd.pop_debug_group();
-                }
-            });
-        const u64 slots_addr = gi_.slots_gpu;
-        g.add_pass("GI.Project")
-            .read(capture, rhi::ResourceState::ShaderRead)
-            .write(gi_probes, rhi::ResourceState::ShaderWrite)
-            .execute([this, frame_addr, gi_probes, capture, slots_addr](RGContext& ctx) {
-                ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::GiProject));
-                GiProjectPush p;
-                p.frame = frame_addr;
-                p.probes = ctx.address(gi_probes);
-                p.slots = slots_addr;
-                p.capture_tex = ctx.sampled(capture);
-                p.size = gi_capture_color_.size.x;
-                p.view_base = kMaxLocalShadowViews;
-                ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
-                ctx.cmd.dispatch(static_cast<u32>(gi_.slots.size()), 1, 1);
-            });
+        if (!gi_.slots.empty()) { // converged volumes may capture nothing
+            RGTextureDesc cd;
+            cd.type = rhi::TextureType::Tex2DArray;
+            cd.format = kHdrFormat;
+            cd.width = cd.height = gi_capture_color_.size.x;
+            cd.array_layers = gi_capture_color_.layers;
+            const RGTexture capture = g.import_texture(gi_capture_color_.texture, cd, gi_capture_color_.state,
+                                                       rhi::ResourceState::ShaderRead, "GI.Capture",
+                                                       didx(gi_capture_color_.sampled));
+            gi_capture_color_.state = rhi::ResourceState::ShaderRead;
+            cd.format = kDepthFormat;
+            const RGTexture capture_depth = g.import_texture(gi_capture_depth_.texture, cd, gi_capture_depth_.state,
+                                                             rhi::ResourceState::DepthStencilAttachment, "GI.CaptureDepth");
+            gi_capture_depth_.state = rhi::ResourceState::DepthStencilAttachment;
+            g.add_pass("GI.Capture")
+                .write(capture, rhi::ResourceState::ColorAttachment)
+                .write(capture_depth, rhi::ResourceState::DepthStencilAttachment)
+                .read(gi_probes, rhi::ResourceState::ShaderRead)
+                .read(shadow, rhi::ResourceState::ShaderRead)
+                .read(spot_shadow, rhi::ResourceState::ShaderRead)
+                .read(point_shadow, rhi::ResourceState::ShaderRead)
+                .execute([this, frame_addr](RGContext& ctx) {
+                    const UVec2 cs = gi_capture_color_.size;
+                    for (u32 v = 0; v < gi_.views.size(); ++v) {
+                        ctx.cmd.push_debug_group("GI.CaptureFace");
+                        rhi::RenderingInfo ri;
+                        ri.render_area = cs;
+                        rhi::ColorAttachment ca;
+                        ca.texture = gi_capture_color_.texture;
+                        ca.layer = gi_.views[v].layer;
+                        ca.load = rhi::LoadOp::Clear;
+                        ca.clear_color = Vec4(0.0f); // alpha 0 = nothing hit (sky)
+                        ri.color.push_back(ca);
+                        ri.has_depth = true;
+                        ri.depth.texture = gi_capture_depth_.texture;
+                        ri.depth.layer = gi_.views[v].layer;
+                        ri.depth.load = rhi::LoadOp::Clear;
+                        ri.depth.store = rhi::StoreOp::DontCare;
+                        ri.depth.clear_depth = 0.0f; // reverse-Z
+                        ctx.cmd.begin_rendering(ri);
+                        ctx.cmd.set_viewport(full_viewport(cs));
+                        ctx.cmd.set_scissor(full_scissor(cs));
+                        MeshPush push;
+                        push.frame = frame_addr;
+                        push.view_index = 1 + kMaxCascades + kMaxLocalShadowViews + v;
+                        draw_view(ctx.cmd, gi_draws_[v], push);
+                        ctx.cmd.end_rendering();
+                        ctx.cmd.pop_debug_group();
+                    }
+                });
+            const u64 slots_addr = gi_.slots_gpu;
+            g.add_pass("GI.Project")
+                .read(capture, rhi::ResourceState::ShaderRead)
+                .write(gi_probes, rhi::ResourceState::ShaderWrite)
+                .execute([this, frame_addr, gi_probes, capture, slots_addr](RGContext& ctx) {
+                    ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::GiProject));
+                    GiProjectPush p;
+                    p.frame = frame_addr;
+                    p.probes = ctx.address(gi_probes);
+                    p.slots = slots_addr;
+                    p.capture_tex = ctx.sampled(capture);
+                    p.size = gi_capture_color_.size.x;
+                    p.view_base = kMaxLocalShadowViews;
+                    ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
+                    ctx.cmd.dispatch(static_cast<u32>(gi_.slots.size()), 1, 1);
+                });
+        }
     }
 
     // ---- reflection probe capture: faces -> cube -> mips -> GGX prefilter (ADR-0017) ----
@@ -1853,7 +2032,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                     MeshPush push;
                     push.frame = frame_addr;
                     push.view_index = 1 + kMaxCascades + kReflViewBase + f;
-                    draw_items(cmd, refl_draws_[f], push, false);
+                    draw_view(cmd, refl_draws_[f], push);
                     cmd.end_rendering();
                 }
                 cmd.barrier(refl_capture_color_.texture, rhi::ResourceState::ColorAttachment, rhi::ResourceState::ShaderRead);

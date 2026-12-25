@@ -22,6 +22,12 @@ struct MockMipUpload {
     u64 bytes = 0;
 };
 
+struct MockDraw {
+    std::string group; // innermost debug group
+    u32         instance_count = 0;
+    u32         first_instance = 0;
+};
+
 struct MockState {
     std::unordered_map<u32, rhi::ResourceState> texture_state;
     std::unordered_map<u32, rhi::TextureDesc>   textures;
@@ -30,6 +36,8 @@ struct MockState {
     std::vector<std::string>                    errors;
     std::vector<std::string>                    log; // "barrier <tex> A->B", "group <name>", ...
     std::vector<MockMipUpload>                  mip_uploads;
+    std::vector<MockDraw>                       indexed_draws;
+    std::string                                 fail_buffers_named; // simulate out of memory (name prefix)
     u32 indirect_count_draws = 0, invalidations = 0;
     u32 mesh_task_draws = 0, mesh_pipelines_created = 0; // ADR-0010
     u32 textures_created = 0, textures_destroyed = 0;
@@ -78,7 +86,10 @@ public:
     void bind_vertex_buffer(u32, rhi::BufferHandle b, u64) override { check_buffer(b); }
     void bind_index_buffer(rhi::BufferHandle b, u64, bool) override { check_buffer(b); }
     void draw(u32, u32, u32, u32) override { on_draw(); }
-    void draw_indexed(u32, u32, u32, i32, u32) override { on_draw(); }
+    void draw_indexed(u32, u32 instances, u32, i32, u32 first) override {
+        s_.indexed_draws.push_back(MockDraw{ groups_.empty() ? std::string() : groups_.back(), instances, first });
+        on_draw();
+    }
     void draw_indexed_indirect(rhi::BufferHandle, u64, u32, u32) override { on_draw(); }
     void draw_indexed_indirect_count(rhi::BufferHandle a, u64, rhi::BufferHandle c, u64, u32, u32) override {
         check_buffer(a);
@@ -135,18 +146,18 @@ public:
     }
     void copy_buffer_to_texture(rhi::BufferHandle, rhi::TextureHandle, u32) override {}
     void push_debug_group(const char* name) override {
-        ++depth_;
+        groups_.emplace_back(name);
         s_.log.push_back(std::string("group ") + name);
     }
     void pop_debug_group() override {
-        if (depth_ == 0) {
+        if (groups_.empty()) {
             err("unbalanced pop_debug_group");
         } else {
-            --depth_;
+            groups_.pop_back();
         }
     }
 
-    [[nodiscard]] bool balanced() const { return depth_ == 0 && !in_rendering_; }
+    [[nodiscard]] bool balanced() const { return groups_.empty() && !in_rendering_; }
 
 private:
     void err(std::string e) { s_.errors.push_back(std::move(e)); }
@@ -174,7 +185,7 @@ private:
     MockState& s_;
     bool       in_rendering_ = false;
     bool       pipeline_bound_ = false;
-    int        depth_ = 0;
+    std::vector<std::string> groups_;
 };
 
 class MockDevice final : public rhi::Device {
@@ -197,6 +208,9 @@ public:
     u32 frames_in_flight() const override { return 2; }
 
     rhi::BufferHandle create_buffer(const rhi::BufferDesc& d) override {
+        if (!state.fail_buffers_named.empty() && d.debug_name.starts_with(state.fail_buffers_named)) {
+            return {};
+        }
         const rhi::BufferHandle h(next_++, 1);
         state.buffers[h.value] = d;
         ++state.buffers_created;

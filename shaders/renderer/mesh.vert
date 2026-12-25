@@ -1,5 +1,6 @@
 // shaders/renderer/mesh.vert — shared vertex shader for prepass, shadows, forward, overdraw.
-// Instance data is fetched with gl_InstanceIndex (= firstInstance of the draw). With
+// Instance data is fetched with gl_InstanceIndex (= firstInstance of the draw); instanced
+// secondary views (AE_PASS_INSTANCE_LIST) map it through frame.draw_instances first. With
 // AE_SKINNED the SkinVertex stream is read through a buffer device address indexed by
 // gl_VertexIndex (the skinned arena keeps both streams in lockstep) and the palette is
 // frame.joints[joint_offset + joint] (skinning matrices in model space).
@@ -25,7 +26,11 @@ invariant gl_Position;
 
 void main() {
     FrameData   frame = pc.frame;
-    GpuInstance inst = frame.instances.items[gl_InstanceIndex];
+    uint        instance = uint(gl_InstanceIndex);
+    if ((pc.pass_flags & AE_PASS_INSTANCE_LIST) != 0u) {
+        instance = frame.draw_instances.items[instance];
+    }
+    GpuInstance inst = frame.instances.items[instance];
 
     vec4 local_pos = vec4(in_position, 1.0);
     vec3 local_n = in_normal;
@@ -54,7 +59,7 @@ void main() {
     v_normal = ae_safe_normalize(normal_matrix * local_n);
     v_tangent = vec4(ae_safe_normalize(mat3(inst.model) * local_t), in_tangent.w < 0.0 ? -1.0 : 1.0);
     v_uv = in_uv;
-    v_instance = uint(gl_InstanceIndex);
+    v_instance = instance;
 
     // 0 = camera, 1 + i = shadow cascade i, 1 + AE_MAX_CASCADES + j = local shadow view j (spot ADR-0012 / point face ADR-0015).
     mat4 view_proj = pc.view_index == 0u                          ? frame.view_proj

@@ -36,6 +36,7 @@
 
 #define AE_PASS_SHADOW   1u
 #define AE_PASS_OVERDRAW 2u
+#define AE_PASS_INSTANCE_LIST 4u
 
 // renderer::DebugView
 #define AE_DEBUG_NONE             0u
@@ -105,6 +106,7 @@ struct GpuSkinVertex {
 };
 
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer InstanceBuffer { GpuInstance items[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer DrawInstanceBuffer { uint items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer MaterialBuffer { GpuMaterial items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer LightBuffer { GpuLight items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer JointBuffer { mat4 items[]; };
@@ -216,6 +218,8 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Fr
     ReflectionProbeBuffer reflection_probes; // ADR-0017 (count 0 = none)
     uint  reflection_probe_count;
     uint  reflection_pad;
+    DrawInstanceBuffer draw_instances; // instance indices of instanced draws (AE_PASS_INSTANCE_LIST)
+    uvec2 draw_pad;
 };
 
 vec3 ae_safe_normalize(vec3 v) { return v * inversesqrt(max(dot(v, v), 1e-12)); }

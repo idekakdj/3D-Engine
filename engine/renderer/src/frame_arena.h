@@ -31,7 +31,7 @@ public:
     FrameArena(const FrameArena&) = delete;
     FrameArena& operator=(const FrameArena&) = delete;
 
-    void init(rhi::Device& device, u32 slot_count, u64 initial_capacity);
+    void init(rhi::Device& device, u32 slot_count, u64 initial_capacity, const char* name = "FrameArena");
     void shutdown();
 
     // Selects `slot`, grows it to hold at least `required_bytes`, resets the cursor.
@@ -64,6 +64,7 @@ private:
     bool create_slot(Slot& s, u64 capacity);
 
     rhi::Device*      device_ = nullptr;
+    const char*       name_ = "FrameArena";
     std::vector<Slot> slots_;
     u32               current_ = 0;
     u64               cursor_ = 0;
