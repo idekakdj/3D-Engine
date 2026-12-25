@@ -22,6 +22,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <thread>
 
 #ifdef _WIN32
 #    ifndef WIN32_LEAN_AND_MEAN
@@ -197,6 +198,19 @@ bool carry_over(const fs::path& from, const fs::path& to) {
         }
     }
     return all;
+}
+
+// A folder of freshly written files can be held for a moment (antivirus, indexer on Windows).
+std::error_code rename_retry(const fs::path& from, const fs::path& to) {
+    std::error_code ec;
+    for (int attempt = 0; attempt < 10; ++attempt) {
+        fs::rename(from, to, ec);
+        if (!ec) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return ec;
 }
 
 // ---- checks -------------------------------------------------------------------------------------
@@ -429,6 +443,9 @@ std::vector<ExportIssue> check_scripts(const fs::path& content_root) {
             text = std::move(compiled.lua);
         }
         if (std::string err = lua_syntax_error(text, name); !err.empty()) {
+            if (err.starts_with(name + ":")) {
+                err = "line " + err.substr(name.size() + 1); // the list already names the file
+            }
             issues.push_back({ name, std::move(err) });
         }
     }
@@ -656,7 +673,7 @@ Result<ExportReport> export_game(const ExportSettings& s, ExportControl* control
     } else if (state == ExportDirState::Empty) {
         fs::remove(target, ec);
     }
-    fs::rename(staging, target, ec);
+    ec = rename_retry(staging, target);
     if (ec) {
         const std::string why = ec.message();
         if (!backup.empty()) {

@@ -134,7 +134,7 @@ TEST_CASE("export: scripts and graphs that do not compile are reported") {
     write(tmp.path / "scripts" / "unknown.aegraph",
           R"({"format":"aether.graph","version":1,"nodes":[{"id":1,"type":"no.such.node"}],"links":[]})");
     const std::vector<ExportIssue> issues = check_scripts(tmp.path);
-    CHECK(has_issue(issues, "scripts/bad.lua", ":2:"));
+    CHECK(has_issue(issues, "scripts/bad.lua", "line 2:"));
     CHECK(has_issue(issues, "scripts/broken.aegraph", ""));
     CHECK(has_issue(issues, "scripts/unknown.aegraph", ""));
     CHECK_FALSE(has_issue(issues, "scripts/good.lua", ""));

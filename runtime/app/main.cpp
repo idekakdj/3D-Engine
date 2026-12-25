@@ -25,6 +25,7 @@
 #include "aether/runtime/project.h"
 #include "aether/runtime/workspace.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -133,7 +134,8 @@ struct GameLog {
 void write_game_log(LogLevel level, std::string_view category, std::string_view message, void* user) {
     auto&           log = *static_cast<GameLog*>(user);
     std::lock_guard lock(log.mutex);
-    log.file << "[" << static_cast<int>(level) << "] " << category << ": " << message << std::endl;
+    constexpr const char* kLevels[] = { "trace", "debug", "info", "warn", "error", "fatal" };
+    log.file << "[" << kLevels[std::min<usize>(static_cast<usize>(level), 5)] << "] " << category << ": " << message << std::endl;
 }
 
 void start_game_log(GameLog& log) {

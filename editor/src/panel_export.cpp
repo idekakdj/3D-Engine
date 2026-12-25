@@ -290,11 +290,14 @@ void ExportDialog::draw_form(EditorApp& app) {
     }
     ImGui::Checkbox("Start in fullscreen", &fullscreen);
     input_text("Output folder", output);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", output.c_str());
+    }
     ImGui::PopItemWidth();
     ImGui::Checkbox("Also create a .zip", &zip);
     ImGui::Checkbox("Open folder when done", &open_when_done);
-    ImGui::TextDisabled("Creates %s%s, which runs on other PCs without Aether.",
-                        runtime::sanitize_game_name(name).c_str(), ".exe");
+    ImGui::TextDisabled("Creates %s%s, which runs on other PCs without Aether.", runtime::sanitize_game_name(name).c_str(),
+                        paths::to_utf8(runtime::executable_path().extension()).c_str());
 
     if (!script_errors_.empty()) {
         ImGui::Separator();
