@@ -171,6 +171,8 @@ public:
     // Creates scripts/<entity name>.aegraph (starter graph), attaches it to `e` and opens it.
     bool new_graph_for(Entity e);
     [[nodiscard]] GraphEditor* graph_editor() noexcept { return graph_editor_.get(); }
+    // While the Visual Script window is open, graphs run as debug builds and light up its wires.
+    void update_graph_trace();
     [[nodiscard]] EditHistory& history() noexcept { return history_; }
 
     // Editor camera (world-space pose) and the matrices the viewport renders with.

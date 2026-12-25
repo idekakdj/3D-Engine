@@ -17,6 +17,7 @@
 #include "aether/core/log.h"
 #include "aether/scene/components.h"
 #include "aether/scene/hierarchy_utils.h"
+#include "aether/scene/scene_serializer.h"
 #include "aether/scene/id.h"
 #include "aether/scene/transform_utils.h"
 #include "aether/scene/visibility.h"
@@ -772,6 +773,16 @@ void register_entity(Impl& host) {
         if (*e != kNullEntity && impl.world.valid(*e)) {
             impl.pending_destroy.push_back(*e);
         }
+    });
+    // world.clone(entity) -> a deep copy (children, components, script) next to the original.
+    world.set_function("clone", [](sol::this_state s, const sol::object& source) {
+        const auto e = entity_from_lua(source);
+        if (!e) {
+            raise_script_error(s, "world.clone expects an Entity");
+        }
+        Impl&        impl = impl_of(s);
+        const Entity src  = checked(s, LuaEntity{ *e });
+        return impl.entity_object(scene::clone_entity(impl.world, src), s);
     });
     world.set_function("count", [](sol::this_state s) {
         return static_cast<i64>(impl_of(s).world.entity_count());

@@ -606,13 +606,49 @@ void EditorApp::self_test_tick() {
             if (ge != nullptr) {
                 self_test_path_ = ge->file();
                 // Edit through the editor: On Start -> Move By (0, 5, 0), then save.
-                const u32 start = ge->add_node("event.start", Vec2(40.0f, 300.0f));
-                const u32 move = ge->add_node("action.translate", Vec2(300.0f, 300.0f));
+                const u32 start = ge->add_node("event.start", Vec2(40.0f, 500.0f));
+                const u32 move = ge->add_node("action.translate", Vec2(300.0f, 500.0f));
                 check(ge->connect(start, "then", move, "in"), "wire On Start -> Move By");
                 ge->graph().find(move)->values["offset"] = Vec3(0.0f, 5.0f, 0.0f);
                 check(ge->compiled().ok(), "the edited graph compiles");
                 check(ge->undo() && ge->redo(), "graph undo / redo");
                 check(ge->save() && !ge->dirty(), "save the graph");
+
+                // Box select, comments, copy / cut / paste and reroutes on the same editor.
+                const std::string saved = scripting::graph_to_json(ge->graph());
+                const usize nodes = ge->graph().nodes.size();
+                const usize links = ge->graph().links.size();
+                ge->box_select(Vec2(0.0f, 490.0f), Vec2(600.0f, 620.0f), false);
+                check(ge->selection() == std::set<u32>{ start, move }, "box select picks the two new nodes");
+                const u32 comment = ge->comment_around_selection();
+                check(comment != 0 && ge->graph().comments.size() == 1, "comment around the selection");
+                const Vec2 before = ge->graph().find(move)->position;
+                ge->move_selection(Vec2(10.0f, 20.0f));
+                check(ge->graph().find(move)->position == before + Vec2(10.0f, 20.0f), "a comment moves its nodes");
+                ge->select({ start, move }, { comment });
+                const std::string clip = ge->copy_selection();
+                check(!clip.empty() && ge->paste(clip, Vec2(900.0f, 600.0f)), "copy / paste");
+                check(ge->graph().nodes.size() == nodes + 2 && ge->graph().links.size() == links + 1 &&
+                          ge->graph().comments.size() == 2 && ge->selection().size() == 2,
+                      "the copy has the nodes, their wire and the comment");
+                check(!ge->cut_selection().empty() && ge->graph().nodes.size() == nodes, "cut removes the copy");
+                check(!ge->paste("not a graph", Vec2(0.0f)), "pasting other text is rejected");
+                check(ge->insert_reroute(0, Vec2(200.0f, 100.0f)) != 0 && ge->compiled().ok(), "reroute on a wire");
+                ge->select({});
+                ge->fit_to_view();
+                // Paste into another graph (the clipboard text carries over), then come back.
+                const std::filesystem::path mine = ge->file();
+                const std::filesystem::path other = mine.parent_path() / "selftest_paste.aegraph";
+                std::error_code             ec;
+                std::filesystem::remove(other, ec);
+                check(ge->save() && ge->create(other, "scripts/selftest_paste.aegraph") &&
+                          ge->paste(clip, Vec2(40.0f, 400.0f)) && ge->compiled().ok(),
+                      "paste between graphs");
+                ge->close();
+                std::filesystem::remove(other, ec);
+                check(scripting::save_graph(*scripting::graph_from_json(saved), mine).has_value() &&
+                          ge->open(mine, "scripts/SelftestGraph.aegraph"),
+                      "reopen the first graph");
             }
             return;
         }
@@ -629,6 +665,9 @@ void EditorApp::self_test_tick() {
         const bool   running = scripting != nullptr && scripting->vm() != nullptr &&
                              scripting->vm()->instance_state(e) == scripting::ScriptInstanceState::Running;
         check(running, "the graph runs as a script instance");
+        check(scripting != nullptr && scripting->vm() != nullptr && scripting->vm()->graph_trace_enabled() &&
+                  !scripting->vm()->graph_trace("SelftestGraph.aegraph").empty(),
+              "the open graph window records the executing wires");
         check(e != kNullEntity && scene::world_position(w, e).y > self_test_value_ + 4.9f, "On Start moved the entity up 5 m");
         const Quat r = e != kNullEntity ? scene::local_transform(w, e).rotation : Quat(1, 0, 0, 0);
         check(std::abs(r.w) < 0.9999f, "On Update rotates the entity (starter graph)");

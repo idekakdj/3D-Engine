@@ -193,6 +193,10 @@ struct ScriptVM::Impl {
 
     void internal_error(std::string_view where, std::string_view what);
 
+    // ---- visual script live view ----------------------------------------------------------------
+    bool graph_trace = false;
+    std::unordered_map<std::string, std::unordered_map<u64, f64>> traces; // path -> wire -> time
+
     // ---- data (declaration order matters: Lua refs below `lua` die before it) -------------------
     ScriptVM&             vm;
     World&                world;

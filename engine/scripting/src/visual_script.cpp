@@ -52,6 +52,10 @@ PinDef str(const char* name, const char* v = "") { return PinDef{ name, PinType:
 PinDef ent(const char* name) { return PinDef{ name, PinType::Entity, 0.0 }; }
 PinDef any(const char* name) { return PinDef{ name, PinType::Any, std::string() }; }
 
+// Palette / menu order of the categories.
+constexpr std::string_view kCategories[] = { "Events", "Flow",  "Actions", "Variables", "Entity", "Physics", "Audio",
+                                             "Time",   "Input", "Math",    "Logic",     "Vector", "Text" };
+
 std::vector<NodeDef> build_library() {
     std::vector<NodeDef> l;
     auto add = [&](const char* type, const char* title, const char* cat, const char* help, std::vector<PinDef> in,
@@ -66,10 +70,25 @@ std::vector<NodeDef> build_library() {
         { exec("then") });
     add("event.key_released", "On Key Released", "Events", "Runs in the frame a key goes up.", { str("key", "space") },
         { exec("then") });
-    add("event.custom", "On Event", "Events", "Runs when any script emits this event name.", { str("name", "my_event") },
-        { exec("then") });
+    add("event.custom", "On Event", "Events", "Runs when any script emits this event name; 'value' is its payload.",
+        { str("name", "my_event") }, { exec("then"), any("value") });
     add("event.timer", "Every N Seconds", "Events", "Runs repeatedly on a timer.", { num("seconds", 1.0) },
         { exec("then") });
+    add("event.fixed_update", "On Fixed Update", "Events", "Runs every physics step (fixed rate).", {},
+        { exec("then") });
+    add("event.destroy", "On Destroy", "Events", "Runs when the entity or its script goes away.", {},
+        { exec("then") });
+    add("event.mouse_pressed", "On Mouse Pressed", "Events", "Runs in the frame a mouse button goes down.",
+        { str("button", "left") }, { exec("then") });
+    add("event.collision_begin", "On Collision Begin", "Events", "Runs when this entity starts touching another body.",
+        {}, { exec("then"), ent("other"), vec("point"), num("speed") });
+    add("event.collision_end", "On Collision End", "Events", "Runs when this entity stops touching another body.", {},
+        { exec("then"), ent("other") });
+    add("event.trigger_enter", "On Trigger Enter", "Events",
+        "Runs when a body enters this trigger (sensor), or when this entity enters one.", {},
+        { exec("then"), ent("other") });
+    add("event.trigger_exit", "On Trigger Exit", "Events", "Runs when a body leaves this trigger, or this entity leaves one.",
+        {}, { exec("then"), ent("other") });
     // ---- flow ----
     add("flow.branch", "Branch", "Flow", "Continues on True or False.", { exec("in"), boolean("condition", true) },
         { exec("true"), exec("false") });
@@ -77,6 +96,25 @@ std::vector<NodeDef> build_library() {
         { exec("then 1"), exec("then 2"), exec("then 3") });
     add("flow.delay", "Delay", "Flow", "Continues after a number of seconds.", { exec("in"), num("seconds", 1.0) },
         { exec("then") });
+    add("flow.for_loop", "For Loop", "Flow", "Runs 'body' once per whole number from first to last, then 'done'.",
+        { exec("in"), num("first", 1.0), num("last", 10.0) }, { exec("body"), num("index"), exec("done") });
+    add("flow.while", "While", "Flow", "Runs 'body' while the condition is true (stops after 10000 rounds).",
+        { exec("in"), boolean("condition") }, { exec("body"), exec("done") });
+    add("flow.for_each_child", "For Each Child", "Flow", "Runs 'body' once per direct child of the target.",
+        { exec("in"), ent("target") }, { exec("body"), ent("child"), num("index"), exec("done") });
+    add("flow.do_once", "Do Once", "Flow", "Lets execution through once, until 'reset' runs.",
+        { exec("in"), exec("reset") }, { exec("then") });
+    add("flow.gate", "Gate", "Flow", "Passes 'in' only while open ('open', 'close' and 'toggle' change that).",
+        { exec("in"), exec("open"), exec("close"), exec("toggle"), boolean("start_open", true) }, { exec("then") });
+    add("flow.flip_flop", "Flip Flop", "Flow", "Alternates between 'a' and 'b'.", { exec("in") },
+        { exec("a"), exec("b") });
+    add("flow.retrigger_delay", "Retriggerable Delay", "Flow",
+        "Continues after the delay; running it again restarts the wait.", { exec("in"), num("seconds", 1.0) },
+        { exec("then") });
+    add("flow.cooldown", "Cooldown", "Flow", "Passes at most once per period; otherwise runs 'blocked'.",
+        { exec("in"), num("seconds", 1.0) }, { exec("then"), exec("blocked") });
+    add("util.reroute", "Reroute", "Flow", "A dot that only bends a wire (double-click a wire to add one).",
+        { any("in") }, { any("out") });
     // ---- actions ----
     add("action.print", "Print", "Actions", "Writes a value to the log / console.", { exec("in"), any("value") },
         { exec("then") });
@@ -112,7 +150,32 @@ std::vector<NodeDef> build_library() {
     add("action.destroy", "Destroy Entity", "Actions", "Destroys the entity and its children.", { exec("in"), ent("target") },
         { exec("then") });
     add("action.emit_event", "Emit Event", "Actions", "Triggers On Event nodes (in every script) with this name.",
-        { exec("in"), str("name", "my_event") }, { exec("then") });
+        { exec("in"), str("name", "my_event"), any("payload") }, { exec("then") });
+    add("action.set_light_color", "Set Light Color", "Actions", "Sets the color of the entity's light.",
+        { exec("in"), ent("target"), vec("color", Vec3(1.0f)) }, { exec("then") });
+    add("action.set_light_intensity", "Set Light Intensity", "Actions", "Sets the intensity of the entity's light.",
+        { exec("in"), ent("target"), num("intensity", 100.0) }, { exec("then") });
+    add("action.set_name", "Set Name", "Actions", "Renames the entity.", { exec("in"), ent("target"), str("name", "Entity") },
+        { exec("then") });
+    add("action.set_tag", "Set Tag", "Actions", "Sets the entity's numeric tag.", { exec("in"), ent("target"), num("tag") },
+        { exec("then") });
+    add("action.clone", "Clone Entity", "Actions",
+        "Copies an entity with its children and components (use a template; cloning Self on start never ends).",
+        { exec("in"), ent("source"), vec("position") }, { exec("then"), ent("entity") });
+    add("action.apply_impulse", "Apply Impulse", "Physics", "Kicks a dynamic rigid body.",
+        { exec("in"), ent("target"), vec("impulse", Vec3(0.0f, 5.0f, 0.0f)) }, { exec("then") });
+    add("action.set_velocity", "Set Velocity", "Physics", "Sets the velocity of a body or character.",
+        { exec("in"), ent("target"), vec("velocity") }, { exec("then") });
+    add("data.get_velocity", "Get Velocity", "Physics", "The linear velocity of a body or character.", { ent("target") },
+        { vec("velocity") });
+    add("action.raycast", "Raycast", "Physics", "Casts a ray; runs 'hit' or 'miss'. 'ignore' is skipped (Self).",
+        { exec("in"), vec("origin"), vec("direction", Vec3(0.0f, -1.0f, 0.0f)), num("distance", 10.0), ent("ignore") },
+        { exec("hit"), exec("miss"), ent("entity"), vec("point"), vec("normal"), num("distance") });
+    add("action.play_sound", "Play Sound", "Audio", "Plays a sound file from the content folder.",
+        { exec("in"), str("path", "sounds/click.wav"), num("volume", 1.0) }, { exec("then") });
+    add("data.get_name", "Get Name", "Entity", "The entity's name.", { ent("target") }, { str("name") });
+    add("data.get_tag", "Get Tag", "Entity", "The entity's numeric tag (0 if none).", { ent("target") }, { num("tag") });
+    add("data.is_valid", "Is Valid", "Entity", "True if the entity exists.", { ent("target") }, { boolean("valid") });
     add("action.set_variable", "Set Variable", "Variables", "Stores a value in a graph variable.",
         { exec("in"), any("value") }, { exec("then") }, true);
     // ---- data ----
@@ -145,6 +208,15 @@ std::vector<NodeDef> build_library() {
     add("math.lerp", "Lerp", "Math", "a + (b - a) x t", { num("a"), num("b", 1.0), num("t", 0.5) }, { num("result") });
     add("math.random", "Random Range", "Math", "A random number between min and max.", { num("min"), num("max", 1.0) },
         { num("result") });
+    add("math.modulo", "Modulo", "Math", "The remainder of a / b.", { num("a"), num("b", 1.0) }, { num("result") });
+    add("math.power", "Power", "Math", "a to the power b.", { num("a", 2.0), num("b", 2.0) }, { num("result") });
+    add("math.round", "Round", "Math", "The nearest whole number.", { num("value") }, { num("result") });
+    add("math.floor", "Floor", "Math", "Rounds down.", { num("value") }, { num("result") });
+    add("math.ceil", "Ceil", "Math", "Rounds up.", { num("value") }, { num("result") });
+    add("math.select", "Select Number", "Math", "condition ? a : b", { boolean("condition", true), num("a", 1.0), num("b") },
+        { num("result") });
+    add("math.random_bool", "Random Bool", "Math", "True with the given chance (0..1).", { num("chance", 0.5) },
+        { boolean("result") });
     add("compare.greater", "Greater", "Logic", "a > b", { num("a"), num("b") }, { boolean("result") });
     add("compare.less", "Less", "Logic", "a < b", { num("a"), num("b") }, { boolean("result") });
     add("compare.equal", "Equal", "Logic", "a == b", { num("a"), num("b") }, { boolean("result") });
@@ -164,7 +236,17 @@ std::vector<NodeDef> build_library() {
         { vec("result") });
     add("vector.distance", "Distance", "Vector", "Distance between two points.", { vec("a"), vec("b") },
         { num("distance") });
+    add("vector.lerp", "Lerp Vectors", "Vector", "a + (b - a) x t", { vec("a"), vec("b"), num("t", 0.5) },
+        { vec("result") });
+    add("vector.direction", "Direction To", "Vector", "Unit direction from one point to another.",
+        { vec("from"), vec("to") }, { vec("direction") });
+    add("vector.select", "Select Vector", "Vector", "condition ? a : b", { boolean("condition", true), vec("a"), vec("b") },
+        { vec("result") });
+    add("text.format_number", "Number To Text", "Text", "A number with a fixed count of decimals.",
+        { num("value"), num("decimals", 0.0) }, { str("text") });
     add("text.join", "Join Text", "Text", "a followed by b (any values).", { any("a"), any("b") }, { str("text") });
+    auto rank = [](const NodeDef& d) { return std::find(std::begin(kCategories), std::end(kCategories), d.category); };
+    std::stable_sort(l.begin(), l.end(), [&](const NodeDef& a, const NodeDef& b) { return rank(a) < rank(b); });
     return l;
 }
 
@@ -248,7 +330,7 @@ u32 VisualGraph::add_node(std::string_view type, Vec2 position) {
     n.type = std::string(type);
     n.position = position;
     for (const PinDef& p : def->inputs) {
-        if (p.type != PinType::Exec && p.type != PinType::Entity) {
+        if (p.type != PinType::Exec && p.type != PinType::Entity && type != kRerouteType) {
             n.values[p.name] = p.value;
         }
     }
@@ -282,11 +364,64 @@ PinType VisualGraph::pin_type(const GraphNode& node, std::string_view pin, bool 
     if (p == nullptr) {
         return PinType::Exec;
     }
+    if (node.type == kRerouteType) {
+        return reroute_type(node.id);
+    }
     if (def->uses_variable && p->type == PinType::Any) {
         const GraphVariable* v = find_variable(node.variable);
         return v != nullptr ? v->type : PinType::Any;
     }
     return p->type;
+}
+
+PinType VisualGraph::reroute_type(u32 id) const {
+    // Upstream to the first real output...
+    u32 head = id;
+    for (usize i = 0; i <= nodes.size(); ++i) {
+        const GraphLink* l = input_link(head, "in");
+        const GraphNode* src = l != nullptr ? find(l->from_node) : nullptr;
+        if (src == nullptr) {
+            break;
+        }
+        if (src->type != kRerouteType) {
+            return pin_type(*src, l->from_pin, true);
+        }
+        head = src->id;
+    }
+    // ...else the first real input downstream.
+    std::vector<u32> open{ head };
+    std::set<u32>    seen;
+    while (!open.empty()) {
+        const u32 cur = open.back();
+        open.pop_back();
+        if (!seen.insert(cur).second) {
+            continue;
+        }
+        for (const GraphLink& l : links) {
+            const GraphNode* to = l.from_node == cur ? find(l.to_node) : nullptr;
+            if (to == nullptr) {
+                continue;
+            }
+            if (to->type == kRerouteType) {
+                open.push_back(to->id);
+            } else {
+                return pin_type(*to, l.to_pin, false);
+            }
+        }
+    }
+    return PinType::Any;
+}
+
+const GraphLink* VisualGraph::data_source(u32 node, std::string_view pin) const {
+    const GraphLink* l = input_link(node, pin);
+    for (usize i = 0; l != nullptr && i <= nodes.size(); ++i) {
+        const GraphNode* src = find(l->from_node);
+        if (src == nullptr || src->type != kRerouteType) {
+            return l;
+        }
+        l = input_link(src->id, "in");
+    }
+    return nullptr;
 }
 
 const GraphLink* VisualGraph::input_link(u32 node, std::string_view pin) const {
@@ -324,13 +459,51 @@ bool VisualGraph::connect(u32 from_node, std::string_view from_pin, u32 to_node,
         return false;
     }
     const PinType ta = pin_type(*a, from_pin, true);
-    const PinType tb = pin_type(*b, to_pin, false);
-    if (!pins_compatible(ta, tb)) {
+    PinType       tb = pin_type(*b, to_pin, false);
+    bool          ok = pins_compatible(ta, tb) || (a->type == kRerouteType && ta == PinType::Any);
+    if (b->type == kRerouteType) {
+        // What matters is what the reroute feeds (its current source is about to be replaced),
+        // and the new wire must not close a ring of reroutes.
+        ok = true;
+        std::vector<u32> open{ to_node };
+        std::set<u32>    seen;
+        tb = PinType::Any;
+        while (!open.empty()) {
+            const u32 cur = open.back();
+            open.pop_back();
+            if (cur == from_node) {
+                return false;
+            }
+            if (!seen.insert(cur).second) {
+                continue;
+            }
+            for (const GraphLink& l : links) {
+                const GraphNode* to = l.from_node == cur ? find(l.to_node) : nullptr;
+                if (to == nullptr) {
+                    continue;
+                }
+                if (to->type == kRerouteType) {
+                    open.push_back(to->id);
+                } else {
+                    const PinType want = pin_type(*to, l.to_pin, false);
+                    ok = ok && (pins_compatible(ta, want) || (a->type == kRerouteType && ta == PinType::Any));
+                }
+            }
+        }
+    }
+    if (!ok) {
         return false;
     }
-    if (ta == PinType::Exec) {
+    if (ta == PinType::Exec || tb == PinType::Exec) {
         // An exec output drives exactly one node (exec inputs accept many wires).
         std::erase_if(links, [&](const GraphLink& l) { return l.from_node == from_node && l.from_pin == from_pin; });
+        if (b->type == kRerouteType) { // drop data sources a reroute may still have
+            std::erase_if(links, [&](const GraphLink& l) {
+                const GraphNode* src = l.to_node == to_node ? find(l.from_node) : nullptr;
+                return src != nullptr && pin_type(*src, l.from_pin, true) != PinType::Exec &&
+                       pin_type(*src, l.from_pin, true) != PinType::Any;
+            });
+        }
     } else {
         disconnect_input(to_node, to_pin); // a data input reads exactly one wire
     }
@@ -407,8 +580,16 @@ std::string graph_to_json(const VisualGraph& g) {
     for (const GraphLink& l : g.links) {
         links.push_back({ { "from", json::array({ l.from_node, l.from_pin }) }, { "to", json::array({ l.to_node, l.to_pin }) } });
     }
-    const json doc = { { "format", "aether.graph" }, { "version", 1 }, { "variables", std::move(vars) },
-                       { "nodes", std::move(nodes) }, { "links", std::move(links) } };
+    json doc = { { "format", "aether.graph" }, { "version", 1 }, { "variables", std::move(vars) },
+                 { "nodes", std::move(nodes) }, { "links", std::move(links) } };
+    if (!g.comments.empty()) {
+        json comments = json::array();
+        for (const GraphComment& c : g.comments) {
+            comments.push_back({ { "id", c.id }, { "pos", json::array({ c.position.x, c.position.y }) },
+                                 { "size", json::array({ c.size.x, c.size.y }) }, { "title", c.title } });
+        }
+        doc["comments"] = std::move(comments);
+    }
     return doc.dump(2) + "\n";
 }
 
@@ -459,6 +640,21 @@ Result<VisualGraph> graph_from_json(std::string_view text) {
             l.to_node = jl.at("to").at(0).get<u32>();
             l.to_pin = jl.at("to").at(1).get<std::string>();
             g.links.push_back(std::move(l));
+        }
+        const json comments = doc.value("comments", json::array());
+        for (const json& jc : comments) {
+            GraphComment c;
+            c.id = jc.at("id").get<u32>();
+            const json pos = jc.value("pos", json::array({ 0.0, 0.0 }));
+            const json size = jc.value("size", json::array({ 300.0, 200.0 }));
+            if (pos.is_array() && pos.size() == 2) {
+                c.position = Vec2(pos[0].get<f32>(), pos[1].get<f32>());
+            }
+            if (size.is_array() && size.size() == 2) {
+                c.size = Vec2(size[0].get<f32>(), size[1].get<f32>());
+            }
+            c.title = jc.value("title", std::string("Comment"));
+            g.comments.push_back(std::move(c));
         }
     } catch (const json::exception& e) {
         return make_error<VisualGraph>(ErrorCode::InvalidArgument, std::format("visual script: {}", e.what()));
@@ -563,7 +759,8 @@ std::string typed_literal(const GraphValue& v, PinType t) {
 
 class Compiler {
 public:
-    Compiler(const VisualGraph& g, GraphCompileResult& r) : g_(g), r_(r) {}
+    Compiler(const VisualGraph& g, GraphCompileResult& r, const GraphCompileOptions& options)
+        : g_(g), r_(r), options_(options) {}
 
     void error(u32 node, std::string msg) {
         for (const GraphError& e : r_.errors) {
@@ -589,7 +786,7 @@ public:
 
     // Expression of a data input: its wire, else its literal (entity inputs: Self).
     std::string input(const GraphNode& n, std::string_view pin, int depth) {
-        if (const GraphLink* l = g_.input_link(n.id, pin)) {
+        if (const GraphLink* l = g_.data_source(n.id, pin)) {
             const GraphNode* src = g_.find(l->from_node);
             if (src == nullptr) {
                 error(n.id, std::format("'{}' is wired to a missing node", pin));
@@ -618,7 +815,14 @@ public:
         }
         auto in = [&](std::string_view p) { return input(n, p, depth); };
         const std::string& t = n.type;
-        if (t == "action.spawn") return std::format("self.__n{}_entity", n.id);
+        if (t == "action.spawn" || t == "action.clone") return std::format("self.__n{}_entity", n.id);
+        if (has_locals(t)) {
+            if (!scope_.contains(n.id)) {
+                error(n.id, std::format("'{}' of '{}' can only be used on the execution path that follows it", pin, d->title));
+                return "nil";
+            }
+            return local_name(n, pin);
+        }
         if (t == "data.get_variable") return variable_ref(n);
         if (t == "data.self") return "self.entity";
         if (t == "data.find_entity") return std::format("world.find({})", in("name"));
@@ -668,6 +872,39 @@ public:
         if (t == "vector.normalize") return std::format("({}):normalized()", in("vector"));
         if (t == "vector.distance") return std::format("({}):distance({})", in("a"), in("b"));
         if (t == "text.join") return std::format("(tostring({}) .. tostring({}))", in("a"), in("b"));
+        if (t == "text.format_number") {
+            const std::string value = in("value");
+            return std::format("string.format(\"%.\" .. math.floor(math.max(0, math.min(9, {}))) .. \"f\", {})",
+                               in("decimals"), value);
+        }
+        if (t == "math.modulo") return std::format("({} % {})", in("a"), in("b"));
+        if (t == "math.power") return std::format("(({}) ^ ({}))", in("a"), in("b"));
+        if (t == "math.round") return std::format("math.floor({} + 0.5)", in("value"));
+        if (t == "math.floor") return std::format("math.floor({})", in("value"));
+        if (t == "math.ceil") return std::format("math.ceil({})", in("value"));
+        if (t == "math.select" || t == "vector.select") {
+            // A function, not `c and a or b`: that idiom breaks when a is false or nil.
+            const std::string c = in("condition");
+            const std::string a = in("a");
+            return std::format("(function() if {} then return {} end return {} end)()", c, a, in("b"));
+        }
+        if (t == "math.random_bool") return std::format("(math.random() < {})", in("chance"));
+        if (t == "vector.lerp") {
+            const std::string a = in("a");
+            return std::format("({0} + ({1} - {0}) * {2})", a, in("b"), in("t"));
+        }
+        if (t == "vector.direction") {
+            const std::string from = in("from");
+            return std::format("(({}) - ({})):normalized()", in("to"), from);
+        }
+        if (t == "data.get_name") return std::format("({}):name()", in("target"));
+        if (t == "data.get_tag") return std::format("({}):tag()", in("target"));
+        if (t == "data.is_valid") {
+            return std::format("(function(t) return t ~= nil and t:valid() end)({})", in("target"));
+        }
+        if (t == "data.get_velocity") {
+            return std::format("(physics and physics.velocity({}) or Vec3(0, 0, 0))", in("target"));
+        }
         error(n.id, std::format("'{}' has no value output", d->title));
         return "nil";
     }
@@ -681,23 +918,62 @@ public:
         return "self." + n.variable;
     }
 
+    // Nodes whose data outputs are Lua locals, visible only on their own execution path.
+    static bool has_locals(std::string_view type) {
+        return type == "flow.for_loop" || type == "flow.for_each_child" || type == "action.raycast" ||
+               type.starts_with("event.");
+    }
+
+    static std::string local_name(const GraphNode& n, std::string_view pin) {
+        return std::format("__n{}_{}", n.id, pin);
+    }
+
+    // Debug builds: mark the exec wire leaving `pin` of `from` as it runs.
+    void trace(std::string& out, const GraphNode& from, std::string_view pin, const std::string& ind) {
+        const NodeDef* d = find_node_def(from.type);
+        if (!options_.trace || d == nullptr) {
+            return;
+        }
+        for (usize i = 0; i < d->outputs.size(); ++i) {
+            if (d->outputs[i].name == pin) {
+                out += std::format("{}__gt({})\n", ind, graph_trace_key(from.id, static_cast<u32>(i)));
+            }
+        }
+    }
+
     // Emits the chain that starts at exec output `pin` of `from`.
     void chain(std::string& out, const GraphNode& from, std::string_view pin, const std::string& ind,
                std::vector<u32>& path) {
+        const GraphNode* src = &from;
         const GraphLink* l = g_.output_link(from.id, pin);
+        const GraphNode* n = nullptr;
+        for (usize hops = 0; l != nullptr; ++hops) {
+            n = g_.find(l->to_node);
+            if (n == nullptr) {
+                error(src->id, "an execution wire leads to a missing node");
+                return;
+            }
+            trace(out, *src, l->from_pin, ind);
+            if (n->type != kRerouteType) {
+                break;
+            }
+            if (hops > g_.nodes.size()) {
+                error(n->id, "execution loops back through reroutes");
+                return;
+            }
+            src = n;
+            l = g_.output_link(n->id, "out");
+        }
         if (l == nullptr) {
             return;
         }
-        const GraphNode* n = g_.find(l->to_node);
-        if (n == nullptr) {
-            error(from.id, "an execution wire leads to a missing node");
-            return;
-        }
-        if (std::find(path.begin(), path.end(), n->id) != path.end()) {
+        const std::string& entry = l->to_pin;
+        // 'reset' / 'open' / ... only change state and continue nowhere, so they cannot recurse.
+        if (entry == "in" && std::find(path.begin(), path.end(), n->id) != path.end()) {
             error(n->id, std::format("execution loops back into '{}'", title(*n)));
             return;
         }
-        if (path.size() > 256) {
+        if (path.size() > 100) {
             error(n->id, "execution chain too long");
             return;
         }
@@ -705,12 +981,13 @@ public:
         if (d == nullptr) {
             return;
         }
-        if (d->inputs.empty() || d->inputs.front().type != PinType::Exec) {
+        const PinDef* in_pin = find_pin(d->inputs, entry);
+        if (in_pin == nullptr || in_pin->type != PinType::Exec) {
             error(n->id, std::format("'{}' cannot be executed", d->title));
             return;
         }
         path.push_back(n->id);
-        statement(out, *n, ind, path);
+        statement(out, *n, entry, ind, path);
         path.pop_back();
     }
 
@@ -719,13 +996,119 @@ public:
         out += std::format("{}do local t = {} if t and t:valid() then t:{} end end\n", ind, input(n, "target", depth), call);
     }
 
-    void statement(std::string& out, const GraphNode& n, const std::string& ind, std::vector<u32>& path) {
+    // Flow nodes with state or loops; false if `n` is not one of them.
+    template <typename In, typename Then>
+    bool flow_statement(std::string& out, const GraphNode& n, const std::string& entry, const std::string& ind, In&& in,
+                        Then&& then) {
+        const std::string& t = n.type;
+        const std::string  i1 = ind + "    ";
+        const std::string  i2 = i1 + "    ";
+        if (t == "flow.for_loop") {
+            const std::string first = in("first");
+            const std::string last = in("last");
+            out += std::format("{}for {} = math.floor({}), math.floor({}) do\n", ind, local_name(n, "index"), first, last);
+            scope_.insert(n.id);
+            then("body", i1);
+            scope_.erase(n.id);
+            out += ind + "end\n";
+            then("done", ind);
+        } else if (t == "flow.while") {
+            const std::string count = local_name(n, "count");
+            out += std::format("{}do local {} = 0\n", ind, count);
+            out += std::format("{}while {} do\n", i1, in("condition"));
+            out += std::format("{}{} = {} + 1\n", i2, count, count);
+            out += std::format("{}if {} > 10000 then log.warn(\"visual script: While (node {}) stopped after 10000 rounds\") break end\n",
+                               i2, count, n.id);
+            then("body", i2);
+            out += std::format("{}end\n{}end\n", i1, ind);
+            then("done", ind);
+        } else if (t == "flow.for_each_child") {
+            out += std::format("{}do local t = {} if t and t:valid() then\n", ind, in("target"));
+            out += std::format("{}for {}, {} in ipairs(t:children()) do\n", i1, local_name(n, "index"), local_name(n, "child"));
+            scope_.insert(n.id);
+            then("body", i2);
+            scope_.erase(n.id);
+            out += std::format("{}end\n{}end end\n", i1, ind);
+            then("done", ind);
+        } else if (t == "flow.do_once") {
+            const std::string done = std::format("self.__n{}_done", n.id);
+            if (entry == "reset") {
+                out += std::format("{}{} = false\n", ind, done);
+            } else {
+                out += std::format("{}if not {} then\n{}{} = true\n", ind, done, i1, done);
+                then("then", i1);
+                out += ind + "end\n";
+            }
+        } else if (t == "flow.gate") {
+            const std::string state = std::format("self.__n{}_open", n.id);
+            // nil = never touched: still in its start state.
+            const std::string is_open = std::format("({0} == true or ({0} == nil and {1}))", state, in("start_open"));
+            if (entry == "open" || entry == "close") {
+                out += std::format("{}{} = {}\n", ind, state, entry == "open");
+            } else if (entry == "toggle") {
+                out += std::format("{}{} = not {}\n", ind, state, is_open);
+            } else {
+                out += std::format("{}if {} then\n", ind, is_open);
+                then("then", i1);
+                out += ind + "end\n";
+            }
+        } else if (t == "flow.flip_flop") {
+            const std::string state = std::format("self.__n{}_b", n.id);
+            out += std::format("{0}{1} = not {1}\n{0}if {1} then\n", ind, state);
+            then("a", i1);
+            out += ind + "else\n";
+            then("b", i1);
+            out += ind + "end\n";
+        } else if (t == "flow.retrigger_delay") {
+            const std::string handle = std::format("self.__n{}_timer", n.id);
+            out += std::format("{}if {} then timer.cancel({}) end\n", ind, handle, handle);
+            out += std::format("{}{} = timer.after({}, function()\n", ind, handle, in("seconds"));
+            then("then", i1);
+            out += ind + "end)\n";
+        } else if (t == "flow.cooldown") {
+            const std::string next = std::format("self.__n{}_next", n.id);
+            out += std::format("{0}if time.time >= ({1} or 0.0) then\n{2}{1} = time.time + {3}\n", ind, next, i1,
+                               in("seconds"));
+            then("then", i1);
+            out += ind + "else\n";
+            then("blocked", i1);
+            out += ind + "end\n";
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    void statement(std::string& out, const GraphNode& n, const std::string& entry, const std::string& ind,
+                   std::vector<u32>& path) {
         const std::string& t = n.type;
         auto in = [&](std::string_view p) { return input(n, p, 0); };
         auto then = [&](std::string_view p, const std::string& i) {
             std::vector<u32> sub = path;
             chain(out, n, p, i, sub);
         };
+        if (flow_statement(out, n, entry, ind, in, then)) {
+            return;
+        }
+        if (t == "action.raycast") {
+            const std::string i1 = ind + "    ";
+            const std::string origin = in("origin");
+            const std::string dir = in("direction");
+            const std::string dist = in("distance");
+            out += std::format("{}do local __hit if physics then __hit = physics.raycast({}, {}, {}, {}) end\n", ind,
+                               origin, dir, dist, in("ignore"));
+            for (const char* p : { "entity", "point", "normal", "distance" }) {
+                out += std::format("{}local {} = __hit and __hit.{}\n", i1, local_name(n, p), p);
+            }
+            out += i1 + "if __hit then\n";
+            scope_.insert(n.id);
+            then("hit", i1 + "    ");
+            out += i1 + "else\n";
+            then("miss", i1 + "    ");
+            scope_.erase(n.id);
+            out += std::format("{}end\n{}end\n", i1, ind);
+            return;
+        }
         if (t == "flow.branch") {
             out += std::format("{}if {} then\n", ind, in("condition"));
             then("true", ind + "    ");
@@ -799,7 +1182,34 @@ public:
             out += std::format("{}self.__n{}_entity = world.spawn({})\n", ind, n.id, in("name"));
             out += std::format("{}self.__n{}_entity:set_position({})\n", ind, n.id, in("position"));
         } else if (t == "action.emit_event") {
-            out += std::format("{}events.emit({}, {{}})\n", ind, in("name"));
+            // Unwired and empty = no payload (also every graph saved before payloads existed).
+            const auto it = n.values.find("payload");
+            const bool typed = it != n.values.end() && std::holds_alternative<std::string>(it->second) &&
+                               !std::get<std::string>(it->second).empty();
+            const std::string name = in("name");
+            const std::string payload =
+                g_.data_source(n.id, "payload") != nullptr || typed ? std::format("{{ value = {} }}", in("payload")) : "{}";
+            out += std::format("{}events.emit({}, {})\n", ind, name, payload);
+        } else if (t == "action.set_light_color" || t == "action.set_light_intensity") {
+            const bool color = t == "action.set_light_color";
+            out += std::format("{}do local t = {} local l = t and t:valid() and t:light() if l then l.{} = {} end end\n",
+                               ind, in("target"), color ? "color" : "intensity", in(color ? "color" : "intensity"));
+        } else if (t == "action.set_name") {
+            entity_call(out, n, ind, std::format("set_name(tostring({}))", in("name")));
+        } else if (t == "action.set_tag") {
+            entity_call(out, n, ind, std::format("set_tag(math.floor(math.max(0, {})))", in("tag")));
+        } else if (t == "action.clone") {
+            const std::string source = in("source");
+            const std::string self_entity = std::format("self.__n{}_entity", n.id);
+            out += std::format("{}do local t = {} {} = t and t:valid() and world.clone(t) or nil end\n", ind, source, self_entity);
+            out += std::format("{}if {} then {}:set_position({}) end\n", ind, self_entity, self_entity, in("position"));
+        } else if (t == "action.apply_impulse" || t == "action.set_velocity") {
+            const bool impulse = t == "action.apply_impulse";
+            out += std::format("{}do local t = {} if physics and t and t:valid() then physics.{}(t, {}) end end\n", ind,
+                               in("target"), impulse ? "add_impulse" : "set_velocity", in(impulse ? "impulse" : "velocity"));
+        } else if (t == "action.play_sound") {
+            const std::string file = in("path");
+            out += std::format("{}if audio then audio.play({}, {{ volume = {} }}) end\n", ind, file, in("volume"));
         } else if (t == "action.set_variable") {
             const std::string ref = variable_ref(n);
             if (ref != "nil") {
@@ -810,6 +1220,11 @@ public:
             return;
         }
         then("then", ind);
+    }
+
+    bool used_data(const GraphNode& n, std::string_view pin) const {
+        return std::any_of(g_.links.begin(), g_.links.end(),
+                           [&](const GraphLink& l) { return l.from_node == n.id && l.from_pin == pin; });
     }
 
     std::string run(std::string_view source_name) {
@@ -840,7 +1255,9 @@ public:
                 error(b->id, std::format("wire to unknown pin '{}' / '{}'", l.from_pin, l.to_pin));
                 continue;
             }
-            if (!pins_compatible(g_.pin_type(*a, l.from_pin, true), g_.pin_type(*b, l.to_pin, false))) {
+            const bool untyped = (a->type == kRerouteType && g_.pin_type(*a, l.from_pin, true) == PinType::Any) ||
+                                 (b->type == kRerouteType && g_.pin_type(*b, l.to_pin, false) == PinType::Any);
+            if (!untyped && !pins_compatible(g_.pin_type(*a, l.from_pin, true), g_.pin_type(*b, l.to_pin, false))) {
                 error(b->id, std::format("'{}' cannot take a {} value", l.to_pin, pin_type_name(g_.pin_type(*a, l.from_pin, true))));
             }
         }
@@ -853,7 +1270,7 @@ public:
             }
         }
 
-        std::string start, update, keys;
+        std::string start, update, keys, fixed, destroy;
         const std::string ind = "    ";
         std::vector<const GraphNode*> events;
         for (const GraphNode& n : g_.nodes) {
@@ -862,30 +1279,66 @@ public:
             }
         }
         std::sort(events.begin(), events.end(), [](const GraphNode* a, const GraphNode* b) { return a->id < b->id; });
+        auto used = [&](const GraphNode& n, std::string_view pin) { return g_.output_link(n.id, pin) != nullptr; };
         for (const GraphNode* e : events) {
             std::vector<u32> path{ e->id };
             auto in = [&](std::string_view p) { return input(*e, p, 0); };
+            scope_ = { e->id };
             if (e->type == "event.start") {
                 chain(start, *e, "then", ind, path);
             } else if (e->type == "event.update") {
                 chain(update, *e, "then", ind, path);
-            } else if (e->type == "event.key_pressed" || e->type == "event.key_released") {
+            } else if (e->type == "event.fixed_update") {
+                chain(fixed, *e, "then", ind, path);
+            } else if (e->type == "event.destroy") {
+                chain(destroy, *e, "then", ind, path);
+            } else if (e->type == "event.key_pressed" || e->type == "event.key_released" ||
+                       e->type == "event.mouse_pressed") {
+                const bool mouse = e->type == "event.mouse_pressed";
                 keys += std::format("{}if input.{}({}) then\n", ind + ind,
-                                    e->type == "event.key_pressed" ? "key_pressed" : "key_released", in("key"));
+                                    mouse                             ? "mouse_pressed"
+                                    : e->type == "event.key_pressed" ? "key_pressed"
+                                                                     : "key_released",
+                                    in(mouse ? "button" : "key"));
                 chain(keys, *e, "then", ind + ind + ind, path);
                 keys += ind + ind + "end\n";
             } else if (e->type == "event.custom") {
-                start += std::format("{}events.subscribe({}, function()\n", ind, in("name"));
+                const std::string name = in("name");
+                if (used(*e, "value")) {
+                    start += std::format("{}events.subscribe({}, function(__p)\n", ind, name);
+                    start += std::format("{}local {} = __p and __p.value\n", ind + ind, local_name(*e, "value"));
+                } else {
+                    start += std::format("{}events.subscribe({}, function()\n", ind, name);
+                }
                 chain(start, *e, "then", ind + ind, path);
                 start += ind + "end)\n";
             } else if (e->type == "event.timer") {
                 start += std::format("{}timer.every({}, function()\n", ind, in("seconds"));
                 chain(start, *e, "then", ind + ind, path);
                 start += ind + "end)\n";
+            } else if (e->type.starts_with("event.collision_") || e->type.starts_with("event.trigger_")) {
+                // Gameplay forwards physics contacts as "physics.contact_begin" / "_end" { a, b, ... }.
+                const bool begin = e->type == "event.collision_begin" || e->type == "event.trigger_enter";
+                const bool trigger = e->type.starts_with("event.trigger_");
+                const std::string other = local_name(*e, "other");
+                start += std::format("{}events.subscribe(\"physics.contact_{}\", function(__p)\n", ind, begin ? "begin" : "end");
+                start += std::format("{}if __p.trigger ~= {} then return end\n", ind + ind, trigger);
+                start += std::format("{}local {}\n", ind + ind, other);
+                start += std::format("{}if __p.a == self.entity then {} = __p.b elseif __p.b == self.entity then {} = __p.a else return end\n",
+                                     ind + ind, other, other);
+                if (used_data(*e, "point")) {
+                    start += std::format("{}local {} = __p.point\n", ind + ind, local_name(*e, "point"));
+                }
+                if (used_data(*e, "speed")) {
+                    start += std::format("{}local {} = __p.speed\n", ind + ind, local_name(*e, "speed"));
+                }
+                chain(start, *e, "then", ind + ind, path);
+                start += ind + "end)\n";
             } else {
                 def(*e);
             }
         }
+        scope_.clear();
         if (!keys.empty()) {
             update += ind + "if input.available() then\n" + keys + ind + "end\n";
         }
@@ -902,18 +1355,27 @@ public:
         lua += "}\n\n";
         lua += "function on_start(self)\n" + start + "end\n\n";
         lua += "function on_update(self, dt)\n" + update + "end\n";
+        if (!fixed.empty()) {
+            lua += "\nfunction on_fixed_update(self, dt)\n" + fixed + "end\n";
+        }
+        if (!destroy.empty()) {
+            lua += "\nfunction on_destroy(self)\n" + destroy + "end\n";
+        }
         return lua;
     }
 
 private:
-    const VisualGraph&  g_;
-    GraphCompileResult& r_;
+    const VisualGraph&         g_;
+    GraphCompileResult&        r_;
+    const GraphCompileOptions& options_;
+    std::set<u32>              scope_; // nodes whose local outputs are visible here
 };
 } // namespace
 
-GraphCompileResult compile_graph_to_lua(const VisualGraph& graph, std::string_view source_name) {
+GraphCompileResult compile_graph_to_lua(const VisualGraph& graph, std::string_view source_name,
+                                        const GraphCompileOptions& options) {
     GraphCompileResult r;
-    Compiler           c(graph, r);
+    Compiler           c(graph, r, options);
     r.lua = c.run(source_name);
     return r;
 }

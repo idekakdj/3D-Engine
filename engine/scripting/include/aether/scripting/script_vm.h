@@ -35,6 +35,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace aether {
@@ -132,6 +133,15 @@ public:
     // Emits `name` to every script subscriber (events.subscribe) with a payload table built
     // from `payload`. Returns the number of handlers that ran successfully.
     usize emit_event(std::string_view name, std::span<const ScriptProperty> payload = {});
+
+    // ---- visual script live view -------------------------------------------------------------
+    // While enabled, .aegraph files are compiled as debug builds that record which exec wires
+    // run. Changing it reloads the loaded graphs (handlers that On Start already registered, such
+    // as timers and events, keep their old code until the instance restarts). Off costs nothing.
+    void set_graph_trace(bool enabled);
+    [[nodiscard]] bool graph_trace_enabled() const noexcept;
+    // (graph_trace_key, script_time() of the last run) per wire of `script_path` that has run.
+    [[nodiscard]] std::vector<std::pair<u64, f64>> graph_trace(std::string_view script_path) const;
 
     // ---- diagnostics -------------------------------------------------------------------------
     [[nodiscard]] usize memory_used() const noexcept;  // bytes on the Lua heap
