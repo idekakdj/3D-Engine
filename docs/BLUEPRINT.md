@@ -1505,12 +1505,11 @@ variable all worked. Fixes:
   entity).
 
 **Owner feedback, round 3 (Intel Arc, 2026-09-29).**
-* **Remaining random flicker: a synchronisation bug.** The editor declared its viewport image
-  `Undefined` at the start of every frame. That barrier does not wait for earlier work, so on a real
-  GPU (frames overlap; llvmpipe runs them serially and never showed it) this frame's clear / render
-  of the image could race the previous frame's UI pass, which was still sampling it to draw it on
-  screen. The image is now declared `ShaderRead` after its first frame, so the renderer's first
-  barrier waits for those reads. No other persistent texture used a hard-coded `Undefined`.
+* **Remaining random flicker: root cause unknown** (corrected 2026-12-25). This entry first blamed a
+  race caused by declaring the viewport image `Undefined` every frame. That was wrong:
+  `vk_convert.cpp` maps `Undefined` to a wait on ALL earlier GPU commands, so the previous frame's reads
+  were always waited for. Declaring `ShaderRead` is still the more precise state and stays, but it
+  cannot have fixed the flicker. Next step: ROADMAP 1.3 (record the presented frames).
 * The **Visual Script** window opens as a tab next to the Viewport (once per session, then it
   stays where the user puts it). Floating panels are opaque now: the dark theme's translucent
   window background had only been made opaque while multi-viewports were on.

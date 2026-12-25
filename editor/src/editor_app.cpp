@@ -314,10 +314,8 @@ void EditorApp::on_render_frame(rhi::FrameInfo& frame, renderer::RenderScene& sc
         target.texture       = viewport_.texture;
         target.format        = rhi::Format::RGBA8Unorm;
         target.extent        = viewport_.size;
-        // The image is re-rendered every frame while the PREVIOUS frame's UI pass may still be sampling
-        // it (frames overlap on real GPUs). Declaring its real state (ShaderRead) makes the renderer's
-        // first barrier wait for those reads; "Undefined" would skip that wait and let this frame's
-        // clear / draw race the previous frame's display of it - a random whole-viewport flicker.
+        // Re-rendered every frame while the previous frame's UI pass may still sample it: declare its
+        // real state so the renderer's first barrier waits for exactly those reads.
         target.initial_state = viewport_.rendered ? rhi::ResourceState::ShaderRead : rhi::ResourceState::Undefined;
         viewport_.rendered   = true;
         target.final_state   = rhi::ResourceState::ShaderRead; // sampled by ImGui below
