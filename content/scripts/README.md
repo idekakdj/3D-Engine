@@ -177,6 +177,16 @@ error isolation and hot reload.
   its components: the way to spawn "prefabs" from a template in the scene), *Destroy Entity*,
   *Emit Event*, *Set Variable*, *Apply Impulse*, *Set Velocity*, *Raycast* and *Play Sound*
   (does nothing without the audio module).
+* **Menus and HUD** (*UI*): *Draw Text*, *Draw Bar*, *Draw Panel*, *Draw Image* and *Button* (its
+  *clicked* output runs first, then *then*) call [`ui`](#game-ui-ui). They last one frame, so run
+  them from *On Update*, back to front (panel before its text). `x` / `y` offset from the `anchor`
+  (a drop-down); colours are vectors (0..1).
+* **Saves** (*Save*): *Save Value*, *Load Value*, *Has Saved Value*, *Write Save* and *Read Save*
+  (*success* / *failed*) call [`save`](#save-games-save). A number or `true` / `false` typed into
+  *value* or *default* keeps its type; anything else is text.
+* **Game flow** (*Game*): *Restart Game*, *Load Scene*, *Quit Game*, *Set Time Scale* and *Get Game
+  Name* call [`game`](#game-flow-game). Like *Play Sound*, all of these do nothing where their
+  module is missing (*Load Value* gives the default, *Read Save* takes *failed*).
 * **Smooth motion:** *Move By Over Time*, *Move To Over Time* and *Rotate Over Time* animate over
   a number of seconds, with optional ease in/out. Their *then* output continues immediately;
   *finished* runs when the motion ends. Chain the *finished* outputs for sequences, such as a hop
@@ -212,7 +222,9 @@ Demo graphs in `graphs/`: `spin_and_hop.aegraph` (the *Graph Cube*) and
 
 1. Open `scenes/catch_the_balls.aescene` and press Play.
 2. A *For Loop* drops three copies of `Ball` into the `Goal` sensor. Each one scores and plays
-   `sounds/coin.wav`; three win and turn the goal's light green. **R** drops more.
+   `sounds/coin.wav`; three win and turn the goal's light green. **R** drops more. The score and a
+   bar are on screen; winning shows a panel with a **Restart** button and the number of wins so far,
+   kept in the save slot `balls`.
 3. Select `Goal` and open its graph while playing to watch the wires light up.
 
 

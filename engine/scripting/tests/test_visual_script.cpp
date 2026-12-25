@@ -8,6 +8,7 @@
 #include "aether/scene/components.h"
 #include "aether/scene/hierarchy_utils.h"
 #include "aether/scene/transform_utils.h"
+#include "aether/scripting/lua_integration.h"
 #include "aether/scripting/visual_script.h"
 
 #include <doctest/doctest.h>
@@ -993,6 +994,172 @@ TEST_CASE("visual script: a debug build records the wires that ran") {
     CHECK(vm.error_count() == 0);
 }
 
+namespace {
+// Stand-ins for the gameplay module's `ui`, `save` and `game` tables: every call is appended to
+// `calls`, ui.button answers `clicked` and save.read answers `readable`.
+constexpr std::string_view kStubs = R"lua(
+calls, store, clicked, readable = {}, {}, false, true
+local function show(v)
+    if type(v) == "number" then return string.format("%g", v) end
+    if type(v) == "string" then return "'" .. v .. "'" end
+    if type(v) == "userdata" then return string.format("vec(%g,%g,%g)", v.x, v.y, v.z) end
+    if type(v) ~= "table" then return tostring(v) end
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local out = {}
+    for _, k in ipairs(keys) do out[#out + 1] = (type(k) == "string" and k .. "=" or "") .. show(v[k]) end
+    return "{" .. table.concat(out, " ") .. "}"
+end
+local function record(name, ...)
+    local args = {}
+    for i = 1, select("#", ...) do args[i] = show((select(i, ...))) end
+    calls[#calls + 1] = name .. "(" .. table.concat(args, ", ") .. ")"
+end
+ui_stub, save_stub, game_stub = {}, {}, {}
+for _, f in ipairs({ "text", "bar", "panel", "image" }) do ui_stub[f] = function(...) record(f, ...) end end
+ui_stub.button = function(...) record("button", ...) return clicked end
+save_stub.set = function(k, v) record("set", k, v) store[k] = v end
+save_stub.get = function(k, d) if store[k] == nil then return d end return store[k] end
+save_stub.has = function(k) return store[k] ~= nil end
+save_stub.write = function(slot) record("write", slot) return true end
+save_stub.read = function(slot) record("read", slot) if readable then return true end end
+game_stub.restart = function() record("restart") end
+game_stub.quit = function() record("quit") end
+game_stub.load_scene = function(p) record("load_scene", p) end
+game_stub.time_scale = function(x) record("time_scale", x) return x end
+game_stub.name = function() return "Stub Game" end
+)lua";
+
+void install_stubs(ScriptVM& vm) {
+    sol::state& lua = lua_state(vm);
+    REQUIRE(lua.safe_script(kStubs, sol::script_pass_on_error).valid());
+    for (const char* name : { "ui", "save", "game" }) {
+        register_module(vm, name, lua[std::string(name) + "_stub"]);
+    }
+}
+
+// The recorded calls, one per line; clears the list.
+std::string take_calls(ScriptVM& vm) {
+    sol::state&       lua = lua_state(vm);
+    const std::string out = lua.safe_script("local s = table.concat(calls, '\\n') calls = {} return s");
+    return out;
+}
+} // namespace
+
+TEST_CASE("visual script: UI nodes pass their pins to ui.* and Button runs 'clicked'") {
+    ScriptFixture f;
+    B             b;
+    const u32     update = b.node("event.update");
+    const u32     panel = b.node("ui.panel");
+    const u32     text = b.node("ui.text");
+    b.lit(text, "text", std::string("hi"));
+    b.lit(text, "anchor", std::string("top"));
+    const u32 bar = b.node("ui.bar");
+    b.lit(bar, "value", 0.5);
+    const u32 image = b.node("ui.image");
+    const u32 button = b.node("ui.button");
+    b.lit(button, "label", std::string("Go"));
+    const u32 quit = b.node("game.quit");
+    const u32 scale = b.node("game.time_scale");
+    b.lit(scale, "scale", 0.0);
+    b.wire(update, "then", panel, "in");
+    b.wire(panel, "then", text, "in");
+    b.wire(text, "then", bar, "in");
+    b.wire(bar, "then", image, "in");
+    b.wire(image, "then", button, "in");
+    b.wire(button, "clicked", quit, "in");
+    b.wire(button, "then", scale, "in");
+    b.write(f, "ui.aegraph");
+    ScriptVM& vm = f.start();
+    install_stubs(vm);
+    f.spawn("ui.aegraph");
+    vm.update(0.1f);
+    CHECK(take_calls(vm) ==
+          "panel({anchor='center' color={0.05 0.07 0.11 0.8} size={400 300} x=0 y=0})\n"
+          "text('hi', {anchor='top' color=vec(1,1,1) size=36 x=32 y=24})\n"
+          "bar(0.5, {anchor='top_left' color=vec(0.25,0.8,0.45) size={320 24} x=32 y=72})\n"
+          "image('textures/icon.png', {anchor='top_left' color=vec(1,1,1) size={0 0} x=0 y=0})\n"
+          "button('Go', {anchor='center' color=vec(0.16,0.4,0.78) font_size=36 size={240 64} x=0 y=0})\n"
+          "time_scale(0)");
+    lua_state(vm)["clicked"] = true;
+    vm.update(0.1f);
+    CHECK(take_calls(vm).ends_with("x=0 y=0})\nquit()\ntime_scale(0)"));
+    CHECK(vm.error_count() == 0);
+}
+
+TEST_CASE("visual script: save and game nodes call save.* and game.*") {
+    ScriptFixture f;
+    B             b;
+    b.var("seen", PinType::String, std::string());
+    const u32 start = b.node("event.start");
+    const u32 read = b.node("save.read");
+    const u32 missing = b.mark("seen", "missing;");
+    const u32 loaded = b.mark("seen", "loaded;");
+    b.wire(start, "then", read, "in");
+    b.wire(read, "success", loaded, "in");
+    b.wire(read, "failed", missing, "in");
+
+    // wins = Load Value("wins", default 2) + 1; also a typed bool and a text.
+    const u32 timer = b.node("event.timer");
+    b.lit(timer, "seconds", 0.05);
+    const u32 load = b.node("save.get");
+    b.lit(load, "key", std::string("wins"));
+    b.lit(load, "default", std::string("2"));
+    const u32 plus = b.node("math.add");
+    b.lit(plus, "b", 1.0);
+    b.wire(load, "value", plus, "a");
+    const u32 store = b.node("save.set");
+    b.lit(store, "key", std::string("wins"));
+    b.wire(plus, "result", store, "value");
+    const u32 flag = b.node("save.set");
+    b.lit(flag, "key", std::string("flag"));
+    b.lit(flag, "value", std::string("true"));
+    const u32 name = b.node("save.set");
+    b.lit(name, "key", std::string("name"));
+    const u32 game_name = b.node("game.name");
+    b.wire(game_name, "name", name, "value");
+    const u32 write = b.node("save.write");
+    const u32 has = b.node("save.has");
+    b.lit(has, "key", std::string("wins"));
+    const u32 branch = b.node("flow.branch");
+    b.wire(has, "has", branch, "condition");
+    const u32 next = b.node("game.load_scene");
+    const u32 restart = b.node("game.restart");
+    b.wire(timer, "then", store, "in");
+    b.wire(store, "then", flag, "in");
+    b.wire(flag, "then", name, "in");
+    b.wire(name, "then", write, "in");
+    b.wire(write, "then", branch, "in");
+    b.wire(branch, "true", next, "in");
+    b.wire(next, "then", restart, "in");
+    b.write(f, "save.aegraph");
+
+    ScriptVM& vm = f.start();
+    install_stubs(vm);
+    const Entity e = f.spawn("save.aegraph");
+    vm.update(0.01f);
+    CHECK(take_calls(vm) == "read('slot1')");
+    CHECK(text_of(vm, e, "seen") == "loaded;");
+    vm.update(0.06f);
+    CHECK(take_calls(vm) ==
+          "set('wins', 3)\nset('flag', true)\nset('name', 'Stub Game')\nwrite('slot1')\n"
+          "load_scene('scenes/level2.aescene')\nrestart()");
+    vm.update(0.06f); // the stored value is used from now on
+    CHECK(take_calls(vm).starts_with("set('wins', 4)"));
+    CHECK(vm.error_count() == 0);
+
+    // A missing slot takes 'failed'.
+    ScriptFixture f2;
+    f2.write("save.aegraph", graph_to_json(b.g));
+    ScriptVM& vm2 = f2.start();
+    install_stubs(vm2);
+    lua_state(vm2)["readable"] = false;
+    const Entity e2 = f2.spawn("save.aegraph");
+    vm2.update(0.01f);
+    CHECK(text_of(vm2, e2, "seen") == "missing;");
+}
+
 TEST_CASE("visual script: the shipped demo graphs compile, and the ball game scores and wins") {
     for (const char* file : { "catch_the_balls.aegraph", "spin_and_hop.aegraph" }) {
         const auto g = load_graph(paths::content_dir() / "scripts" / "graphs" / file);
@@ -1002,7 +1169,8 @@ TEST_CASE("visual script: the shipped demo graphs compile, and the ball game sco
     const auto g = load_graph(paths::content_dir() / "scripts" / "graphs" / "catch_the_balls.aegraph");
     ScriptFixture f;
     f.write("catch.aegraph", graph_to_json(*g));
-    ScriptVM&    vm = f.start();
+    ScriptVM& vm = f.start();
+    install_stubs(vm);
     const Entity ball = f.world.create("Ball");
     const Entity goal = f.spawn("catch.aegraph", "Goal");
     f.world.add<LightComponent>(goal);
@@ -1024,4 +1192,18 @@ TEST_CASE("visual script: the shipped demo graphs compile, and the ball game sco
     CHECK(f.world.get<LightComponent>(goal).color == Vec3(0.2f, 1.0f, 0.3f));
     CHECK_FALSE(f.world.valid(balls[0]));
     CHECK(vm.error_count() == 0);
+
+    // The win is counted and written once, the HUD is drawn and Restart restarts.
+    CHECK(lua_state(vm)["store"]["wins"].get<f64>() == 1.0);
+    (void)take_calls(vm);
+    lua_state(vm)["clicked"] = true;
+    vm.update(0.1f);
+    const std::string frame = take_calls(vm);
+    INFO(frame);
+    for (const char* part : { "text('Score: 3 / 3'", "bar(1,", "text('You win!'", "text('Wins: 1'", "button('Restart'" }) {
+        CAPTURE(part);
+        CHECK(frame.find(part) != std::string::npos);
+    }
+    CHECK(frame.find("restart()") != std::string::npos);
+    CHECK(frame.find("write(") == std::string::npos);
 }

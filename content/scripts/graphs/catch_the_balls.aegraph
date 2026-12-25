@@ -332,6 +332,330 @@
         820
       ],
       "values": {}
+    },
+    {
+      "id": 100,
+      "type": "event.start",
+      "pos": [
+        1660,
+        80
+      ],
+      "values": {}
+    },
+    {
+      "id": 101,
+      "type": "save.read",
+      "pos": [
+        1920,
+        80
+      ],
+      "values": {
+        "slot": "balls"
+      }
+    },
+    {
+      "id": 110,
+      "type": "save.get",
+      "pos": [
+        2200,
+        860
+      ],
+      "values": {
+        "key": "wins",
+        "default": "0"
+      }
+    },
+    {
+      "id": 111,
+      "type": "math.add",
+      "pos": [
+        2440,
+        860
+      ],
+      "values": {
+        "a": 0,
+        "b": 1
+      }
+    },
+    {
+      "id": 112,
+      "type": "save.set",
+      "pos": [
+        2720,
+        660
+      ],
+      "values": {
+        "key": "wins",
+        "value": ""
+      }
+    },
+    {
+      "id": 113,
+      "type": "save.write",
+      "pos": [
+        3060,
+        660
+      ],
+      "values": {
+        "slot": "balls"
+      }
+    },
+    {
+      "id": 120,
+      "type": "event.update",
+      "pos": [
+        740,
+        1180
+      ],
+      "values": {}
+    },
+    {
+      "id": 121,
+      "type": "ui.text",
+      "pos": [
+        960,
+        1180
+      ],
+      "values": {
+        "text": "",
+        "anchor": "top_left",
+        "x": 40,
+        "y": 28,
+        "size": 48,
+        "color": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": 122,
+      "type": "ui.bar",
+      "pos": [
+        1290,
+        1180
+      ],
+      "values": {
+        "value": 0,
+        "anchor": "top_left",
+        "x": 40,
+        "y": 92,
+        "width": 360,
+        "height": 20,
+        "color": [
+          1,
+          0.78,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": 123,
+      "type": "flow.branch",
+      "pos": [
+        1620,
+        1180
+      ],
+      "values": {}
+    },
+    {
+      "id": 124,
+      "type": "ui.panel",
+      "pos": [
+        1860,
+        1180
+      ],
+      "values": {
+        "anchor": "center",
+        "x": 0,
+        "y": -210,
+        "width": 560,
+        "height": 340,
+        "color": [
+          0.05,
+          0.07,
+          0.11
+        ],
+        "opacity": 0.85
+      }
+    },
+    {
+      "id": 125,
+      "type": "ui.text",
+      "pos": [
+        2190,
+        1180
+      ],
+      "values": {
+        "text": "You win!",
+        "anchor": "center",
+        "x": 0,
+        "y": -305,
+        "size": 80,
+        "color": [
+          0.4,
+          1,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": 126,
+      "type": "ui.text",
+      "pos": [
+        2520,
+        1180
+      ],
+      "values": {
+        "text": "",
+        "anchor": "center",
+        "x": 0,
+        "y": -215,
+        "size": 40,
+        "color": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": 127,
+      "type": "ui.button",
+      "pos": [
+        2850,
+        1180
+      ],
+      "values": {
+        "label": "Restart",
+        "anchor": "center",
+        "x": 0,
+        "y": -120,
+        "width": 260,
+        "height": 72,
+        "font_size": 40,
+        "color": [
+          0.16,
+          0.4,
+          0.78
+        ]
+      }
+    },
+    {
+      "id": 128,
+      "type": "game.restart",
+      "pos": [
+        3180,
+        1220
+      ],
+      "values": {}
+    },
+    {
+      "id": 130,
+      "type": "data.get_variable",
+      "pos": [
+        40,
+        1460
+      ],
+      "values": {},
+      "variable": "score"
+    },
+    {
+      "id": 131,
+      "type": "text.format_number",
+      "pos": [
+        280,
+        1460
+      ],
+      "values": {
+        "value": 0,
+        "decimals": 0
+      }
+    },
+    {
+      "id": 132,
+      "type": "text.join",
+      "pos": [
+        520,
+        1460
+      ],
+      "values": {
+        "a": "Score: ",
+        "b": ""
+      }
+    },
+    {
+      "id": 133,
+      "type": "text.join",
+      "pos": [
+        760,
+        1460
+      ],
+      "values": {
+        "a": "",
+        "b": " / 3"
+      }
+    },
+    {
+      "id": 134,
+      "type": "math.divide",
+      "pos": [
+        1100,
+        1460
+      ],
+      "values": {
+        "a": 1,
+        "b": 3
+      }
+    },
+    {
+      "id": 135,
+      "type": "compare.greater",
+      "pos": [
+        1460,
+        1460
+      ],
+      "values": {
+        "a": 0,
+        "b": 2.5
+      }
+    },
+    {
+      "id": 136,
+      "type": "save.get",
+      "pos": [
+        1780,
+        1540
+      ],
+      "values": {
+        "key": "wins",
+        "default": "0"
+      }
+    },
+    {
+      "id": 137,
+      "type": "text.format_number",
+      "pos": [
+        2040,
+        1540
+      ],
+      "values": {
+        "value": 0,
+        "decimals": 0
+      }
+    },
+    {
+      "id": 138,
+      "type": "text.join",
+      "pos": [
+        2300,
+        1540
+      ],
+      "values": {
+        "a": "Wins: ",
+        "b": ""
+      }
     }
   ],
   "links": [
@@ -664,6 +988,246 @@
         36,
         "in"
       ]
+    },
+    {
+      "from": [
+        100,
+        "then"
+      ],
+      "to": [
+        101,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        36,
+        "then"
+      ],
+      "to": [
+        112,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        112,
+        "then"
+      ],
+      "to": [
+        113,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        110,
+        "value"
+      ],
+      "to": [
+        111,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        111,
+        "result"
+      ],
+      "to": [
+        112,
+        "value"
+      ]
+    },
+    {
+      "from": [
+        120,
+        "then"
+      ],
+      "to": [
+        121,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        121,
+        "then"
+      ],
+      "to": [
+        122,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        122,
+        "then"
+      ],
+      "to": [
+        123,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        123,
+        "true"
+      ],
+      "to": [
+        124,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        124,
+        "then"
+      ],
+      "to": [
+        125,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        125,
+        "then"
+      ],
+      "to": [
+        126,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        126,
+        "then"
+      ],
+      "to": [
+        127,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        127,
+        "clicked"
+      ],
+      "to": [
+        128,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        130,
+        "value"
+      ],
+      "to": [
+        131,
+        "value"
+      ]
+    },
+    {
+      "from": [
+        131,
+        "text"
+      ],
+      "to": [
+        132,
+        "b"
+      ]
+    },
+    {
+      "from": [
+        132,
+        "text"
+      ],
+      "to": [
+        133,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        133,
+        "text"
+      ],
+      "to": [
+        121,
+        "text"
+      ]
+    },
+    {
+      "from": [
+        130,
+        "value"
+      ],
+      "to": [
+        134,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        134,
+        "result"
+      ],
+      "to": [
+        122,
+        "value"
+      ]
+    },
+    {
+      "from": [
+        130,
+        "value"
+      ],
+      "to": [
+        135,
+        "a"
+      ]
+    },
+    {
+      "from": [
+        135,
+        "result"
+      ],
+      "to": [
+        123,
+        "condition"
+      ]
+    },
+    {
+      "from": [
+        136,
+        "value"
+      ],
+      "to": [
+        137,
+        "value"
+      ]
+    },
+    {
+      "from": [
+        137,
+        "text"
+      ],
+      "to": [
+        138,
+        "b"
+      ]
+    },
+    {
+      "from": [
+        138,
+        "text"
+      ],
+      "to": [
+        126,
+        "text"
+      ]
     }
   ],
   "comments": [
@@ -686,10 +1250,34 @@
         600
       ],
       "size": [
-        2660,
+        3360,
         450
       ],
-      "title": "Goal: a ball entering this trigger scores; three win"
+      "title": "Goal: a ball entering this trigger scores; three win, and the win is saved"
+    },
+    {
+      "id": 3,
+      "pos": [
+        1620,
+        20
+      ],
+      "size": [
+        580,
+        250
+      ],
+      "title": "Load the saved win count"
+    },
+    {
+      "id": 4,
+      "pos": [
+        20,
+        1110
+      ],
+      "size": [
+        3400,
+        560
+      ],
+      "title": "HUD (every frame): score and bar; once won, a panel with a Restart button"
     }
   ]
 }
