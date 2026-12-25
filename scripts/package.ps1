@@ -26,8 +26,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "common.ps1")
 $repoRoot = Split-Path $PSScriptRoot -Parent
-$buildDir = "C:/Users/paulc/.aether/build/$Preset"
+$buildDir = "$(Get-AetherRoot)/build/$Preset"
 $distDir  = Join-Path $repoRoot "dist"
 
 # --- tools (same Visual Studio bundle as build.ps1) --------------------------------------------

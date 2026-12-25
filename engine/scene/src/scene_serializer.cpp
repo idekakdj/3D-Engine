@@ -337,7 +337,7 @@ struct Loader {
     World&                world;
     usize                 warnings = 0;
     usize                 entry    = 0; // 1-based index of the entity entry being processed
-    std::vector<Deferred> deferred;     // codec components, applied once the hierarchy exists
+    std::vector<Deferred> deferred{};   // codec components, applied once the hierarchy exists
 
     template <typename... Args>
     void warn(std::format_string<Args...> fmt, Args&&... args) {

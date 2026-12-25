@@ -95,7 +95,7 @@ Result<Image> load_png(const std::filesystem::path& file) {
     Image img;
     img.width  = static_cast<u32>(w);
     img.height = static_cast<u32>(h);
-    img.rgba8.assign(data, data + u64(w) * h * 4);
+    img.rgba8.assign(data, data + u64(img.width) * img.height * 4);
     stbi_image_free(data);
     return img;
 }

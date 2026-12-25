@@ -21,7 +21,8 @@ bool eq(const Transform& a, const Transform& b) {
 }
 bool eq(const MeshData& a, const MeshData& b) {
     if (a.vertices.size() != b.vertices.size() || a.skin.size() != b.skin.size()) return false;
-    if (std::memcmp(a.vertices.data(), b.vertices.data(), a.vertices.size() * sizeof(Vertex)) != 0) return false;
+    // memcmp must not be given the null data() of an empty vector.
+    if (!a.vertices.empty() && std::memcmp(a.vertices.data(), b.vertices.data(), a.vertices.size() * sizeof(Vertex)) != 0) return false;
     for (usize i = 0; i < a.skin.size(); ++i) {
         if (std::memcmp(a.skin[i].joints, b.skin[i].joints, sizeof(a.skin[i].joints)) != 0 ||
             a.skin[i].weights != b.skin[i].weights)

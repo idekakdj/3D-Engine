@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Debug build of everything (golden harness included) and the tests, on Mesa llvmpipe under Xvfb.
+  linux:
+    name: Linux Debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl-dev xorg-dev libwayland-dev wayland-protocols libxkbcommon-dev \
+            mesa-vulkan-drivers xvfb ninja-build ccache
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-linux-debug-${{ github.sha }}
+          restore-keys: ccache-linux-debug-
+      - name: Configure and build
+        run: scripts/dev.sh --golden --no-test
+      - name: Test (all but the golden images)
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            ctest --test-dir build/linux-debug -j 4 --output-on-failure --no-tests=error -LE golden
+
+  # Golden images, NOT blocking: the references were recorded on one Mesa version and are selected
+  # by device class ("llvmpipe") only, so the runner's Mesa may render slightly differently.
+  # A red job here needs a look at the uploaded images, but does not fail the workflow.
+  linux-golden:
+    name: Linux golden images (non-blocking)
+    needs: linux # reuses its compiler cache
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl-dev xorg-dev libwayland-dev wayland-protocols libxkbcommon-dev \
+            mesa-vulkan-drivers xvfb ninja-build ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-linux-debug-${{ github.sha }}
+          restore-keys: ccache-linux-debug-
+      - name: Configure and build the golden harness
+        run: scripts/dev.sh --golden --no-test --target aether-golden
+      - name: Compare golden images
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            ctest --test-dir build/linux-debug --output-on-failure --no-tests=error -L golden
+      - name: Upload rendered and diff images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden_out
+          path: build/linux-debug/bin/golden_out
+          if-no-files-found: ignore
+
+  # MSVC + Ninja through the same scripts developers use. The runner has no GPU: tests labelled
+  # "gpu" are left out.
+  windows:
+    name: Windows ${{ matrix.preset }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [msvc-x64-release, msvc-x64-debug]
+    env:
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set the build root
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_ENV -Value "AETHER_BUILD_ROOT=$env:RUNNER_TEMP\aether"
+      - name: Install ccache
+        shell: pwsh
+        run: choco install ccache -y --no-progress
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-windows-${{ matrix.preset }}-${{ github.sha }}
+          restore-keys: ccache-windows-${{ matrix.preset }}-
+      - name: Configure and build
+        shell: powershell # Windows PowerShell 5.1, which the scripts target
+        # Debug info is embedded (/Z7) because ccache cannot cache cl's shared PDB (/Zi).
+        run: |
+          .\scripts\build.ps1 -Preset ${{ matrix.preset }} -CMakeArgs @(
+            "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_POLICY_DEFAULT_CMP0141=NEW",
+            "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded")
+      - name: Test (no GPU)
+        shell: powershell
+        run: .\scripts\test.ps1 -Preset ${{ matrix.preset }} -SkipBuild -NoGpu
+      - name: Compiler cache statistics
+        shell: pwsh
+        run: ccache --show-stats

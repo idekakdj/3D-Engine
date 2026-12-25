@@ -3,7 +3,8 @@
   Provision VK_LAYER_KHRONOS_validation from source (ADR-0002). The machine has no
   Vulkan SDK, so the Khronos validation layer is cloned, built with the VS-bundled
   CMake + Ninja under the vcvars64 environment, and installed into
-  C:/Users/paulc/.aether/tools/vvl, where scripts/run.ps1 discovers it.
+  <root>/tools/vvl, where scripts/run.ps1 discovers it. <root> is
+  $env:AETHER_BUILD_ROOT if set, else %USERPROFILE%/.aether.
 
 .DESCRIPTION
   Idempotent: a successful install writes a stamp file; re-running with the same tag
@@ -12,11 +13,11 @@
   already installed are skipped, and Ninja rebuilds incrementally.
 
   Layout (all outside the repository):
-    C:/Users/paulc/.aether/tools/vvl-src           shallow clone at -Tag
-    C:/Users/paulc/.aether/tools/vvl-src/external  deps fetched/built by update_deps.py
-    C:/Users/paulc/.aether/tools/vvl-src/build     VVL build tree
-    C:/Users/paulc/.aether/tools/vvl               install prefix (bin/ holds the dll + json)
-    C:/Users/paulc/.aether/tools/vvl-provision.log log of the last run
+    <root>/tools/vvl-src           shallow clone at -Tag
+    <root>/tools/vvl-src/external  deps fetched/built by update_deps.py
+    <root>/tools/vvl-src/build     VVL build tree
+    <root>/tools/vvl               install prefix (bin/ holds the dll + json)
+    <root>/tools/vvl-provision.log log of the last run
 
   Memory: the 16 GB machine is shared with other concurrent builds, so parallelism is
   capped at -Jobs for both the dependency builds (update_deps.py honours
@@ -40,9 +41,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "common.ps1")
 
 $RepoUrl    = "https://github.com/KhronosGroup/Vulkan-ValidationLayers"
-$ToolsRoot  = "C:/Users/paulc/.aether/tools"
+$ToolsRoot  = "$(Get-AetherRoot)/tools"
 $SrcDir     = "$ToolsRoot/vvl-src"
 $BuildDir   = "$SrcDir/build"
 $InstallDir = "$ToolsRoot/vvl"
