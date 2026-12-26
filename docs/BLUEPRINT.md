@@ -1580,3 +1580,17 @@ variable all worked. Fixes:
   the terrain entity are ignored. Lua: `terrain.height(x, z)`, `terrain.normal(x, z)`.
 * Measured (Release, llvmpipe machine): 513x513 stroke step 16 / 20 / 49 ms at radius 6 / 12 / 30 m; a
   1 km terrain has 256 chunks, 2.1 M triangles at LOD 0, about 315 k selected from one viewpoint.
+
+**ADR-0022 — automatic mesh LOD (2026-12-26).**
+* Import adds up to 4 simplified levels per submesh of 256+ triangles (meshoptimizer; shared vertices,
+  borders locked, skinned meshes included). Cooked format 2 / importer 3: older caches re-cook. Collision
+  and CPU picking keep using LOD 0. Meshlets per level are built at registration.
+* A level is chosen by projected error (`lod_pixel_error`, `lod_bias`, `lod`): in the cull compute / task
+  shaders for the main view, per instance on the CPU for secondary views (coarser thresholds). Shadow
+  levels are chosen from the light and are part of the shadow-cache signature, so camera movement does
+  not redraw cached maps. Both occlusion phases use the same level.
+* Popping: 20 % hysteresis when coarsening, main view only; no cross-fade (it would need a second draw).
+* Measured (llvmpipe, Debug, 1280x720, 2,000 x 32k triangles): 51.3 M -> 3.23 M triangles; frame
+  5591 -> 466 ms indirect, 19396 -> 2591 ms mesh shader. On that bumpy mesh about 10 % of pixels change
+  by more than 4/255. Cooked size +31 %.
+* Not verified: sun-cascade levels (llvmpipe has no cascades here), popping in motion.

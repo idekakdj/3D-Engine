@@ -113,7 +113,8 @@ void draw_engine_stats(Application& app, bool* open) {
         ImGui::Text("GPU %.2f ms   CPU record %.2f ms", fs.gpu_time_ms, rs.cpu_record_ms);
         ImGui::Text("instances %u / %u visible, %u draws, %u lights", rs.instances_visible, rs.instances_submitted,
                     rs.draw_calls, rs.lights);
-        ImGui::Text("triangles %u, shadow maps: spot %u, point %u", rs.triangles, rs.spot_shadow_maps,
+        ImGui::Text("triangles %u (%u without LOD), shadow maps: spot %u, point %u", rs.triangles,
+                    std::max(rs.triangles_full, rs.triangles), rs.spot_shadow_maps,
                     rs.point_shadow_maps);
         renderer::RendererSettings& settings = app.renderer().settings();
         ImGui::Checkbox("Shadows", &settings.shadows);
@@ -157,7 +158,8 @@ void draw_engine_stats(Application& app, bool* open) {
         }
         static const char* kViews[] = { "Lit",      "Albedo",           "Normals",         "Roughness",
                                         "Metallic", "Ambient occlusion", "Emissive",        "Light complexity",
-                                        "Shadow cascades", "Overdraw",   "Global illumination", "Reflections" };
+                                        "Shadow cascades", "Overdraw",   "Global illumination", "Reflections",
+                                        "Level of detail" };
         int view = static_cast<int>(settings.debug_view);
         ImGui::SetNextItemWidth(180.0f);
         if (ImGui::Combo("View", &view, kViews, IM_ARRAYSIZE(kViews))) {
