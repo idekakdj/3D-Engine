@@ -61,11 +61,16 @@ void EditorApp::draw_viewport() {
     // ---- grid + gizmo ----
     const bool game_view   = play_state_ != PlayState::Edit && use_game_camera_ && camera_override() == std::nullopt;
     bool       gizmo_hover = false;
-    draw_viewport_gizmo(viewport_min_, game_view, gizmo_hover);
+    const bool brushing = draw_terrain_brush(mouse, game_view);
+    if (brushing) {
+        grid_this_frame_ = false;
+    } else {
+        draw_viewport_gizmo(viewport_min_, game_view, gizmo_hover);
+    }
 
     // ---- click to pick / drag to box select ----
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    if (viewport_hovered_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo_hover && !ImGuizmo::IsUsing() && !game_view) {
+    if (viewport_hovered_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo_hover && !ImGuizmo::IsUsing() && !game_view && !brushing) {
         box_pending_ = true;
         box_start_   = mouse;
     }
@@ -90,7 +95,8 @@ void EditorApp::draw_viewport() {
     }
 
     // ---- overlay text ----
-    const char* hint = play_state_ == PlayState::Edit
+    const char* hint = brushing ? "Terrain brush: LMB drag: sculpt   Shift: invert   Esc: leave the tool   RMB + WASD: fly"
+                       : play_state_ == PlayState::Edit
                            ? "RMB + WASD/QE: fly   Wheel: dolly   LMB: select (Ctrl toggle, Shift add, drag: box)   W/E/R: gizmo   F: focus"
                            : "Playing - Ctrl+P / Stop to return to editing (changes are discarded)";
     auto*      game    = find_subsystem<gameplay::GameSubsystem>();

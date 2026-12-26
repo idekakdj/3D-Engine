@@ -48,6 +48,8 @@ class Renderer;
 
 namespace aether::gameplay {
 
+class TerrainRenderer;
+
 struct RenderCacheStats {
     usize meshes    = 0; // registered with the renderer
     usize materials = 0;
@@ -94,6 +96,7 @@ public:
     // Releases everything.
     void clear();
 
+    [[nodiscard]] TerrainRenderer&    terrain(); // chunk meshes and textures of TerrainComponents
     [[nodiscard]] RenderCacheStats    stats() const;
     [[nodiscard]] renderer::Renderer& renderer() noexcept;
 

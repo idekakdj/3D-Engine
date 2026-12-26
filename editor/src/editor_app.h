@@ -50,6 +50,7 @@ namespace aether::editor {
 class ThumbnailCache;
 class GraphEditor;
 class ExportDialog;
+struct TerrainTool; // terrain_tool.h
 
 struct EditorOptions {
     bool        self_test = false; // run the scripted self-test and exit with its result
@@ -77,6 +78,7 @@ enum class CreateKind : u8 {
     Camera,
     GIVolume, // ADR-0016
     ReflectionProbe, // ADR-0017
+    Terrain,         // a 256 m terrain with its data file (content/terrain/)
 };
 
 enum class PlayState : u8 { Edit = 0, Playing, Paused };
@@ -158,6 +160,13 @@ public:
     [[nodiscard]] assets::MaterialData material_data_for(const AssetId& id);
     [[nodiscard]] PlayState play_state() const noexcept { return play_state_; }
 
+    // ---- terrain (panel_terrain.cpp) --------------------------------------------------------------
+    [[nodiscard]] TerrainTool& terrain_tool() noexcept { return *terrain_tool_; }
+    // Ends a running brush stroke as one undo step.
+    void finish_terrain_stroke();
+    // One brush application on the terrain entity `e` at world (x, z); starts a stroke if needed.
+    void terrain_stroke_step(Entity e, f32 x, f32 z, f32 seconds, bool invert);
+
     // ---- export game (roadmap 4.1) --------------------------------------------------------------
     void open_export_dialog();
     [[nodiscard]] ExportDialog& export_dialog() noexcept { return *export_; }
@@ -216,6 +225,9 @@ private:
     void draw_material_editor();
     void draw_animation_panel();
     void draw_viewport_gizmo(const Vec2& origin, bool game_view, bool& gizmo_hover);
+    void draw_terrain_inspector(Entity e);                    // panel_terrain.cpp
+    bool draw_terrain_brush(const Vec2& mouse, bool game_view); // true: the brush owns the viewport
+    void create_terrain_data(Entity e);
     void handle_shortcuts();
 
     // ---- helpers --------------------------------------------------------------------------------
@@ -314,6 +326,7 @@ private:
     std::unique_ptr<ThumbnailCache> thumbnails_;
     std::unique_ptr<GraphEditor>    graph_editor_; // ADR-0018
     std::unique_ptr<ExportDialog>   export_;
+    std::unique_ptr<TerrainTool>    terrain_tool_;
     // UI scale (View > UI Scale): 0 = auto (follows the window height), else a fixed factor.
     // Persisted in <cache_dir>/editor_prefs.json. The style is rebuilt from base_style_ on change.
     bool                            grid_this_frame_ = false; // set by the viewport, drawn in on_render_frame

@@ -38,6 +38,8 @@
 #include "audio_lua_bindings.h"
 #include "game_lua_bindings.h"
 #include "lua_bindings.h"
+#include "terrain_lua_bindings.h"
+#include "aether/gameplay/terrain_scene.h"
 
 #include <imgui.h>
 
@@ -271,6 +273,8 @@ Result<void> Application::initialize() {
         s.input_sys = &add_subsystem<InputSubsystem>(SubsystemKind::Engine);
         s.game_sys  = &add_subsystem<GameSubsystem>(SubsystemKind::Engine, *this); // before scripting
         add_subsystem<AnimationAssetBinder>(SubsystemKind::Engine, s.assets.get());
+        terrain_library().set_content_root(ac.content_root);
+        add_subsystem<TerrainSubsystem>(SubsystemKind::Engine); // height fields, before physics steps
         s.physics_sys = &add_subsystem<physics::PhysicsSubsystem>(SubsystemKind::Simulation);
 #if AE_WITH_AUDIO
         // Before scripting, so it shuts down after it and silences sounds started by on_destroy.
@@ -285,6 +289,7 @@ Result<void> Application::initialize() {
         s.scripting_sys->add_binding_registrar([&s](scripting::ScriptVM& vm) {
             register_gameplay_lua_bindings(vm, LuaBindingContext{ s.physics_sys, s.input_sys });
             register_game_lua_bindings(vm, s.game_sys);
+            register_terrain_lua_bindings(vm);
 #    if AE_WITH_AUDIO
             register_audio_lua_bindings(vm, s.audio_sys);
 #    endif

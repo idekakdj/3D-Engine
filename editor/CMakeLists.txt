@@ -25,6 +25,7 @@ aether_add_module(editor
         src/editor_actions.cpp
         src/panel_main.cpp
         src/panel_viewport.cpp
+        src/panel_terrain.cpp
         src/panel_hierarchy.cpp
         src/panel_inspector.cpp
         src/panel_assets.cpp

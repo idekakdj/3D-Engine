@@ -130,6 +130,23 @@ entity raises an error. The only exceptions are `valid()` and `id()`.
 
 Engine modules can add more tables, for example `physics`. See `lua_integration.h`.
 
+## Terrain
+
+World coordinates; both return `nil` where no terrain covers (x, z). With several terrains the
+highest one under the point answers.
+
+| Call | |
+|---|---|
+| `terrain.height(x, z)` | height (world y) of the ground |
+| `terrain.normal(x, z)` | surface normal (`Vec3`) |
+
+```lua
+local y = terrain.height(10, -4)
+if y then self.entity:set_world_position(Vec3(10, y + 1, -4)) end
+```
+
+`physics.raycast` hits terrain too (its `entity` is the terrain). See `terrain/walker.lua`.
+
 ## Audio
 
 | Call | |

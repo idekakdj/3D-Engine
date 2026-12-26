@@ -11,6 +11,7 @@
 // copies land in the same undo step. Components that other modules track through registry
 // signals (physics, scripts) are patch()ed after edits so the owning systems see them.
 #include "editor_app.h"
+#include "aether/gameplay/terrain.h"
 
 #include "aether/animation/components.h"
 #if AE_WITH_AUDIO
@@ -737,6 +738,10 @@ void EditorApp::draw_inspector() {
     }
     if (multi) {
         ImGui::TextDisabled("Components not shared by every selected entity are hidden.");
+    }
+
+    if (!multi && reg.all_of<gameplay::TerrainComponent>(e)) {
+        draw_terrain_inspector(e);
     }
 
     // ---- add component (to every selected entity lacking it) ----

@@ -1,5 +1,6 @@
 // picking.cpp — viewport ray picking (see picking.h).
 #include "aether/editor/picking.h"
+#include "aether/gameplay/terrain.h"
 
 #include "aether/gameplay/render_bridge.h"
 #include "aether/scene/components.h"
@@ -117,6 +118,11 @@ Entity entity_from_pick_id(const World& world, u32 user_id) {
     }
     const auto index = static_cast<entt::id_type>(user_id - 1u);
     for (const Entity e : world.registry().view<const MeshRendererComponent>()) {
+        if (static_cast<entt::id_type>(entt::to_entity(e)) == index) {
+            return e;
+        }
+    }
+    for (const Entity e : world.registry().view<const gameplay::TerrainComponent>()) {
         if (static_cast<entt::id_type>(entt::to_entity(e)) == index) {
             return e;
         }

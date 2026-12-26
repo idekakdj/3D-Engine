@@ -236,6 +236,9 @@ PhysicsWorld::Impl::Impl(World& w, const PhysicsWorldSettings& s)
     connections.push_back(reg.on_construct<ColliderComponent>().connect<&Impl::on_rigid_changed>(*this));
     connections.push_back(reg.on_update<ColliderComponent>().connect<&Impl::on_rigid_changed>(*this));
     connections.push_back(reg.on_destroy<ColliderComponent>().connect<&Impl::on_rigid_removed>(*this));
+    connections.push_back(reg.on_construct<HeightFieldColliderComponent>().connect<&Impl::on_rigid_changed>(*this));
+    connections.push_back(reg.on_update<HeightFieldColliderComponent>().connect<&Impl::on_rigid_changed>(*this));
+    connections.push_back(reg.on_destroy<HeightFieldColliderComponent>().connect<&Impl::on_rigid_removed>(*this));
     connections.push_back(reg.on_construct<CharacterControllerComponent>().connect<&Impl::on_character_changed>(*this));
     connections.push_back(reg.on_update<CharacterControllerComponent>().connect<&Impl::on_character_changed>(*this));
     connections.push_back(reg.on_destroy<CharacterControllerComponent>().connect<&Impl::on_character_changed>(*this));
@@ -252,6 +255,8 @@ PhysicsWorld::Impl::Impl(World& w, const PhysicsWorldSettings& s)
 
     // Components that existed before physics started (e.g. a scene loaded earlier).
     for (const Entity e : reg.view<ColliderComponent>())
+        enqueue(e);
+    for (const Entity e : reg.view<HeightFieldColliderComponent>())
         enqueue(e);
     for (const Entity e : reg.view<CharacterControllerComponent>())
         enqueue(e);
@@ -373,7 +378,11 @@ void PhysicsWorld::Impl::create_body(Entity e, std::vector<JPH::BodyID>& activat
     if (bodies_.contains(e))
         return;
     const auto* collider = reg.try_get<ColliderComponent>(e);
-    if (collider == nullptr || !reg.all_of<TransformComponent>(e))
+    if (collider == nullptr) {
+        create_height_field(e, dont_activate);
+        return;
+    }
+    if (!reg.all_of<TransformComponent>(e))
         return;
     if (reg.all_of<CharacterControllerComponent>(e)) {
         AE_LOG_WARN("Physics",
@@ -458,6 +467,38 @@ void PhysicsWorld::Impl::create_body(Entity e, std::vector<JPH::BodyID>& activat
     if (moving)
         moving_.push(e);
     (moving ? activate : dont_activate).push_back(id);
+}
+
+void PhysicsWorld::Impl::create_height_field(Entity e, std::vector<JPH::BodyID>& dont_activate) {
+    const auto* field = reg.try_get<HeightFieldColliderComponent>(e);
+    if (field == nullptr || !reg.all_of<TransformComponent>(e))
+        return;
+    const WorldPose pose = world_pose_of(e);
+    BuiltShape      built = build_height_field_shape(*field);
+    if (built.shape == nullptr) {
+        AE_LOG_ERROR("Physics", "entity {}: height field creation failed: {}", entity_id(e), built.error);
+        return;
+    }
+    const CollisionLayer layer = clamp_layer(field->collision_layer, e);
+    JPH::BodyCreationSettings bcs(built.shape.GetPtr(), to_jolt_r(pose.position), JPH::Quat::sIdentity(),
+                                  JPH::EMotionType::Static, make_object_layer(layer, false));
+    bcs.mUserData = entity_to_user_data(e);
+    bcs.mFriction = field->friction;
+    JPH::Body* body = bodies().CreateBody(bcs);
+    if (body == nullptr) {
+        AE_LOG_ERROR("Physics", "body limit reached ({}); entity {} gets no body", settings.max_bodies,
+                     entity_id(e));
+        return;
+    }
+    BodyRecord rec;
+    rec.id = body->GetID();
+    rec.motion = MotionType::Static;
+    rec.scale = pose.scale;
+    rec.sync = capture_sync(e);
+    rec.prev = rec.curr = Pose{ pose.position, Quat(1.0f, 0.0f, 0.0f, 0.0f) };
+    const JPH::BodyID id = rec.id;
+    bodies_.emplace(e, std::move(rec));
+    dont_activate.push_back(id);
 }
 
 void PhysicsWorld::Impl::create_character(Entity e) {
