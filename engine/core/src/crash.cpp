@@ -13,6 +13,7 @@
 #include <cstring>
 #include <ctime>
 #include <exception>
+#include <fstream>
 #include <string>
 #include <system_error>
 
@@ -358,9 +359,8 @@ void mark_seen(const fs::path& directory) {
     for (fs::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code probe;
         if (fs::is_directory(it->path(), probe)) {
-            if (std::FILE* f = std::fopen(paths::to_utf8(it->path() / "seen").c_str(), "w"); f != nullptr) {
-                std::fclose(f);
-            }
+            // A stream takes the path itself: fopen would mangle non-ASCII folders on Windows.
+            std::ofstream(it->path() / "seen").put('\n');
         }
     }
 }

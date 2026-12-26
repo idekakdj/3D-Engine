@@ -69,13 +69,14 @@ animation graph editor, consoles, macOS.
 | 2.1 Audio | done on Linux (WAV, FLAC, MP3, OGG); audible output on Windows not yet confirmed |
 | 1.3 Flicker watch | done; a real presentation bug found and fixed; waiting for the owner's Arc run |
 | 1.4 Profiler | done on Linux (Engine panel > Profiler) |
-| 2.2 Visual scripting 2 | done on Linux (mouse gestures and MSVC not yet confirmed). Menu, save and game-flow nodes included. Limit: character controllers raise no collision events |
-| 2.4 In-game UI, 2.5 Saves and scene switching | done on Linux as the Lua tables `ui`, `save`, `game`; demo `scenes/mini_game.aescene`. No cursor hide / capture yet |
+| 2.2 Visual scripting 2 | done on Linux (mouse gestures and MSVC not yet confirmed). Menu, save and game-flow nodes included. Character controllers raise collision and trigger events (the floor counts too) |
+| 2.4 In-game UI, 2.5 Saves and scene switching | done on Linux as the Lua tables `ui`, `save`, `game`; demo `scenes/mini_game.aescene`. Mouse capture for first-person games: Lua `input.set_mouse_captured`, nodes Capture Mouse / Mouse Delta |
 | 1.5 CI and portable scripts | in: `.github/workflows/ci.yml` builds Windows (MSVC) and Linux on every push; all four jobs pass (Windows Debug + Release, Linux, golden images) |
 | 2.3 Particles | done: GPU-simulated, 5 presets, golden image; demo `scenes/particles.aescene`. Cost on Arc not yet measured |
 | 3.2 Terrain | done: Create > Terrain, sculpt / paint brushes, undo, collision, chunk LOD; demo `scenes/terrain.aescene`. Ground texture is baked, so it is blurry up close until the renderer blends layers |
 | 3.1 LOD | done: up to 4 extra levels per mesh made at import, chosen by on-screen error. Stress scene 51.3 M -> 3.2 M triangles. Popping in motion and sun-shadow levels still need a look on Arc |
 | 4.1 Export Game | done on Linux (File > Export Game, folder + zip); Windows run pending. Exported games still carry Aether's icon |
+| 4.3 User guide, crash reports | done: `docs/USER_GUIDE.md` (Help > User Guide), local crash reports tested on Linux; the Windows dump and message box are not yet tried by hand. Code signing and LICENSE wait for the owner |
 | 1.1 Instanced secondary views | done: 5,000 objects with effects 51,392 -> 102 draws, record 7.5 -> 1.9 ms; 2,000 objects 20,561 -> 102 draws, 2.7 -> 1.3 ms (llvmpipe, CPU time; Arc numbers pending) |
 | 1.2 Skip unchanged work | done for spot / point shadows, GI and reflection captures. Sun cascades follow the camera and are still redrawn every frame |
 | everything else | planned |

@@ -1594,3 +1594,15 @@ variable all worked. Fixes:
   5591 -> 466 ms indirect, 19396 -> 2591 ms mesh shader. On that bumpy mesh about 10 % of pixels change
   by more than 4/255. Cooked size +31 %.
 * Not verified: sun-cascade levels (llvmpipe has no cascades here), popping in motion.
+
+**ADR-0023 — mouse capture, character contacts, crash reports (2026-12-26).**
+* Mouse: a game *requests* capture, the host decides when it takes effect (`MouseCapture`). Player: from
+  the start, lost with focus, regained by a click; Esc belongs to the game while captured. Editor: only
+  after a click in the Viewport while playing (docked in the main window); Esc, Pause, Stop, focus loss
+  and script errors release it.
+* Characters: Jolt's `CharacterVirtual` raises no listener events, so each capsule is queried after the
+  step and fed into the same contact path as bodies. Solids begin within 5 cm and end beyond 10 cm;
+  triggers need a real overlap. Standing on the floor therefore raises a collision event as well.
+* Crash reports: `<cache>/crashes/<UTC time>/` with report, last 200 log lines and a minidump (Windows)
+  or backtrace (Linux). Never sent anywhere. No message box in automated runs. The editor offers an
+  unseen report at the next start. Test hook: `AETHER_CRASH_TEST=segv|abort|terminate`.
