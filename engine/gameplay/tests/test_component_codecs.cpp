@@ -3,6 +3,8 @@
 #include "aether/gameplay/component_codecs.h"
 #include "aether/gameplay/components.h"
 #include "aether/physics/components.h"
+#include "aether/gameplay/procedural_mesh.h"
+#include "aether/scene/particle_presets.h"
 #include "aether/scene/hierarchy_utils.h"
 #include "aether/scene/scene_serializer.h"
 #include "aether/scene/world.h"
@@ -177,6 +179,48 @@ TEST_CASE("reflection probe component round-trips (ADR-0017)") {
     CHECK(p.intensity == 2.0f);
     CHECK(p.blend_distance == 0.25f);
     CHECK_FALSE(p.enabled);
+}
+
+TEST_CASE("particle emitter component round-trips (authored fields only)") {
+    World world;
+    REQUIRE(register_default_codecs(world));
+    const Entity             e = world.create("Fx");
+    ParticleEmitterComponent c;
+    apply_particle_preset(c, ParticlePreset::Sparks);
+    c.preset      = ParticlePreset::Custom;
+    c.rate        = 12.5f;
+    c.burst       = 7;
+    c.playing     = false;
+    c.loop        = false;
+    c.duration    = 2.0f;
+    c.shape       = EmitterShape::Box;
+    c.box_half    = Vec3(1.0f, 2.0f, 3.0f);
+    c.color_mid   = Vec4(0.1f, 0.2f, 0.3f, 0.4f);
+    c.blend       = EmitterBlend::Alpha;
+    c.sprite      = EmitterSprite::Smoke;
+    c.texture     = gameplay::builtin_mesh_id(gameplay::BuiltinMesh::Cube); // any valid id
+    c.local_space = true;
+    c.burst_total = 99; // runtime
+    world.add<ParticleEmitterComponent>(e, c);
+    World out;
+    roundtrip(world, out);
+    const auto& p = out.get<ParticleEmitterComponent>(scene::find_by_name(out, "Fx"));
+    CHECK(p.preset == ParticlePreset::Custom);
+    CHECK(p.rate == 12.5f);
+    CHECK(p.burst == 7);
+    CHECK_FALSE(p.playing);
+    CHECK_FALSE(p.loop);
+    CHECK(p.duration == 2.0f);
+    CHECK(p.shape == EmitterShape::Box);
+    CHECK(p.box_half == Vec3(1.0f, 2.0f, 3.0f));
+    CHECK(p.color_mid == Vec4(0.1f, 0.2f, 0.3f, 0.4f));
+    CHECK(p.blend == EmitterBlend::Alpha);
+    CHECK(p.sprite == EmitterSprite::Smoke);
+    CHECK(p.texture == c.texture);
+    CHECK(p.local_space);
+    CHECK(p.gravity == c.gravity);
+    CHECK(p.collision);
+    CHECK(p.burst_total == 0);
 }
 
 #if AE_WITH_AUDIO

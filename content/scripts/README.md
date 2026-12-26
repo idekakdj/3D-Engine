@@ -96,6 +96,7 @@ Operators: `+ - * /` (component-wise, or with a scalar), unary `-`, `==`, `tostr
 | `visible()` / `set_visible(b)` | Own visibility flag (children inherit it). |
 | `light()` / `add_light([kind])` / `remove_light()` | Light: `kind color intensity range inner_cone outer_cone cast_shadows`. |
 | `camera()` / `add_camera()` / `remove_camera()` | Camera: `fov near far primary`. |
+| `particles()` / `add_particles([preset])` / `remove_particles()` | Particle emitter: `preset rate intensity speed_min speed_max playing`, `:burst(n)`, `:play()`, `:stop()`. Presets: `fire smoke sparks magic rain`. |
 | `script()` / `has_script()` | The `self` table of another entity's script (to call its methods). |
 | `add_script(path [, props])` / `remove_script()` | Deferred to the next update. |
 | `destroy()` | Destroys the entity and its subtree after the current callbacks finish. |
@@ -134,6 +135,8 @@ Engine modules can add more tables, for example `physics`. See `lua_integration.
 
 | Call | |
 |---|---|
+| `particles.burst(entity, count)` | Emits `count` particles from the entity's emitter at once. |
+| `particles.play(entity)` / `particles.stop(entity)` | Starts (again) / stops emitting; live particles finish. |
 | `audio.play(path [, opts])` | Plays a sound file from `content/` (`"sounds/hop.wav"`; WAV, OGG, MP3, FLAC) and returns a handle. |
 | `audio.play_at(entity, path [, opts])` | 3D sound that follows the entity. If it is destroyed, a one-shot finishes and a loop stops. |
 | `audio.set_group_volume(name, v)` / `audio.group_volume(name)` | Group gain: `"master"`, `"music"`, `"sfx"` (default group), `"ui"`. Reset on Stop. |
@@ -175,7 +178,8 @@ error isolation and hot reload.
 * **Actions:** *Print*, *Set Position / World Position / Scale / Visible / Name / Tag*, *Move By*,
   *Rotate*, *Look At*, *Set Light Color / Intensity*, *Spawn Entity*, *Clone Entity* (a copy with
   its components: the way to spawn "prefabs" from a template in the scene), *Destroy Entity*,
-  *Emit Event*, *Set Variable*, *Apply Impulse*, *Set Velocity*, *Raycast* and *Play Sound*
+  *Emit Event*, *Set Variable*, *Apply Impulse*, *Set Velocity*, *Raycast*, *Burst / Play / Stop Particles*
+  and *Play Sound*
   (does nothing without the audio module).
 * **Menus and HUD** (*UI*): *Draw Text*, *Draw Bar*, *Draw Panel*, *Draw Image* and *Button* (its
   *clicked* output runs first, then *then*) call [`ui`](#game-ui-ui). They last one frame, so run

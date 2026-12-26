@@ -148,14 +148,29 @@ void ParticleSystem::prepare(const RenderScene& scene, void* upload, u64 gpu, st
     last_time_ = now;
     has_time_ = true;
 
+    const usize n = std::min<usize>(scene.particle_emitters.size(), kMaxParticleEmitters);
+    // Emitters that left the scene give their buffers (and share of the budget) back first.
     for (auto& [id, s] : states_) {
         s.seen = false;
     }
-    u32 total = 0;
-    for (const auto& [id, s] : states_) {
-        total += s.clock.capacity;
+    for (usize i = 0; i < n; ++i) {
+        const RenderParticleEmitter& e = scene.particle_emitters[i];
+        const auto it = states_.find(e.id);
+        if (it != states_.end() && e.max_particles > 0) {
+            it->second.seen = true;
+        }
     }
-    const usize n = std::min<usize>(scene.particle_emitters.size(), kMaxParticleEmitters);
+    u32 total = 0;
+    for (auto it = states_.begin(); it != states_.end();) {
+        if (!it->second.seen) {
+            release(it->second);
+            it = states_.erase(it);
+        } else {
+            total += it->second.clock.capacity;
+            it->second.seen = false; // now: handled this frame
+            ++it;
+        }
+    }
     auto*       out = static_cast<GpuParticleEmitter*>(upload);
     for (usize i = 0; i < n; ++i) {
         const RenderParticleEmitter& e = scene.particle_emitters[i];
@@ -250,15 +265,6 @@ void ParticleSystem::prepare(const RenderScene& scene, void* upload, u64 gpu, st
         d.push.serial_base = step.serial_base;
         d.push.dt = dt;
         draws_.push_back(d);
-    }
-    // Emitters that left the scene give their buffers back.
-    for (auto it = states_.begin(); it != states_.end();) {
-        if (!it->second.seen) {
-            release(it->second);
-            it = states_.erase(it);
-        } else {
-            ++it;
-        }
     }
 }
 

@@ -13,6 +13,7 @@
 #include "editor_app.h"
 
 #include "aether/animation/components.h"
+#include "aether/assets/asset_manager.h"
 #if AE_WITH_AUDIO
 #    include "aether/audio/audio_subsystem.h"
 #endif
@@ -25,6 +26,7 @@
 #include "aether/physics/components.h"
 #include "aether/scene/components.h"
 #include "aether/scene/id.h"
+#include "aether/scene/particle_presets.h"
 #include "aether/scene/transform_utils.h"
 #include "aether/scene/visibility.h"
 #include "aether/scene/world.h"
@@ -401,6 +403,149 @@ void EditorApp::draw_inspector() {
             defer_commit("Remove Reflection Probe");
         }
     }
+    if (auto* pe = w.try_get<ParticleEmitterComponent>(e); shown(pe, std::type_identity<ParticleEmitterComponent>{})) {
+        ParticleEmitterComponent before = *pe;
+        bool                     remove = false;
+        if (component_header("Particle Emitter", &remove)) {
+            int preset = static_cast<int>(pe->preset);
+            if (ImGui::Combo("Preset", &preset, kParticlePresetNames.data(), static_cast<int>(kParticlePresetNames.size()))) {
+                // A preset replaces every field, on the whole selection.
+                for (const Entity x : sel) {
+                    if (auto* c = w.try_get<ParticleEmitterComponent>(x)) {
+                        apply_particle_preset(*c, static_cast<ParticlePreset>(preset));
+                        c->restart++;
+                    }
+                }
+                before = *pe;
+                defer_commit("Particle preset");
+            }
+            if (ImGui::Button("Restart")) {
+                for (const Entity x : sel) {
+                    if (auto* c = w.try_get<ParticleEmitterComponent>(x)) {
+                        c->play();
+                    }
+                }
+            }
+            ImGui::SameLine();
+            ImGui::TextDisabled("effects preview while editing");
+
+            auto drag = [&](const char* label, f32* v, f32 speed, f32 lo, f32 hi) {
+                with("Particle value").drag(ImGui::DragFloat(label, v, speed, lo, hi));
+            };
+            auto range = [&](const char* label, f32* lo, f32* hi, f32 speed, f32 max) {
+                with("Particle range").drag(ImGui::DragFloatRange2(label, lo, hi, speed, 0.0f, max));
+            };
+            auto check = [&](const char* label, bool* v) { with("Particle option").toggle(ImGui::Checkbox(label, v)); };
+            auto combo = [&](const char* label, auto& value, const char* items) {
+                int i = static_cast<int>(value);
+                if (ImGui::Combo(label, &i, items)) {
+                    value = static_cast<std::remove_reference_t<decltype(value)>>(i);
+                    defer_commit("Particle option");
+                }
+            };
+
+            ImGui::SeparatorText("Emission");
+            drag("Rate (/s)", &pe->rate, 1.0f, 0.0f, 100000.0f);
+            int burst = static_cast<int>(pe->burst);
+            if (with("Particle value").drag(ImGui::DragInt("Burst at start", &burst, 1.0f, 0, 100000))) {
+                pe->burst = static_cast<u32>(std::max(burst, 0));
+            }
+            int max = static_cast<int>(pe->max_particles);
+            if (with("Particle value").drag(ImGui::DragInt("Max particles", &max, 10.0f, 1, 100000))) {
+                pe->max_particles = static_cast<u32>(std::clamp(max, 1, 100000));
+            }
+            check("Playing", &pe->playing);
+            ImGui::SameLine();
+            check("Loop", &pe->loop);
+            drag("Duration (0 = endless)", &pe->duration, 0.05f, 0.0f, 600.0f);
+
+            ImGui::SeparatorText("Shape and motion");
+            combo("Shape##particles", pe->shape, "Cone\0Sphere\0Box\0");
+            if (pe->shape == EmitterShape::Box) {
+                with("Particle value").drag(ImGui::DragFloat3("Box half size", &pe->box_half.x, 0.02f, 0.0f, 1000.0f));
+            } else {
+                drag("Radius##particles", &pe->radius, 0.01f, 0.0f, 1000.0f);
+            }
+            if (pe->shape != EmitterShape::Sphere) {
+                with("Particle value").drag(ImGui::DragFloat3("Direction", &pe->direction.x, 0.01f, -1.0f, 1.0f));
+                drag("Cone angle", &pe->cone_angle_deg, 0.5f, 0.0f, 180.0f);
+            }
+            range("Lifetime (s)", &pe->lifetime_min, &pe->lifetime_max, 0.02f, 60.0f);
+            range("Speed (m/s)", &pe->speed_min, &pe->speed_max, 0.05f, 100.0f);
+            with("Particle value").drag(ImGui::DragFloat3("Gravity", &pe->gravity.x, 0.05f, -100.0f, 100.0f));
+            drag("Drag##particles", &pe->drag, 0.01f, 0.0f, 20.0f);
+            drag("Turbulence", &pe->turbulence, 0.02f, 0.0f, 50.0f);
+            check("Local space", &pe->local_space);
+            check("Collide with scene (screen space)", &pe->collision);
+            if (pe->collision) {
+                drag("Bounce (0 = die)", &pe->bounce, 0.01f, 0.0f, 1.0f);
+            }
+
+            ImGui::SeparatorText("Over life: start / middle / end");
+            with("Particle value").drag(ImGui::DragFloat("Size start", &pe->size_start, 0.005f, 0.0f, 100.0f));
+            drag("Size middle", &pe->size_mid, 0.005f, 0.0f, 100.0f);
+            drag("Size end", &pe->size_end, 0.005f, 0.0f, 100.0f);
+            with("Particle colour").drag(ImGui::ColorEdit4("Colour start", &pe->color_start.x));
+            with("Particle colour").drag(ImGui::ColorEdit4("Colour middle", &pe->color_mid.x));
+            with("Particle colour").drag(ImGui::ColorEdit4("Colour end", &pe->color_end.x));
+            drag("Glow (intensity)", &pe->intensity, 0.05f, 0.0f, 100.0f);
+
+            ImGui::SeparatorText("Look");
+            combo("Blend", pe->blend, "Additive\0Alpha\0");
+            combo("Sprite", pe->sprite, "Soft dot\0Smoke\0Flame\0Star\0");
+            std::string texture = pe->texture.is_valid() ? asset_label(pe->texture) : std::string("(none: sprite)");
+            ImGui::LabelText("Texture", "%s", texture.c_str());
+            if (ImGui::BeginDragDropTarget()) {
+                if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("AE_ASSET_PATH")) {
+                    const AssetId id = assets().resolve(static_cast<const char*>(pl->Data));
+                    if (id.is_valid()) {
+                        pe->texture = id;
+                        defer_commit("Particle texture");
+                    }
+                }
+                ImGui::EndDragDropTarget();
+            }
+            if (pe->texture.is_valid() && ImGui::SmallButton("Clear texture")) {
+                pe->texture = {};
+                defer_commit("Particle texture");
+            }
+            drag("Stretch", &pe->stretch, 0.002f, 0.0f, 2.0f);
+            drag("Soft fade (m)", &pe->softness, 0.01f, 0.0f, 10.0f);
+            check("Lit (sun + ambient)", &pe->lit);
+        }
+        // Editing any property makes it a custom effect.
+        const bool changed = [&] {
+            const ParticleEmitterComponent& a = before;
+            const ParticleEmitterComponent& b = *pe;
+            return a.max_particles != b.max_particles || a.rate != b.rate || a.burst != b.burst || a.loop != b.loop ||
+                   a.duration != b.duration || a.lifetime_min != b.lifetime_min || a.lifetime_max != b.lifetime_max ||
+                   a.speed_min != b.speed_min || a.speed_max != b.speed_max || a.shape != b.shape ||
+                   a.radius != b.radius || a.cone_angle_deg != b.cone_angle_deg || a.box_half != b.box_half ||
+                   a.direction != b.direction || a.gravity != b.gravity || a.drag != b.drag ||
+                   a.turbulence != b.turbulence || a.size_start != b.size_start || a.size_mid != b.size_mid ||
+                   a.size_end != b.size_end || a.color_start != b.color_start || a.color_mid != b.color_mid ||
+                   a.color_end != b.color_end || a.intensity != b.intensity || a.blend != b.blend ||
+                   a.sprite != b.sprite || !(a.texture == b.texture) || a.stretch != b.stretch ||
+                   a.softness != b.softness || a.local_space != b.local_space || a.lit != b.lit ||
+                   a.collision != b.collision || a.bounce != b.bounce;
+        }();
+        if (changed) {
+            pe->preset = ParticlePreset::Custom;
+        }
+        if (multi) {
+            using P = ParticleEmitterComponent;
+            propagate_fields(w, before, *pe, others, &P::preset, &P::max_particles, &P::rate, &P::burst, &P::playing,
+                             &P::loop, &P::duration, &P::lifetime_min, &P::lifetime_max, &P::speed_min, &P::speed_max,
+                             &P::shape, &P::radius, &P::cone_angle_deg, &P::box_half, &P::direction, &P::gravity,
+                             &P::drag, &P::turbulence, &P::size_start, &P::size_mid, &P::size_end, &P::color_start,
+                             &P::color_mid, &P::color_end, &P::intensity, &P::blend, &P::sprite, &P::texture,
+                             &P::stretch, &P::softness, &P::local_space, &P::lit, &P::collision, &P::bounce);
+        }
+        if (remove) {
+            remove_all<ParticleEmitterComponent>(w, sel);
+            defer_commit("Remove Particle Emitter");
+        }
+    }
     if (auto* fc = w.try_get<gameplay::FlyCameraComponent>(e); shown(fc, std::type_identity<gameplay::FlyCameraComponent>{})) {
         const gameplay::FlyCameraComponent before = *fc;
         bool                               remove = false;
@@ -767,6 +912,11 @@ void EditorApp::draw_inspector() {
              [&](Entity x) { w.add<gameplay::GIVolumeComponent>(x); });
         item("Reflection Probe", std::type_identity<gameplay::ReflectionProbeComponent>{},
              [&](Entity x) { w.add<gameplay::ReflectionProbeComponent>(x); });
+        item("Particle Emitter", std::type_identity<ParticleEmitterComponent>{}, [&](Entity x) {
+            ParticleEmitterComponent c;
+            apply_particle_preset(c, ParticlePreset::Fire);
+            w.add<ParticleEmitterComponent>(x, c);
+        });
         item("Fly Camera Controller", std::type_identity<gameplay::FlyCameraComponent>{},
              [&](Entity x) { w.add<gameplay::FlyCameraComponent>(x); });
         ImGui::Separator();

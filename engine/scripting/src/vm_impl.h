@@ -32,6 +32,9 @@ struct LightRef {
 struct CameraRef {
     Entity id = kNullEntity;
 };
+struct ParticlesRef {
+    Entity id = kNullEntity;
+};
 struct TimerHandle {
     u32 id = 0;
 };

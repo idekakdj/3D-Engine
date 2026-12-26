@@ -20,6 +20,11 @@ function on_update(self, dt)
             self.collected = true
             audio.play("sounds/coin.wav")
             events.emit("coin.collected", {})
+            local sparkle = world.find("Coin Sparkle")
+            if sparkle then
+                sparkle:set_position(self.base)
+                particles.burst(sparkle, 40)
+            end
             e:destroy()
         end
     end

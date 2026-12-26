@@ -14,6 +14,8 @@
 //     running iterations never see entities vanish under them.
 #include "vm_impl.h"
 
+#include "aether/scene/particle_presets.h"
+
 #include "aether/core/log.h"
 #include "aether/scene/components.h"
 #include "aether/scene/hierarchy_utils.h"
@@ -338,6 +340,38 @@ CameraComponent& camera_of(lua_State* L, const CameraRef& r) {
     return *c;
 }
 
+ParticleEmitterComponent& particles_of(lua_State* L, const ParticlesRef& r) {
+    const Entity e = checked(L, LuaEntity{ r.id });
+    auto*        c = impl_of(L).world.try_get<ParticleEmitterComponent>(e);
+    if (c == nullptr) {
+        raise_script_error(L, "the entity no longer has a particle emitter");
+    }
+    return *c;
+}
+
+std::optional<ParticlePreset> particle_preset_from(std::string_view s) {
+    const std::string l = lower(s);
+    for (usize i = 0; i < kParticlePresetNames.size(); ++i) {
+        if (l == lower(kParticlePresetNames[i])) {
+            return static_cast<ParticlePreset>(i);
+        }
+    }
+    return std::nullopt;
+}
+
+u32 particle_count(lua_State* L, f64 count) {
+    return static_cast<u32>(std::clamp(static_cast<f64>(finite_or_raise(L, count, "count")), 0.0, 100000.0));
+}
+
+// The emitter of an Entity argument of particles.*.
+ParticleEmitterComponent& particles_arg(lua_State* L, const sol::object& target) {
+    const auto e = entity_from_lua(target);
+    if (!e) {
+        raise_script_error(L, "particles: expected an Entity");
+    }
+    return particles_of(L, ParticlesRef{ *e });
+}
+
 // World-space rotation of `e`'s parent (identity for roots).
 Quat parent_world_rotation(const World& world, Entity e) {
     const Entity parent = scene::parent_of(world, e);
@@ -394,6 +428,45 @@ void register_entity(Impl& host) {
             [](const LightRef& r, sol::this_state s, bool v) { light_of(s, r).cast_shadows = v; }),
         sol::meta_function::to_string, [](const LightRef& r) {
             return std::format("Light(#{})", entt::to_integral(r.id));
+        });
+
+    // Numbers of a particle emitter: get / set, finite and not negative.
+    const auto number = [](f32 ParticleEmitterComponent::*field) {
+        return sol::property(
+            [field](const ParticlesRef& r, sol::this_state s) { return particles_of(s, r).*field; },
+            [field](const ParticlesRef& r, sol::this_state s, f64 v) {
+                particles_of(s, r).*field = std::max(finite_or_raise(s, v, "value"), 0.0f);
+            });
+    };
+    lua.new_usertype<ParticlesRef>(
+        "ParticleEmitter", sol::no_constructor,
+        "entity", sol::readonly_property([](const ParticlesRef& r, sol::this_state s) {
+            return entity_or_nil(s, r.id);
+        }),
+        "rate", number(&ParticleEmitterComponent::rate),
+        "intensity", number(&ParticleEmitterComponent::intensity),
+        "speed_min", number(&ParticleEmitterComponent::speed_min),
+        "speed_max", number(&ParticleEmitterComponent::speed_max),
+        "playing", sol::readonly_property(
+            [](const ParticlesRef& r, sol::this_state s) { return particles_of(s, r).playing; }),
+        "preset", sol::property(
+            [](const ParticlesRef& r, sol::this_state s) {
+                return lower(kParticlePresetNames[static_cast<usize>(particles_of(s, r).preset)]);
+            },
+            [](const ParticlesRef& r, sol::this_state s, std::string_view v) {
+                const auto preset = particle_preset_from(v);
+                if (!preset) {
+                    raise_script_error(s, std::format("unknown particle preset '{}' (fire|smoke|sparks|magic|rain)", v));
+                }
+                apply_particle_preset(particles_of(s, r), *preset);
+            }),
+        "burst", [](const ParticlesRef& r, sol::this_state s, f64 count) {
+            particles_of(s, r).emit_burst(particle_count(s, count));
+        },
+        "play", [](const ParticlesRef& r, sol::this_state s) { particles_of(s, r).play(); },
+        "stop", [](const ParticlesRef& r, sol::this_state s) { particles_of(s, r).stop(); },
+        sol::meta_function::to_string, [](const ParticlesRef& r) {
+            return std::format("ParticleEmitter(#{})", entt::to_integral(r.id));
         });
 
     lua.new_usertype<CameraRef>(
@@ -655,6 +728,36 @@ void register_entity(Impl& host) {
             }
         },
 
+        "particles", [](const LuaEntity& e, sol::this_state s) -> sol::object {
+            const Entity id = checked(s, e);
+            if (!impl_of(s).world.has<ParticleEmitterComponent>(id)) {
+                return sol::make_object(s, sol::lua_nil);
+            }
+            return sol::make_object(s, ParticlesRef{ id });
+        },
+        // add_particles([preset]) — "fire" (default), "smoke", "sparks", "magic", "rain", "custom".
+        "add_particles", [](const LuaEntity& e, sol::this_state s, sol::optional<std::string_view> name) {
+            World&       w  = impl_of(s).world;
+            const Entity id = checked(s, e);
+            const auto   preset = particle_preset_from(name.value_or("fire"));
+            if (!preset) {
+                raise_script_error(s, std::format("unknown particle preset '{}' (fire|smoke|sparks|magic|rain)", *name));
+            }
+            if (!w.has<ParticleEmitterComponent>(id)) {
+                ParticleEmitterComponent c;
+                apply_particle_preset(c, *preset);
+                w.add<ParticleEmitterComponent>(id, c);
+            }
+            return ParticlesRef{ id };
+        },
+        "remove_particles", [](const LuaEntity& e, sol::this_state s) {
+            World&       w  = impl_of(s).world;
+            const Entity id = checked(s, e);
+            if (w.has<ParticleEmitterComponent>(id)) {
+                w.remove<ParticleEmitterComponent>(id);
+            }
+        },
+
         // ---- scripts -------------------------------------------------------------------------
         // The `self` table of the entity's script instance (nil without one).
         "script", [](const LuaEntity& e, sol::this_state s) -> sol::object {
@@ -729,9 +832,11 @@ void register_entity(Impl& host) {
     lua_State* L = host.state();
     harden(L, sol::make_object(L, LightRef{}));
     harden(L, sol::make_object(L, CameraRef{}));
+    harden(L, sol::make_object(L, ParticlesRef{}));
     harden(L, sol::make_object(L, LuaEntity{}));
     lua.set("Light", sol::lua_nil);
     lua.set("Camera", sol::lua_nil);
+    lua.set("ParticleEmitter", sol::lua_nil);
     lua.set("Entity", sol::lua_nil);
 
     // ---- world -------------------------------------------------------------------------------
@@ -795,6 +900,14 @@ void register_entity(Impl& host) {
         return out;
     });
     host.base.raw_set("world", host.freeze(world));
+
+    sol::table particles = lua.create_table();
+    particles.set_function("burst", [](sol::this_state s, const sol::object& target, f64 count) {
+        particles_arg(s, target).emit_burst(particle_count(s, count));
+    });
+    particles.set_function("play", [](sol::this_state s, const sol::object& target) { particles_arg(s, target).play(); });
+    particles.set_function("stop", [](sol::this_state s, const sol::object& target) { particles_arg(s, target).stop(); });
+    host.base.raw_set("particles", host.freeze(particles));
 }
 
 // =================================================================================================

@@ -390,6 +390,27 @@ TEST_CASE("extract: reflection probes (ADR-0017)") {
     CHECK(out.reflection_probes.empty());
 }
 
+TEST_CASE("extract: particle emitters") {
+    MockRenderer        r;
+    RenderResourceCache cache(r, nullptr);
+    World               world;
+    const Entity        a = world.create("A");
+    ParticleEmitterComponent c;
+    c.color_start = Vec4(1.0f, 0.5f, 0.0f, 0.5f);
+    c.intensity   = 4.0f;
+    c.burst_total = 3;
+    world.add<ParticleEmitterComponent>(a, c);
+    renderer::RenderScene out;
+    extract_render_scene(world, cache, SceneExtractOptions{}, out);
+    REQUIRE(out.particle_emitters.size() == 1);
+    CHECK(out.particle_emitters[0].id != 0);
+    CHECK(out.particle_emitters[0].burst_total == 3);
+    CHECK(out.particle_emitters[0].color_start == Vec4(4.0f, 2.0f, 0.0f, 0.5f));
+    scene::set_visible(world, a, false);
+    extract_render_scene(world, cache, SceneExtractOptions{}, out);
+    CHECK(out.particle_emitters.empty());
+}
+
 TEST_CASE("transform_aabb and make_render_view") {
     AABB local;
     local.min = Vec3(-1);
