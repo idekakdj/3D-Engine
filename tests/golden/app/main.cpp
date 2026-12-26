@@ -24,6 +24,8 @@
 #include "aether/gameplay/components.h"
 #include "aether/gameplay/procedural_mesh.h"
 #include "aether/gameplay/render_bridge.h"
+#include "aether/gameplay/terrain.h"
+#include "aether/gameplay/terrain_edit.h"
 #include "aether/renderer/renderer.h"
 #include "aether/rhi/device.h"
 #include "aether/rhi/device_ext.h"
@@ -181,6 +183,43 @@ void particle_stage(SceneBuilder& b) {
     b.light(LightKind::Point, Vec3(0.45f, 0.4f, 1.0f), 2.5f, Vec3(2.0f, 1.2f, 0.3f), Quat(1, 0, 0, 0), 3.0f);
     b.light(LightKind::Directional, Vec3(0.75f, 0.8f, 1.0f), 1.2f, Vec3(0.0f, 5.0f, 0.0f), yaw_pitch(-35.0f, -40.0f));
     b.camera(Vec3(0.0f, 2.0f, 8.2f), 0.0f, -7.0f, 46.0f);
+}
+
+// ADR-0023: ground seen from head height - painted layers, rock on a steep bank, tiling far away.
+void terrain_closeup(SceneBuilder& b) {
+    auto             data = std::make_shared<TerrainData>(129);
+    TerrainComponent t;
+    t.data       = "golden.aeterrain";
+    t.size       = 96.0f;
+    t.resolution = 129;
+    t.max_height = 32.0f;
+    const TerrainShapeParams p = shape_params(t);
+    generate_terrain_hills(*data, p, 5u, 3.0f, 24.0f);
+    TerrainBrush brush;
+    brush.mode     = TerrainBrushMode::Raise; // a steep bank on the right
+    brush.radius   = 7.0f;
+    brush.falloff  = 0.5f;
+    brush.strength = 1.0f;
+    for (int i = 0; i < 24; ++i) {
+        apply_terrain_brush(*data, p, brush, 7.0f, 14.0f - 0.4f * f32(i), 0.05f);
+    }
+    brush.mode   = TerrainBrushMode::Paint;
+    brush.radius = 4.0f;
+    brush.layer  = 2; // a dirt path
+    for (int i = 0; i < 40; ++i) {
+        apply_terrain_brush(*data, p, brush, -1.0f + std::sin(0.35f * f32(i)) * 1.5f, 26.0f - f32(i), 0.2f);
+    }
+    brush.layer  = 3; // a sand patch
+    brush.radius = 5.0f;
+    apply_terrain_brush(*data, p, brush, -7.0f, 14.0f, 1.0f);
+    data->mark_all_dirty();
+    data->commit();
+    terrain_library().put(t.data, data);
+    const Entity e = b.w.create("Terrain");
+    b.w.add<TerrainComponent>(e, t);
+    const f32 eye = terrain_height_at(*data, p, 0.0f, 24.0f) + 2.2f;
+    b.camera(Vec3(0.0f, eye, 24.0f), 0.0f, -13.0f, 55.0f);
+    b.sun();
 }
 
 // ---- cases --------------------------------------------------------------------------------------
@@ -377,6 +416,8 @@ const std::vector<GoldenCase>& cases() {
               c.settings.lod_pixel_error = 0.1f; // a small image: several levels in one view
               c.b.camera(Vec3(0.0f, 0.0f, 4.0f), 0.0f, 0.0f);
           } },
+        { "terrain", "terrain layers blended per pixel, seen from head height (ADR-0023)", false,
+          [](CaseContext& c) { terrain_closeup(c.b); } },
         { "shadows", "cascaded sun shadows from a column of cubes", true,
           [](CaseContext& c) {
               const AssetId floor = c.b.material("floor", Vec3(0.8f), 0.0f, 0.7f);

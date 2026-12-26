@@ -17,6 +17,7 @@
 #include "clusters.glsl"
 #include "gi.glsl"
 #include "reflections.glsl"
+#include "terrain.glsl"
 
 layout(location = 0) in vec3 v_world_pos;
 layout(location = 1) in vec3 v_normal;
@@ -38,9 +39,22 @@ void main() {
     GpuMaterial m = frame.materials.items[inst.material];
 
     // ---- material inputs ----
+#ifdef AE_TERRAIN
+    // ADR-0023: its own pipeline, so that other materials pay nothing for it.
+    vec4  base = vec4(1.0);
+    float terrain_roughness;
+    ae_terrain_surface(frame.terrains.items[m.terrain], v_uv, v_world_pos - inst.model[3].xyz,
+                       ae_safe_normalize(v_normal), distance(frame.camera_pos, v_world_pos), base.rgb,
+                       terrain_roughness);
+    base *= m.base_color;
+#else
     vec4 base = m.base_color * ae_sample_or(m.base_color_tex, v_uv, vec4(1.0));
+#endif
     float perceptual_roughness = m.roughness;
     float metallic = m.metallic;
+#ifdef AE_TERRAIN
+    perceptual_roughness *= terrain_roughness;
+#endif
     if (m.metallic_roughness_tex != AE_INVALID_INDEX) {
         vec4 mr = texture(AE_TEX2D(m.metallic_roughness_tex), v_uv); // glTF: G = rough, B = metal
         perceptual_roughness *= mr.g;

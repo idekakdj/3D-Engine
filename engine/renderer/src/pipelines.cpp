@@ -355,7 +355,19 @@ std::vector<PipelineSpec> build_pipeline_specs(const rhi::DeviceFeatures& featur
         s.per_target_format = true;
         specs[pipeline_index(PipelineId::DebugLines)] = std::move(s);
     }
+    { // ADR-0023
+        PipelineSpec s = mesh_spec(MeshPass::Forward, false, false, false, features);
+        s.fs.defines.push_back(def("AE_TERRAIN"));
+        s.name = "Mesh.TerrainForward";
+        s.graphics.debug_name = s.name;
+        specs[pipeline_index(PipelineId::TerrainForward)] = std::move(s);
+    }
     if (features.mesh_shaders) {
+        PipelineSpec t = meshlet_spec(MeshPass::Forward, false, false, features);
+        t.fs.defines.push_back(def("AE_TERRAIN"));
+        t.name = "Meshlet.TerrainForward";
+        t.graphics.debug_name = t.name;
+        specs[kMeshletTerrainForward] = std::move(t);
         for (const bool ds : { false, true }) {
             for (const bool m : { false, true }) {
                 specs[meshlet_pipeline_index(MeshPass::Depth, m, ds)] = meshlet_spec(MeshPass::Depth, m, ds, features);

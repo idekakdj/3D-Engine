@@ -500,13 +500,40 @@ void RendererImpl::rebuild_material_table() {
     for (usize i = 1; i < material_table_.size(); ++i) {
         material_table_[i] = material_table_[0];
     }
+    terrain_table_.clear();
     materials_.for_each([&](MaterialHandle h, MaterialRecord& rec) {
-        material_table_[static_cast<usize>(h.index()) + 1] = make_gpu_material(rec.desc);
+        GpuMaterial m = make_gpu_material(rec.desc);
+        if (rec.desc.terrain) { // ADR-0023
+            const TerrainSurface& s = *rec.desc.terrain;
+            auto tex = [&](TextureHandle t) {
+                const TextureRecord* r = textures_.get(t);
+                return r ? descriptor_index(r->descriptor) : kGpuInvalidIndex;
+            };
+            GpuTerrain t;
+            for (usize k = 0; k < 4; ++k) {
+                t.tint[k] = s.tint[k];
+                t.average[k] = Vec4(s.average[k], 0.0f);
+            }
+            t.inv_tiling = s.inv_tiling;
+            t.weight_uv = s.weight_uv;
+            t.weights_tex = tex(s.weights);
+            t.layers_tex = tex(s.layers);
+            t.noise_tex = tex(s.noise);
+            // A missing texture: plain material factors instead of sampling an invalid slot.
+            if (t.weights_tex != kGpuInvalidIndex && t.layers_tex != kGpuInvalidIndex &&
+                t.noise_tex != kGpuInvalidIndex) {
+                m.flags |= kMaterialFlagTerrain;
+                m.terrain = static_cast<u32>(terrain_table_.size());
+                terrain_table_.push_back(t);
+            }
+        }
+        material_table_[static_cast<usize>(h.index()) + 1] = m;
     });
     materials_dirty_ = false;
     ContentHash h;
     h.add(material_table_.size());
     h.add_bytes(material_table_.data(), material_table_.size() * sizeof(GpuMaterial));
+    h.add_bytes(terrain_table_.data(), terrain_table_.size() * sizeof(GpuTerrain));
     material_hash_ = h.value;
 }
 

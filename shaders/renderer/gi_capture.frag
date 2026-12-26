@@ -11,6 +11,7 @@
 #include "brdf.glsl"
 #include "shadows.glsl"
 #include "gi.glsl"
+#include "terrain.glsl"
 
 layout(location = 0) in vec3 v_world_pos;
 layout(location = 1) in vec3 v_normal;
@@ -29,6 +30,9 @@ void main() {
     GpuMaterial m = frame.materials.items[inst.material];
 
     vec4 base = m.base_color * ae_sample_or(m.base_color_tex, v_uv, vec4(1.0));
+    if ((m.flags & AE_MATERIAL_TERRAIN) != 0u) { // ADR-0023: average layer colours
+        base.rgb *= ae_terrain_capture_albedo(frame.terrains.items[m.terrain], v_uv);
+    }
     if ((m.flags & AE_MATERIAL_MASKED) != 0u && base.a < m.alpha_cutoff) {
         discard;
     }

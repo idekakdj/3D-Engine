@@ -54,6 +54,7 @@ inline constexpr u32 kGpuLightSpot = 2;
 inline constexpr u32 kMaterialFlagMasked = 1u << 0;
 inline constexpr u32 kMaterialFlagTranslucent = 1u << 1;
 inline constexpr u32 kMaterialFlagDoubleSided = 1u << 2;
+inline constexpr u32 kMaterialFlagTerrain = 1u << 3;
 
 // GpuFrame::flags
 inline constexpr u32 kFrameFlagShadows = 1u << 0;
@@ -96,12 +97,25 @@ struct GpuMaterial {
     u32  occlusion_tex = kGpuInvalidIndex;          // 60
     u32  emissive_tex = kGpuInvalidIndex;           // 64
     u32  flags = 0;                                 // 68
-    u32  pad0 = 0;
+    u32  terrain = 0;                               // 72 GpuTerrain index (kMaterialFlagTerrain)
     u32  pad1 = 0;
 };
 static_assert(sizeof(GpuMaterial) == 80);
 static_assert(offsetof(GpuMaterial, base_color_tex) == 48);
 static_assert(offsetof(GpuMaterial, flags) == 68);
+
+// ADR-0023: terrain layer parameters (one per terrain material, i.e. per chunk).
+struct GpuTerrain {
+    Vec4 tint[4]{};            // 0   rgb = linear factor, a = roughness
+    Vec4 average[4]{};         // 64  linear albedo (captures)
+    Vec4 inv_tiling{ 1.0f };   // 128
+    Vec2 weight_uv{ 1.0f, 0.0f }; // 144
+    u32  weights_tex = kGpuInvalidIndex; // 152
+    u32  layers_tex = kGpuInvalidIndex;  // 156 sampler2DArray
+    u32  noise_tex = kGpuInvalidIndex;   // 160
+    u32  pad0 = 0, pad1 = 0, pad2 = 0;
+};
+static_assert(sizeof(GpuTerrain) == 176);
 
 struct GpuLight {
     Vec3 position{ 0.0f };  // 0
@@ -196,7 +210,7 @@ struct GpuFrame {
     u32  reflection_probe_count = 0;         // 1096
     u32  reflection_pad = 0;                 // 1100
     u64  draw_instances = 0;                 // 1104 u32[]: instance indices of the instanced draws
-    u64  draw_pad = 0;                       // 1112
+    u64  terrains = 0;                       // 1112 GpuTerrain[] (ADR-0023)
 };
 static_assert(offsetof(GpuFrame, view) == 48);
 static_assert(offsetof(GpuFrame, cascade_view_proj) == 560);
@@ -292,6 +306,10 @@ inline constexpr u32 kCullPhase2 = 2;       // frustum + Hi-Z occlusion; not dra
     return (meshlet ? kBatchMeshlet : 0u) | (skinned ? 8u : 0u) | (masked ? 4u : 0u) | (double_sided ? 2u : 0u) |
            (skin_arena ? 1u : 0u);
 }
+
+// Terrain batches (ADR-0023) take the slot of "skinned from the static arena", which no instance can
+// be; culling only uses the batch as an index, the draw loop picks the terrain forward pipeline.
+inline constexpr u32 kBatchTerrain = draw_batch_index(true, false, false, false);
 
 struct GpuCullInstance {
     Vec3 aabb_min{ 0.0f };   // 0  world space

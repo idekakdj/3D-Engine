@@ -34,7 +34,7 @@ aether_add_test(golden tests/test_image_compare.cpp)
 
 set(AE_GOLDEN_CASES
     pbr_spheres pbr_spheres_no_post punctual_lights emissive_bloom translucency
-    debug_normals debug_albedo debug_roughness spot_shadows point_shadows gi_room gi_room_off reflections reflections_off particles lod shadows)
+    debug_normals debug_albedo debug_roughness spot_shadows point_shadows gi_room gi_room_off reflections reflections_off particles lod terrain shadows)
 if(AE_BUILD_TESTS AND AE_GOLDEN_TESTS)
     foreach(c IN LISTS AE_GOLDEN_CASES)
         add_test(NAME golden.${c} COMMAND aether-golden --case ${c})
@@ -42,7 +42,7 @@ if(AE_BUILD_TESTS AND AE_GOLDEN_TESTS)
     endforeach()
     # ADR-0010: the vertex (indexed indirect) path must match the same references as the meshlet
     # path on mesh-shading devices; on other devices both runs take the vertex path.
-    foreach(c IN ITEMS pbr_spheres punctual_lights debug_normals lod)
+    foreach(c IN ITEMS pbr_spheres punctual_lights debug_normals lod terrain)
         add_test(NAME golden.${c}.no_mesh_shading COMMAND aether-golden --case ${c} --no-mesh-shading)
         set_tests_properties(golden.${c}.no_mesh_shading PROPERTIES SKIP_RETURN_CODE 77 LABELS "gpu;golden" TIMEOUT 300)
     endforeach()

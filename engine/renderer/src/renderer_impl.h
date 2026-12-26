@@ -128,6 +128,7 @@ private:
         u8   blend = 0;       // BlendMode
         bool valid = false;
         bool double_sided = false;
+        bool terrain = false;   // ADR-0023: terrain forward pipeline
         bool skinned = false;   // skinned pipeline (palette valid)
         bool skin_arena = false; // vertices live in the skinned arena
         bool visible = false;   // main view
@@ -341,6 +342,7 @@ private:
     HandlePool<MaterialTag, MaterialRecord> materials_;
     HandlePool<EnvTag, EnvRecord>           environments_;
     std::vector<GpuMaterial>                material_table_; // [0] = default material
+    std::vector<GpuTerrain>                 terrain_table_;  // ADR-0023, GpuMaterial::terrain
     bool                                    materials_dirty_ = true;
     std::vector<PendingRelease>             releases_;
 

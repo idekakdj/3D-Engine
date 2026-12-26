@@ -204,6 +204,8 @@ void RendererImpl::resolve_instances(const RenderScene& scene, GpuInstance* gpu,
                 r.material = in.material.index() + 1;
                 r.blend = static_cast<u8>(mat->desc.blend);
                 r.double_sided = mat->desc.double_sided;
+                r.terrain = (material_table_[r.material].flags & kMaterialFlagTerrain) != 0 && !r.skinned && !r.skin_arena && !r.double_sided &&
+                            r.blend == static_cast<u8>(BlendMode::Opaque);
             }
             gi.material = r.material;
             gi.flags = in.flags & instance_flags::kKnownMask;
@@ -566,6 +568,9 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
             // ADR-0010: static meshes with meshlets go through the task + mesh shaders.
             const bool meshlet = gpu_.meshlets && !r.skin_arena && !r.skinned && r.meshlet_count > 0;
             c.batch = draw_batch_index(r.skinned, masked, r.double_sided, r.skin_arena, meshlet);
+            if (r.terrain) {
+                c.batch = kBatchTerrain | (meshlet ? kBatchMeshlet : 0u);
+            }
             c.first_index = r.first_index;
             c.index_count = r.index_count;
             c.vertex_offset = r.vertex_offset;
@@ -591,7 +596,8 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
                 d.pipeline = mesh_pipeline_index(MeshPass::Depth, r.skinned, masked, r.double_sided);
                 d.key = (static_cast<u64>(d.pipeline) << 40) | depth_key(r.view_depth); // front-to-back
                 prepass_draws_.push_back(d);
-                d.pipeline = mesh_pipeline_index(MeshPass::Forward, r.skinned, false, r.double_sided);
+                d.pipeline = r.terrain ? pipeline_index(PipelineId::TerrainForward)
+                                       : mesh_pipeline_index(MeshPass::Forward, r.skinned, false, r.double_sided);
                 d.key = (static_cast<u64>(d.pipeline) << 40) | (static_cast<u64>(d.skin_arena) << 32) |
                         r.material;
                 opaque_draws_.push_back(d);
@@ -739,13 +745,16 @@ void RendererImpl::draw_gpu_batches(rhi::CommandList& cmd, MeshPass pass, rhi::B
             continue;
         }
         const bool meshlet = (b & kBatchMeshlet) != 0;
-        const bool skinned = (b & 8u) != 0;
+        const bool terrain = (b & ~kBatchMeshlet) == kBatchTerrain; // ADR-0023
+        const bool skinned = !terrain && (b & 8u) != 0;
         const bool masked = (b & 4u) != 0;
         const bool double_sided = (b & 2u) != 0;
         const bool skin_arena = (b & 1u) != 0;
         if (meshlet) {
             // ADR-0010: task + mesh shaders; the command array holds GpuMeshTaskCommands.
-            const u32                 mp = meshlet_pipeline_index(pass, depth_like && masked, double_sided);
+            const u32 mp = terrain && pass == MeshPass::Forward
+                               ? kMeshletTerrainForward
+                               : meshlet_pipeline_index(pass, depth_like && masked, double_sided);
             const rhi::PipelineHandle p = pipelines_->get(mp);
             if (!p.is_valid()) {
                 continue;
@@ -780,7 +789,9 @@ void RendererImpl::draw_gpu_batches(rhi::CommandList& cmd, MeshPass pass, rhi::B
             }
             continue;
         }
-        const u32  pipeline = mesh_pipeline_index(pass, skinned, depth_like && masked, double_sided);
+        const u32  pipeline = terrain && pass == MeshPass::Forward
+                                  ? pipeline_index(PipelineId::TerrainForward)
+                                  : mesh_pipeline_index(pass, skinned, depth_like && masked, double_sided);
         const rhi::PipelineHandle p = pipelines_->get(pipeline);
         if (!p.is_valid()) {
             continue;
@@ -1670,6 +1681,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     const u64 bytes = FrameArena::padded(sizeof(GpuFrame)) +
                       FrameArena::padded(std::max<usize>(n_inst, 1) * sizeof(GpuInstance)) +
                       FrameArena::padded(material_table_.size() * sizeof(GpuMaterial)) +
+                      FrameArena::padded(std::max<usize>(terrain_table_.size(), 1) * sizeof(GpuTerrain)) +
                       FrameArena::padded(std::max<usize>(gpu_lights_.size(), 1) * sizeof(GpuLight)) +
                       FrameArena::padded(std::max<usize>(n_joints, 1) * sizeof(Mat4)) +
                       FrameArena::padded(std::max<u32>(line_vertex_count_, 1) * sizeof(GpuLineVertex)) +
@@ -1704,6 +1716,15 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
         !a_gi_slots.valid() || !a_refl.valid() || !a_part.valid()) {
         cmd.pop_debug_group();
         return;
+    }
+
+    const auto a_terrain = frame_arena_.allocate_array<GpuTerrain>(std::max<usize>(terrain_table_.size(), 1));
+    if (!a_terrain.valid()) {
+        cmd.pop_debug_group();
+        return;
+    }
+    if (!terrain_table_.empty()) {
+        std::memcpy(a_terrain.cpu, terrain_table_.data(), terrain_table_.size() * sizeof(GpuTerrain));
     }
 
     const auto a_no_lod = frame_arena_.allocate(sizeof(LodTable));
@@ -1778,6 +1799,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     GpuFrame frame;
     write_frame_constants(scene, frame, a_inst.gpu, a_mat.gpu, a_light.gpu, a_joint.gpu, a_line.gpu);
     frame.user_ids = a_uid.gpu;
+    frame.terrains = a_terrain.gpu;
     // Always valid memory, also when the list could not be allocated (and is then not read).
     frame.draw_instances = instance_list_gpu_ != 0 ? instance_list_gpu_ : a_inst.gpu;
     if (!spot_shadows_.empty()) { // ADR-0012

@@ -9,7 +9,7 @@
 
 namespace aether::gameplay {
 
-TerrainLayout terrain_layout(u32 samples, f32 size) {
+TerrainLayout terrain_layout(u32 samples, f32 /*size*/) {
     TerrainLayout l;
     const u32 quads_total = samples - 1;
     l.quads  = quads_total >= 512 ? 64u : std::min(32u, quads_total);
@@ -18,14 +18,6 @@ TerrainLayout terrain_layout(u32 samples, f32 size) {
     for (u32 s = l.quads; s > 4; s /= 2) {
         ++l.lods;
     }
-    // About 8 texels per metre, within a budget of 2048^2 texels (4096^2 for big terrains).
-    const u32 budget = size > 512.0f ? 4096u : 2048u;
-    u32       t      = 32;
-    while (t < 256 && t * 2 <= budget / l.chunks && static_cast<f32>(t) < 8.0f * size / static_cast<f32>(l.chunks)) {
-        t *= 2;
-    }
-    l.texture_size = t;
-    l.gutter       = std::max(2u, t / 32);
     return l;
 }
 
@@ -43,11 +35,7 @@ TerrainChunkMesh build_terrain_chunk(const TerrainData& d, const TerrainShapePar
     const u32         row  = q + 1;
     const f32         cell = terrain_cell_size(d, p);
     const f32         half = p.size * 0.5f;
-    const f32         inner = static_cast<f32>(l.texture_size - 1 - 2 * l.gutter);
-    auto uv = [&](u32 i) {
-        return (static_cast<f32>(l.gutter) + 0.5f + static_cast<f32>(i) / static_cast<f32>(q) * inner) /
-               static_cast<f32>(l.texture_size);
-    };
+    auto uv = [&](u32 i) { return static_cast<f32>(i) / static_cast<f32>(q); };
 
     m.vertices.reserve(static_cast<usize>(row) * row + 4 * row);
     for (u32 j = 0; j <= q; ++j) {
@@ -159,37 +147,75 @@ f32 smooth01(f32 a, f32 b, f32 v) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-// Noise on a rotated lattice: keeps the value-noise grid from showing as squares.
-f32 grain_noise(f32 x, f32 z, u32 seed) {
-    return terrain_noise(0.8f * x - 0.6f * z, 0.6f * x + 0.8f * z, seed);
+// Value noise on a lattice that repeats after `period` cells, in [-1, 1].
+f32 tile_noise(f32 u, f32 v, u32 period, u32 seed) {
+    const f32 x = u * static_cast<f32>(period), y = v * static_cast<f32>(period);
+    const f32 fx = std::floor(x), fy = std::floor(y);
+    const auto lattice = [&](i32 i, i32 j) {
+        const i32 p = static_cast<i32>(period);
+        u32       h = static_cast<u32>((i % p + p) % p) * 374761393u + static_cast<u32>((j % p + p) % p) * 668265263u +
+                seed * 2246822519u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return static_cast<f32>((h ^ (h >> 16)) & 0xFFFFFFu) / 8388607.5f - 1.0f;
+    };
+    const i32 i = static_cast<i32>(fx), j = static_cast<i32>(fy);
+    const f32 tx = smooth01(0.0f, 1.0f, x - fx), ty = smooth01(0.0f, 1.0f, y - fy);
+    return glm::mix(glm::mix(lattice(i, j), lattice(i + 1, j), tx), glm::mix(lattice(i, j + 1), lattice(i + 1, j + 1), tx),
+                    ty);
 }
 
-// Built-in surface detail of layer `l` at (x, z) metres: a colour multiplier around 1.
-Vec3 layer_grain(u32 l, f32 x, f32 z, f32 y, f32 tiling) {
-    const f32 s = 1.0f / std::max(tiling, 0.25f);
-    const f32 broad = grain_noise(x * s * 2.0f, z * s * 2.0f, 11u + l);
-    const f32 fine = grain_noise(x * s * 11.0f, z * s * 11.0f, 29u + l);
-    const f32 speck = terrain_noise(0.28f * x * s * 27.0f + 0.96f * z * s * 27.0f,
-                                    -0.96f * x * s * 27.0f + 0.28f * z * s * 27.0f, 37u + l);
+// Built-in surface detail of layer `l` at (u, v) of one repeat: a colour multiplier around 1. The
+// lattice is bent by low-frequency noise so that it does not read as squares.
+Vec3 layer_grain(u32 l, f32 u, f32 v) {
+    const f32 bu = u + 0.035f * tile_noise(u, v, 6, 101u + l), bv = v + 0.035f * tile_noise(u, v, 6, 131u + l);
+    const f32 broad = tile_noise(bu, bv, 4, 11u + l);
+    const f32 fine = tile_noise(bu, bv, 19, 29u + l);
+    const f32 speck = tile_noise(bu, bv, 53, 37u + l);
+    const f32 micro = tile_noise(u, v, 128, 41u + l);
     switch (l) {
     case 0: { // grass: clumps with yellower and darker patches
-        const f32 patch = grain_noise(x * s * 0.45f, z * s * 0.45f, 71u);
-        return Vec3(1.0f + 0.22f * patch, 1.0f + 0.06f * patch, 1.0f - 0.05f * patch) *
-               (1.0f + 0.10f * broad + 0.13f * fine + 0.14f * speck);
+        const f32 patch = tile_noise(bu, bv, 3, 71u);
+        return Vec3(1.0f + 0.16f * patch, 1.0f + 0.05f * patch, 1.0f - 0.04f * patch) *
+               (1.0f + 0.08f * broad + 0.12f * fine + 0.14f * speck + 0.10f * micro);
     }
     case 1: { // rock: horizontal strata and thin cracks
-        const f32 strata = terrain_noise(y * 1.1f + 0.8f * broad, (x + z) * 0.04f, 47u);
-        const f32 crack = 1.0f - smooth01(0.0f, 0.22f, std::abs(grain_noise(x * s * 7.0f, z * s * 7.0f, 53u)));
-        const f32 mottle = grain_noise(x * 0.55f, z * 0.55f, 59u);
-        return Vec3(1.0f + 0.15f * strata + 0.20f * broad + 0.15f * mottle + 0.14f * fine + 0.11f * speck -
-                    0.14f * crack);
+        const f32 strata = tile_noise(bu * 0.5f, bv, 14, 47u);
+        const f32 crack = 1.0f - smooth01(0.0f, 0.22f, std::abs(tile_noise(bu, bv, 11, 53u)));
+        return Vec3(1.0f + 0.10f * strata + 0.18f * broad + 0.14f * fine + 0.10f * speck + 0.07f * micro -
+                    0.16f * crack);
     }
     case 2: { // dirt: pebbles
-        const f32 pebble = smooth01(0.3f, 0.8f, grain_noise(x * s * 8.0f, z * s * 8.0f, 61u));
-        return Vec3(1.0f + 0.12f * broad + 0.09f * fine + 0.09f * speck + 0.16f * pebble);
+        const f32 pebble = smooth01(0.3f, 0.8f, tile_noise(bu, bv, 17, 61u));
+        return Vec3(1.0f + 0.10f * broad + 0.08f * fine + 0.09f * speck + 0.07f * micro + 0.20f * pebble);
     }
-    default: return Vec3(1.0f + 0.06f * broad + 0.05f * fine + 0.05f * speck);
+    default: return Vec3(1.0f + 0.05f * broad + 0.05f * fine + 0.05f * speck + 0.06f * micro);
     }
+}
+
+u8 byte_of(f32 v) { return static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); }
+
+f32 linear_of(f32 s) { return s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f); }
+
+// The grain of layer k at half brightness, kTerrainGrainSize^2 RGBA8 (computed once).
+const std::vector<u8>& grain_texture(u32 k) {
+    static std::array<std::vector<u8>, kTerrainLayers> cache; // main thread only
+    std::vector<u8>& t = cache[k];
+    if (t.empty()) {
+        const u32 n = kTerrainGrainSize;
+        t.resize(static_cast<usize>(n) * n * 4);
+        JobSystem::parallel_for(n, 4, [&](u32 y) {
+            for (u32 x = 0; x < n; ++x) {
+                const Vec3  c = 0.5f * layer_grain(k, (static_cast<f32>(x) + 0.5f) / static_cast<f32>(n),
+                                                   (static_cast<f32>(y) + 0.5f) / static_cast<f32>(n));
+                const usize o = (static_cast<usize>(y) * n + x) * 4;
+                t[o + 0]      = byte_of(c.r);
+                t[o + 1]      = byte_of(c.g);
+                t[o + 2]      = byte_of(c.b);
+                t[o + 3]      = 255;
+            }
+        });
+    }
+    return t;
 }
 
 Vec3 sample_image(const TerrainImage& image, f32 u, f32 v) {
@@ -206,107 +232,90 @@ Vec3 sample_image(const TerrainImage& image, f32 u, f32 v) {
     return glm::mix(glm::mix(texel(ix, iy), texel(ix + 1, iy), fx), glm::mix(texel(ix, iy + 1), texel(ix + 1, iy + 1), fx), fy);
 }
 
-u8 byte_of(f32 v) { return static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); }
-
 } // namespace
 
-TerrainChunkTextures bake_terrain_chunk(const TerrainData& d, const TerrainComponent& c, const TerrainLayout& l, u32 cx,
-                                        u32 cz, u32 texture_size, u32 gutter) {
-    const TerrainShapeParams p = shape_params(c);
-    TerrainChunkTextures     out;
-    out.size       = texture_size;
-    out.rough_size = std::max(8u, texture_size / 4);
-    out.albedo.resize(static_cast<usize>(texture_size) * texture_size * 4);
-    out.roughness.resize(static_cast<usize>(out.rough_size) * out.rough_size * 4);
-
-    const TerrainRect r      = terrain_chunk_rect(l, cx, cz);
-    const f32         cell   = terrain_cell_size(d, p);
-    const f32         chunk  = cell * static_cast<f32>(l.quads);
-    const f32         x0     = static_cast<f32>(r.x0) * cell - p.size * 0.5f;
-    const f32         z0     = static_cast<f32>(r.z0) * cell - p.size * 0.5f;
-    const f32         metres = chunk / static_cast<f32>(texture_size - 1 - 2 * gutter); // per texel
-    const f32         last   = static_cast<f32>(d.samples() - 1);
-
-    // Weights (with the automatic rock) at a position, blended from the four samples around it.
-    auto weights_at = [&](f32 x, f32 z, std::array<f32, kTerrainLayers>& w) {
-        const f32 u = std::clamp((x + p.size * 0.5f) / cell, 0.0f, last), v = std::clamp((z + p.size * 0.5f) / cell, 0.0f, last);
-        const u32 i = std::min(static_cast<u32>(u), d.samples() - 2), j = std::min(static_cast<u32>(v), d.samples() - 2);
-        const f32 fx = u - static_cast<f32>(i), fz = v - static_cast<f32>(j);
-        const auto a = d.weights(i, j), b = d.weights(i + 1, j), e = d.weights(i, j + 1), f = d.weights(i + 1, j + 1);
-        for (u32 k = 0; k < kTerrainLayers; ++k) {
-            w[k] = glm::mix(glm::mix(static_cast<f32>(a[k]), static_cast<f32>(b[k]), fx),
-                            glm::mix(static_cast<f32>(e[k]), static_cast<f32>(f[k]), fx), fz) /
-                   255.0f;
-        }
-        // Break up the straight sample grid: noisy layer borders.
-        f32 total = 0.0f;
-        for (u32 k = 0; k < kTerrainLayers; ++k) {
-            if (w[k] > 0.0f) {
-                w[k] = w[k] * w[k] * std::max(0.05f, 1.0f + 0.8f * terrain_noise(x * 0.9f, z * 0.9f, 83u + k));
+std::vector<u8> bake_terrain_weights(const TerrainData& d, const TerrainComponent& c, const TerrainLayout& l, u32 cx,
+                                     u32 cz) {
+    const TerrainShapeParams p    = shape_params(c);
+    const TerrainRect        r    = terrain_chunk_rect(l, cx, cz);
+    const u32                row  = l.quads + 1;
+    const f32                cell = terrain_cell_size(d, p);
+    std::vector<u8>          out(static_cast<usize>(row) * row * 4);
+    for (u32 j = 0; j < row; ++j) {
+        for (u32 i = 0; i < row; ++i) {
+            const u32 sx = static_cast<u32>(r.x0) + i, sz = static_cast<u32>(r.z0) + j;
+            const auto w = d.weights(sx, sz);
+            const usize o = (static_cast<usize>(j) * row + i) * 4;
+            f32 rock = 0.0f;
+            if (c.auto_rock) {
+                const f32 x = static_cast<f32>(sx) * cell - p.size * 0.5f, z = static_cast<f32>(sz) * cell - p.size * 0.5f;
+                const Vec3 n = terrain_sample_normal(d, p, sx, sz);
+                const f32 slope = std::acos(std::clamp(n.y, -1.0f, 1.0f)) * kRad2Deg +
+                                  4.0f * terrain_noise(x * 0.35f, z * 0.35f, 97u);
+                rock = smooth01(c.rock_angle_deg - 5.0f, c.rock_angle_deg + 5.0f, slope);
             }
-            total += w[k];
-        }
-        for (f32& k : w) {
-            k = total > 0.0f ? k / total : 0.0f;
-        }
-        if (c.auto_rock) {
-            const Vec3 n = terrain_normal_at(d, p, x, z);
-            const f32  slope = std::acos(std::clamp(n.y, -1.0f, 1.0f)) * kRad2Deg + 4.0f * terrain_noise(x * 0.35f, z * 0.35f, 97u);
-            const f32  rock = smooth01(c.rock_angle_deg - 5.0f, c.rock_angle_deg + 5.0f, slope);
-            for (f32& k : w) {
-                k *= 1.0f - rock;
-            }
-            w[1] += rock;
-        }
-    };
-
-    JobSystem::parallel_for(texture_size, 4, [&](u32 ty) {
-        const f32 z = z0 + (static_cast<f32>(ty) - static_cast<f32>(gutter)) * metres;
-        for (u32 tx = 0; tx < texture_size; ++tx) {
-            const f32 x = x0 + (static_cast<f32>(tx) - static_cast<f32>(gutter)) * metres;
-            std::array<f32, kTerrainLayers> w{};
-            weights_at(x, z, w);
-            const f32 y = terrain_height_at(d, p, x, z);
-            // Large-scale brightness variation hides the repetition far away.
-            const f32 macro = 1.0f + 0.10f * terrain_noise(x * 0.045f, z * 0.045f, 5u) +
-                              0.06f * terrain_noise(x * 0.17f, z * 0.17f, 6u);
-            Vec3 color(0.0f);
             for (u32 k = 0; k < kTerrainLayers; ++k) {
-                if (w[k] <= 0.002f) {
-                    continue;
+                out[o + k] = byte_of(static_cast<f32>(w[k]) / 255.0f * (1.0f - rock) + (k == 1 ? rock : 0.0f));
+            }
+        }
+    }
+    return out;
+}
+
+TerrainLayerArray build_terrain_layers(const std::array<TerrainImage, kTerrainLayers>& images) {
+    TerrainLayerArray out;
+    bool              grain = false;
+    for (const TerrainImage& i : images) {
+        grain = grain || i.size() != static_cast<usize>(kTerrainImageSize) * kTerrainImageSize * 3;
+    }
+    const u32 n = grain ? kTerrainGrainSize : kTerrainImageSize;
+    out.size    = n;
+    const usize layer_bytes = static_cast<usize>(n) * n * 4;
+    out.pixels.resize(layer_bytes * kTerrainLayers);
+    std::array<f32, 256> lut{};
+    for (u32 i = 0; i < 256; ++i) {
+        lut[i] = linear_of(static_cast<f32>(i) / 255.0f);
+    }
+    for (u32 k = 0; k < kTerrainLayers; ++k) {
+        u8*        dst = out.pixels.data() + layer_bytes * k;
+        const bool image = images[k].size() == static_cast<usize>(kTerrainImageSize) * kTerrainImageSize * 3;
+        if (!image) {
+            const std::vector<u8>& g = grain_texture(k);
+            std::copy(g.begin(), g.end(), dst);
+            out.scale[k] = 1.0f / linear_of(0.5f);
+        } else {
+            out.scale[k] = 1.0f;
+            JobSystem::parallel_for(n, 8, [&](u32 y) {
+                for (u32 x = 0; x < n; ++x) {
+                    const Vec3 v = sample_image(images[k], (static_cast<f32>(x) + 0.5f) / static_cast<f32>(n),
+                                                (static_cast<f32>(y) + 0.5f) / static_cast<f32>(n));
+                    u8* t = dst + (static_cast<usize>(y) * n + x) * 4;
+                    t[0]  = byte_of(v.r);
+                    t[1]  = byte_of(v.g);
+                    t[2]  = byte_of(v.b);
+                    t[3]  = 255;
                 }
-                const TerrainLayer& layer = c.layers[k];
-                const f32           scale = 1.0f / std::max(layer.tiling, 0.25f);
-                const Vec3 base = d.images()[k].empty()
-                                      ? layer.color * layer_grain(k, x, z, y, layer.tiling)
-                                      : layer.color * sample_image(d.images()[k], x * scale, z * scale);
-                color += w[k] * base;
-            }
-            color *= macro;
-            const usize o   = (static_cast<usize>(ty) * texture_size + tx) * 4;
-            out.albedo[o + 0] = byte_of(color.r);
-            out.albedo[o + 1] = byte_of(color.g);
-            out.albedo[o + 2] = byte_of(color.b);
-            out.albedo[o + 3] = 255;
+            });
         }
-    });
+        Vec3 sum(0.0f);
+        for (usize o = 0; o < layer_bytes; o += 4) {
+            sum += Vec3(lut[dst[o]], lut[dst[o + 1]], lut[dst[o + 2]]);
+        }
+        out.mean[k] = sum * (out.scale[k] / static_cast<f32>(n * n));
+    }
+    return out;
+}
 
-    const f32 step = static_cast<f32>(texture_size) / static_cast<f32>(out.rough_size);
-    for (u32 ty = 0; ty < out.rough_size; ++ty) {
-        for (u32 tx = 0; tx < out.rough_size; ++tx) {
-            const f32 x = x0 + ((static_cast<f32>(tx) + 0.5f) * step - 0.5f - static_cast<f32>(gutter)) * metres;
-            const f32 z = z0 + ((static_cast<f32>(ty) + 0.5f) * step - 0.5f - static_cast<f32>(gutter)) * metres;
-            std::array<f32, kTerrainLayers> w{};
-            weights_at(x, z, w);
-            f32 rough = 0.0f;
-            for (u32 k = 0; k < kTerrainLayers; ++k) {
-                rough += w[k] * c.layers[k].roughness;
+std::vector<u8> build_terrain_noise() {
+    const u32       n = kTerrainNoiseSize;
+    std::vector<u8> out(static_cast<usize>(n) * n * 4);
+    for (u32 y = 0; y < n; ++y) {
+        for (u32 x = 0; x < n; ++x) {
+            const f32 u = (static_cast<f32>(x) + 0.5f) / static_cast<f32>(n),
+                      v = (static_cast<f32>(y) + 0.5f) / static_cast<f32>(n);
+            for (u32 k = 0; k < 4; ++k) {
+                out[(static_cast<usize>(y) * n + x) * 4 + k] = byte_of(0.5f + 0.5f * tile_noise(u, v, 32, 83u + k));
             }
-            const usize o = (static_cast<usize>(ty) * out.rough_size + tx) * 4;
-            out.roughness[o + 0] = 0;
-            out.roughness[o + 1] = byte_of(rough);
-            out.roughness[o + 2] = 0;
-            out.roughness[o + 3] = 255;
         }
     }
     return out;

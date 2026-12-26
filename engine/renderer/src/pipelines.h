@@ -81,6 +81,7 @@ enum class PipelineId : u32 {
     ParticleAdditive,  // additive billboards
     ParticleAlpha,     // weighted blended (order-independent) billboards: accum + weight
     ParticleComposite, // scene colour + resolved alpha particles
+    TerrainForward, // ADR-0023: forward.frag with AE_TERRAIN (static, opaque)
     Tonemap,    // per target format
     DebugLines, // per target format
     Count
@@ -92,7 +93,9 @@ inline constexpr u32 kPipelineCount = static_cast<u32>(PipelineId::Count);
 // Task + mesh shader variants of the passes the GPU-driven path draws (static meshes only):
 // Depth (masked x double-sided), Forward (double-sided), Pick (double-sided). The slots stay
 // empty (invalid pipelines) on devices without mesh shaders.
-inline constexpr u32 kMeshletPipelineCount = 8;
+inline constexpr u32 kMeshletPipelineCount = 9;
+// ADR-0023: the meshlet variant of PipelineId::TerrainForward (the last meshlet slot).
+inline constexpr u32 kMeshletTerrainForward = kPipelineCount + 8;
 inline constexpr u32 kPipelineTableSize = kPipelineCount + kMeshletPipelineCount;
 [[nodiscard]] u32 meshlet_pipeline_index(MeshPass pass, bool masked, bool double_sided);
 
