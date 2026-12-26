@@ -17,7 +17,6 @@ aether_add_module(editor
         src/selection.cpp
         src/snapping.cpp
         src/prefab.cpp
-        src/material_instance.cpp
         src/anim_view.cpp
         src/thumbnail.cpp
         src/thumbnail_cache.cpp
@@ -70,7 +69,6 @@ aether_add_test(editor
     tests/test_selection.cpp
     tests/test_snapping.cpp
     tests/test_prefab.cpp
-    tests/test_material_instance.cpp
     tests/test_anim_view.cpp
     tests/test_thumbnail.cpp)
 if(TARGET test.editor)

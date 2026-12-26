@@ -7,6 +7,7 @@
 #include "aether/core/log.h"
 #include "aether/gameplay/camera_controller.h"
 #include "aether/gameplay/components.h"
+#include "aether/gameplay/material_instance.h"
 #include "aether/physics/components.h"
 #include "aether/scene/id.h"
 #include "aether/scene/particle_presets.h"
@@ -343,6 +344,7 @@ bool asset_from_string(const std::string& s, AssetId& out) {
 
 bool register_gameplay_codecs(World& world) {
     bool ok = register_terrain_codec(world);
+    ok &= register_material_instance_codec(world);
 
     ok &= add_codec<RigidBodyComponent>(
         world, "RigidBody",

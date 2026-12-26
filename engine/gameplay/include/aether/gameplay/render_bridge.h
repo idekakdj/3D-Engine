@@ -88,6 +88,12 @@ public:
     // Runtime assets: registered immediately under `id` (replacing a previous registration).
     void add_mesh(const AssetId& id, const assets::MeshData& data, std::string_view debug_name = {});
     void add_material(const AssetId& id, const assets::MaterialData& data);
+    // The description a material was last uploaded with; nullptr if it is not registered (yet).
+    [[nodiscard]] const assets::MaterialData* material_data(const AssetId& id) const;
+    // Material instances stored in the scene (material_instance.h): points every slot at its own
+    // id, registers new and changed ones and releases those whose slot is gone. RenderBridgeSubsystem
+    // calls it before each extraction. Use one world per cache.
+    void sync_material_instances(World& world);
 
     // Once per frame: finishes pending loads, upgrades materials whose textures became ready
     // and re-uploads assets whose data changed (hot reload).

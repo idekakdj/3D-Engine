@@ -1,5 +1,5 @@
 // material_instance.cpp — see material_instance.h.
-#include "aether/editor/material_instance.h"
+#include "aether/gameplay/material_instance.h"
 
 #include "aether/gameplay/components.h"
 #include "aether/scene/components.h"
@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace aether::editor {
+namespace aether::gameplay {
 
 namespace {
 
@@ -211,7 +211,7 @@ AssetId material_slot_target(const World& world, Entity e, i32 slot) {
         const auto* mr = world.try_get<MeshRendererComponent>(e);
         return mr != nullptr ? mr->material : AssetId{};
     }
-    const auto* mo = world.try_get<gameplay::MaterialOverridesComponent>(e);
+    const auto* mo = world.try_get<MaterialOverridesComponent>(e);
     return mo != nullptr ? mo->slot(static_cast<u32>(slot)) : AssetId{};
 }
 
@@ -222,9 +222,9 @@ void set_material_slot_target(World& world, Entity e, i32 slot, const AssetId& m
         }
         return;
     }
-    auto* mo = world.try_get<gameplay::MaterialOverridesComponent>(e);
+    auto* mo = world.try_get<MaterialOverridesComponent>(e);
     if (mo == nullptr) {
-        mo = &world.add<gameplay::MaterialOverridesComponent>(e);
+        mo = &world.add<MaterialOverridesComponent>(e);
     }
     if (mo->materials.size() <= static_cast<usize>(slot)) {
         mo->materials.resize(static_cast<usize>(slot) + 1);
@@ -320,4 +320,4 @@ bool register_material_instance_codec(World& world) {
     return scene::register_component_codec(world, std::move(codec));
 }
 
-} // namespace aether::editor
+} // namespace aether::gameplay

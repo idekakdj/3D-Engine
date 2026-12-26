@@ -1633,3 +1633,9 @@ variable all worked. Fixes:
 * Test note: Mesa's lavapipe (25.2) keeps applying the count buffer of an earlier draw to plain indirect
   draws, which hid all particles on the non-mesh-shader path in tests. It is a driver bug that real GPUs do
   not share; particle draws now pass an explicit count, and that path has golden tests.
+
+**ADR-0026 — Material instances are game data (2026-12-26).** `MaterialInstanceComponent` and its codec
+moved from the editor to `gameplay/material_instance.h`; before, the player and exported games skipped the
+component and drew those objects with the default material. The codec keeps its name
+(`EditorMaterialInstance`), so scenes load unchanged. `RenderResourceCache::sync_material_instances()` runs
+before each extraction in every host: it binds, registers changed slots and releases those whose entity is gone.

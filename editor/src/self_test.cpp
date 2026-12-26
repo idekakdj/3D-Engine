@@ -375,7 +375,11 @@ void EditorApp::self_test_tick() {
         d.roughness_factor       = 0.123f;
         d.base_color_factor      = Vec4(0.1f, 0.9f, 0.2f, 1.0f);
         edit_material(a, kPrimaryMaterialSlot, d, false);
-        check(registered_materials_[id] == material_data_hash(d), "the edit re-registered the material (live preview)");
+        const auto registered_hash = [&]() -> u64 {
+            const assets::MaterialData* m = cache != nullptr ? cache->material_data(id) : nullptr;
+            return m != nullptr ? material_data_hash(*m) : 0;
+        };
+        check(registered_hash() == material_data_hash(d), "the edit re-registered the material (live preview)");
         undo();
         const auto* ri = w.try_get<MaterialInstanceComponent>(ent(0));
         check(ri != nullptr && ri->find(kPrimaryMaterialSlot) != nullptr &&
@@ -383,7 +387,7 @@ void EditorApp::self_test_tick() {
               "undo restores the material parameters");
         sync_materials();
         check(ri != nullptr && ri->find(kPrimaryMaterialSlot) != nullptr &&
-                  registered_materials_[id] == material_data_hash(ri->find(kPrimaryMaterialSlot)->data),
+                  registered_hash() == material_data_hash(ri->find(kPrimaryMaterialSlot)->data),
               "the restored parameters are re-registered");
         redo();
         const usize steps = history_.undo_count();

@@ -32,7 +32,6 @@
 
 #include <filesystem>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -308,8 +307,6 @@ private:
     bool           box_pending_ = false;
     Vec2           box_start_{ 0.0f };
 
-    // materials: instance id -> registered data hash
-    std::map<AssetId, u64> registered_materials_;
     i32                    material_slot_ = -1; // slot shown in the material editor
     std::string            deferred_commit_;
     bool                   deferred_end_ = false;

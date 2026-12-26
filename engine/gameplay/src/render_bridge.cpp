@@ -6,11 +6,13 @@
 #include "aether/core/log.h"
 #include "aether/gameplay/components.h"
 #include "aether/gameplay/environment.h"
+#include "aether/gameplay/material_instance.h"
 #include "aether/gameplay/procedural_mesh.h"
 #include "aether/gameplay/terrain_render.h"
 #include "aether/renderer/instance_flags.h"
 #include "aether/renderer/renderer.h"
 #include "aether/scene/components.h"
+#include "aether/scene/id.h"
 #include "aether/scene/visibility.h"
 #include "aether/scene/world.h"
 
@@ -103,6 +105,8 @@ struct RenderResourceCache::Impl {
         bool                                   complete = false; // every referenced texture resolved
         bool                                   runtime  = false;
         assets::MaterialData                   data;             // last uploaded description
+        u64                                    instance_hash = 0; // scene material instance: hash of its data
+        u64                                    instance_seen = 0; // last sync that saw it (0 = not an instance)
     };
 
     renderer::Renderer&    renderer;
@@ -113,6 +117,7 @@ struct RenderResourceCache::Impl {
     std::unordered_map<AssetId, TextureEntry>  textures;
     std::unordered_map<AssetId, MaterialEntry> materials;
     usize                                      reloads = 0;
+    u64                                        instance_sync = 0;
     std::unique_ptr<TerrainRenderer>           terrain;
 
     Impl(renderer::Renderer& r, assets::AssetManager* a) : renderer(r), assets(a) {}
@@ -449,6 +454,41 @@ void RenderResourceCache::add_material(const AssetId& id, const assets::Material
     e.runtime              = true;
     e.ref                  = {};
     impl_->upload_material(e, data);
+}
+
+const assets::MaterialData* RenderResourceCache::material_data(const AssetId& id) const {
+    const auto it = impl_->materials.find(id);
+    return it != impl_->materials.end() && it->second.state == LoadState::Ready ? &it->second.data : nullptr;
+}
+
+void RenderResourceCache::sync_material_instances(World& world) {
+    bind_material_instances(world);
+    const u64 now = ++impl_->instance_sync;
+    for (const auto [entity, mi] : world.registry().view<const MaterialInstanceComponent>().each()) {
+        const u64 uuid = scene::uuid_of(world, entity);
+        for (const auto& s : mi.slots) {
+            const AssetId id   = material_instance_id(uuid, s.slot);
+            const u64     hash = material_data_hash(s.data);
+            const auto    it   = impl_->materials.find(id);
+            if (it == impl_->materials.end() || it->second.instance_seen == 0 || it->second.instance_hash != hash) {
+                add_material(id, s.data);
+            }
+            Impl::MaterialEntry& e = impl_->materials[id];
+            e.instance_hash        = hash;
+            e.instance_seen        = now;
+        }
+    }
+    for (auto it = impl_->materials.begin(); it != impl_->materials.end();) {
+        const Impl::MaterialEntry& e = it->second;
+        if (e.instance_seen == 0 || e.instance_seen == now) {
+            ++it;
+            continue;
+        }
+        if (e.handle.is_valid()) {
+            impl_->renderer.release(e.handle);
+        }
+        it = impl_->materials.erase(it);
+    }
 }
 
 void RenderResourceCache::update() {
@@ -870,6 +910,7 @@ void RenderBridgeSubsystem::on_render(RenderContext& ctx) {
     if (!cache_ || ctx.scene == nullptr || engine == nullptr || engine->world == nullptr) {
         return;
     }
+    cache_->sync_material_instances(*engine->world);
     stats_                  = extract_render_scene(*engine->world, *cache_, options_, *ctx.scene);
     ctx.scene->environment  = environment_;
     if (ctx.time.unscaled_delta > 0.0f) {

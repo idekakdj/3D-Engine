@@ -46,6 +46,7 @@ aether_add_module(gameplay
         src/animation_bridge.cpp
         src/scene_instantiation.cpp
         src/component_codecs.cpp
+        src/material_instance.cpp
         src/procedural_mesh.cpp
         src/environment.cpp
         src/asset_hot_reload.cpp
@@ -81,6 +82,7 @@ aether_add_test(gameplay
     tests/test_render_bridge.cpp
     tests/test_scene_instantiation.cpp
     tests/test_component_codecs.cpp
+    tests/test_material_instance.cpp
     tests/test_camera_controller.cpp
     tests/test_audio_lua.cpp
     tests/test_game.cpp

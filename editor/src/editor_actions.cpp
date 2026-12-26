@@ -501,22 +501,10 @@ void EditorApp::edit_material(Entity e, i32 slot, const assets::MaterialData& da
 }
 
 void EditorApp::sync_materials() {
-    bind_material_instances(world());
-    gameplay::RenderResourceCache* cache = render_cache();
-    if (cache == nullptr) {
-        return;
-    }
-    for (const auto [e, mi] : world().registry().view<const MaterialInstanceComponent>().each()) {
-        const u64 uuid = scene::uuid_of(world(), e);
-        for (const auto& s : mi.slots) {
-            const AssetId id   = material_instance_id(uuid, s.slot);
-            const u64     hash = material_data_hash(s.data);
-            const auto    it   = registered_materials_.find(id);
-            if (it == registered_materials_.end() || it->second != hash) {
-                cache->add_material(id, s.data);
-                registered_materials_[id] = hash;
-            }
-        }
+    if (gameplay::RenderResourceCache* cache = render_cache()) {
+        cache->sync_material_instances(world());
+    } else {
+        bind_material_instances(world());
     }
 }
 

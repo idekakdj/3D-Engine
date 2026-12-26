@@ -1,8 +1,11 @@
 // test_material_instance.cpp — scene-stored material instances: ids, binding, JSON, codec.
-#include "aether/editor/material_instance.h"
-#include "aether/editor/prefab.h"
+#include "gameplay_test_utils.h"
+
+#include "aether/gameplay/component_codecs.h"
 #include "aether/gameplay/components.h"
+#include "aether/gameplay/material_instance.h"
 #include "aether/gameplay/procedural_mesh.h"
+#include "aether/gameplay/render_bridge.h"
 #include "aether/scene/components.h"
 #include "aether/scene/id.h"
 #include "aether/scene/scene_serializer.h"
@@ -11,7 +14,8 @@
 #include <doctest/doctest.h>
 
 using namespace aether;
-using namespace aether::editor;
+using namespace aether::gameplay;
+using namespace aether::gameplay::test;
 
 namespace {
 assets::MaterialData sample_material() {
@@ -124,14 +128,14 @@ TEST_CASE("Material instance: binding follows uuids (duplicates get their own id
 
 TEST_CASE("Material instance: codec round-trips through scene files") {
     World w;
-    REQUIRE(register_editor_codecs(w));
+    REQUIRE(register_gameplay_codecs(w));
     const Entity e = make_mesh_entity(w, "E");
     make_material_instance(w, e, kPrimaryMaterialSlot, sample_material());
     auto text = scene::save_scene_to_string(w);
     REQUIRE(text.has_value());
 
     World dst;
-    REQUIRE(register_editor_codecs(dst));
+    REQUIRE(register_gameplay_codecs(dst));
     REQUIRE(scene::load_scene_from_string(dst, *text).has_value());
     const Entity d = scene::find_by_uuid(dst, scene::uuid_of(w, e));
     REQUIRE((d != kNullEntity));
@@ -140,4 +144,48 @@ TEST_CASE("Material instance: codec round-trips through scene files") {
     REQUIRE(mi->find(kPrimaryMaterialSlot) != nullptr);
     check_same(mi->find(kPrimaryMaterialSlot)->data, sample_material());
     CHECK(bind_material_instances(dst) == 0); // uuids kept: references still valid
+}
+
+// What a game does: load the scene, then sync before each frame (no editor code involved).
+TEST_CASE("Material instance: the render cache registers, updates and releases them") {
+    MockRenderer        r;
+    RenderResourceCache cache(r, nullptr);
+    World               w;
+    const Entity        a = make_mesh_entity(w, "A");
+    assets::MaterialData red;
+    red.base_color_factor = Vec4(1, 0, 0, 1);
+    make_material_instance(w, a, kPrimaryMaterialSlot, red);
+    const AssetId id = w.get<MeshRendererComponent>(a).material;
+    CHECK(cache.material_data(id) == nullptr);
+    CHECK(cache.material(id) == cache.default_material()); // asked for too early: recovers below
+
+    cache.sync_material_instances(w);
+    const renderer::MaterialHandle h = cache.material(id);
+    CHECK(h != cache.default_material());
+    REQUIRE(cache.material_data(id) != nullptr);
+    CHECK(cache.material_data(id)->base_color_factor == Vec4(1, 0, 0, 1));
+
+    const usize registered = r.materials.size();
+    const usize updated    = r.material_updates.size();
+    cache.sync_material_instances(w); // nothing changed: nothing uploaded
+    CHECK(r.materials.size() == registered);
+    CHECK(r.material_updates.size() == updated);
+
+    w.get<MaterialInstanceComponent>(a).find(kPrimaryMaterialSlot)->data.base_color_factor = Vec4(0, 1, 0, 1);
+    cache.sync_material_instances(w);
+    CHECK(cache.material(id) == h); // in place
+    CHECK(r.material_updates.back().desc.base_color == Vec4(0, 1, 0, 1));
+
+    // A spawned copy gets its own material, which goes away with it.
+    const Entity b = scene::clone_entity(w, a);
+    cache.sync_material_instances(w);
+    const AssetId idb = w.get<MeshRendererComponent>(b).material;
+    CHECK(idb != id);
+    CHECK(cache.material(idb) != h);
+    const auto released = r.released_materials;
+    w.destroy(b);
+    cache.sync_material_instances(w);
+    CHECK(r.released_materials == released + 1);
+    CHECK(cache.material_data(idb) == nullptr);
+    CHECK(cache.material(id) == h);
 }

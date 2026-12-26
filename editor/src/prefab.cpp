@@ -1,7 +1,6 @@
 // prefab.cpp — see prefab.h. JSON is handled with nlohmann (non-throwing parse, typed checks).
 #include "aether/editor/prefab.h"
 
-#include "aether/editor/material_instance.h"
 #include "aether/core/log.h"
 #include "aether/scene/components.h"
 #include "aether/scene/hierarchy_utils.h"
@@ -63,8 +62,7 @@ bool register_editor_codecs(World& world) {
         w.add<PrefabInstanceComponent>(e, std::move(c));
         return {};
     };
-    const bool ok = scene::register_component_codec(world, std::move(prefab));
-    return register_material_instance_codec(world) && ok;
+    return scene::register_component_codec(world, std::move(prefab));
 }
 
 // ---- files --------------------------------------------------------------------------------------

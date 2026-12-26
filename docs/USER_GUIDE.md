@@ -266,6 +266,13 @@ again" button). For first-person games, **Capture Mouse** hides and locks the mo
 Delta** reports how far it moved. While playing in the editor, click the Viewport to give the game the
 mouse; **Esc** takes it back.
 
+### A finished game to explore
+
+**Lantern Hill** is a small complete game made with Aether: title screen, five lanterns to light, a
+gate, a pause menu, saving and an ending. In the engine's own project, open
+`scenes/lantern_hill/title.aescene`, press **Play**, then **Start**. Its
+`content/samples_game/lantern_hill/README.md` explains how each part is built.
+
 ## 12. Lua scripts, in short
 
 You can also write scripts as text in the Lua language. They go in your project's `content\scripts`
@@ -302,7 +309,8 @@ window, **View > Show generated Lua** shows your visual script as Lua.
 4. Click **Export** (the button may read **Save and export**).
 
 The folder runs on other PCs without Aether. Run the program inside by double-clicking it. Keep all
-the files together. In the game, **Esc** quits and **F11** switches fullscreen. The other PC also
+the files together. In the game, **Esc** quits and **F11** switches fullscreen
+(a game whose scripts use **Esc** themselves, for a pause menu, keeps it and needs its own Quit button). The other PC also
 needs a graphics driver with Vulkan 1.3.
 
 ## 15. When something goes wrong
