@@ -276,6 +276,7 @@ private:
     struct GiVolumeState;
     bool ensure_gi_buffer(GiVolumeState& v, u32 probes);
     bool ensure_gi_capture();
+    bool ensure_ssr_history(UVec2 half);
     // ADR-0017: reflection capture probes.
     struct ReflSlot;
     void setup_reflections(const RenderScene& scene);
@@ -392,6 +393,10 @@ private:
         std::vector<SpotShadowSetup> views; // 6 per slot
     };
     GiState                          gi_{};
+    // Screen-space reflections: the previous frame's scene colour at half resolution.
+    PersistentTexture                ssr_history_{};
+    bool                             ssr_history_valid_ = false;
+    bool                             ssr_on_ = false; // this frame
     // ADR-0017: reflection probe slots (persistent across frames, keyed by ReflectionProbe::id). At
     // most one probe is captured per frame (refl_update_), into refl_capture_* then resolved into
     // the slot's environment cube, mip-mapped and GGX-prefiltered.

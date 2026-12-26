@@ -438,6 +438,12 @@ const std::vector<GoldenCase>& cases() {
               // The box encloses the room (walls included) so the floor lies well inside it.
               c.b.reflection_probe(Vec3(0.0f, 1.5f, 0.0f), Vec3(6.6f, 3.6f, 6.6f), 0.2f);
           } },
+        { "ssr", "screen-space reflections on the reflections room: the floor mirrors the boxes themselves", false,
+          [](CaseContext& c) {
+              room_with_lamp(c, true);
+              c.b.reflection_probe(Vec3(0.0f, 1.5f, 0.0f), Vec3(6.6f, 3.6f, 6.6f), 0.2f);
+              c.settings.ssr = true;
+          } },
         { "reflections_off", "the reflections room without a probe (flat ambient reflection only)", false,
           [](CaseContext& c) { room_with_lamp(c, true); } },
         { "particles", "GPU particles: fire, smoke, sparks, magic and rain", false,

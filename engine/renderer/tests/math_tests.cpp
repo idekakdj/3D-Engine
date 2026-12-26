@@ -302,3 +302,16 @@ TEST_CASE("several GI volumes: shared budget and layering") {
     CHECK(w[2] == doctest::Approx(0.375f));
     CHECK(w[3] == 0.0f);
 }
+
+TEST_CASE("screen-space reflections: edge and roughness fades") {
+    using namespace aether;
+    using namespace aether::renderer;
+    CHECK(ssr_edge_fade(Vec2(0.5f)) == 1.0f);
+    CHECK(ssr_edge_fade(Vec2(0.05f, 0.5f)) == doctest::Approx(0.5f));
+    CHECK(ssr_edge_fade(Vec2(0.5f, 1.0f)) == 0.0f);
+    CHECK(ssr_edge_fade(Vec2(-0.2f, 0.5f)) == 0.0f);
+    CHECK(ssr_roughness_fade(0.1f, 0.4f) == 1.0f);
+    CHECK(ssr_roughness_fade(0.4f, 0.4f) == 0.0f);
+    CHECK(ssr_roughness_fade(0.32f, 0.4f) == doctest::Approx(0.5f));
+    CHECK(ssr_roughness_fade(0.0f, 0.0f) <= 1.0f);
+}

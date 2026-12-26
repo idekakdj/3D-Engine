@@ -198,6 +198,9 @@ struct PostProcessSettings {
     f32  aperture = 1.5f;        // blur radius of an infinitely far point, % of the image height
     f32  max_blur = 2.5f;        // largest blur radius, % of the image height
 
+    // Screen-space reflections (see RendererSettings::ssr).
+    bool screen_space_reflections = false;
+
     f32  delta_time = 1.0f / 60.0f; // seconds since the previous frame (exposure adaptation)
 
     bool operator==(const PostProcessSettings&) const = default;

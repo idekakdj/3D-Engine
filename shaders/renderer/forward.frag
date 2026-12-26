@@ -172,6 +172,17 @@ void main() {
     float sky_weight;
     vec3  probe_reflection = ae_probe_reflection(frame, v_world_pos, reflect(-V, N), perceptual_roughness, sky_weight);
     indirect_specular = probe_reflection + indirect_specular * sky_weight;
+#ifndef AE_TRANSLUCENT
+    // Screen-space reflections replace probe / sky where the ray hit something on screen.
+    if (pc.ssr_tex != AE_INVALID_INDEX) {
+        // CPU mirror of the fade: ssr_roughness_fade (render_math.cpp).
+        float fade = 1.0 - smoothstep(0.6 * frame.ssr_max_roughness, frame.ssr_max_roughness, perceptual_roughness);
+        if (fade > 0.0) {
+            vec4 ssr = textureLod(AE_TEX2D(pc.ssr_tex), gl_FragCoord.xy * frame.inv_viewport, 0.0);
+            indirect_specular = indirect_specular * (1.0 - ssr.a * fade) + ssr.rgb * fade;
+        }
+    }
+#endif
     vec3 reflection = indirect_specular; // for the debug view
     vec3 indirect_diffuse = diffuse_color * irradiance;
     indirect_diffuse *= (1.0 - spec_weight);

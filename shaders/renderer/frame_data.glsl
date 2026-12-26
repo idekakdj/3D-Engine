@@ -243,7 +243,8 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Fr
     uint  spot_shadow_count;       // GpuSpotShadow entries (spot views + point faces)
     GiVolumeBuffer gi_volumes;     // ADR-0016: smallest box first
     uint  gi_volume_count;         // 0 = off
-    uint  gi_pad[11];
+    float ssr_max_roughness;
+    uint  gi_pad[10];
     ReflectionProbeBuffer reflection_probes; // ADR-0017 (count 0 = none)
     uint  reflection_probe_count;
     uint  reflection_pad;

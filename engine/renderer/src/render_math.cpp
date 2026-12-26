@@ -382,4 +382,15 @@ std::array<f32, kMaxGiVolumes> gi_layer_weights(std::span<const f32> fades) {
     return w;
 }
 
+f32 ssr_edge_fade(const Vec2& uv) {
+    const Vec2 d = glm::min(uv, Vec2(1.0f) - uv) / 0.1f;
+    return std::clamp(std::min(d.x, d.y), 0.0f, 1.0f);
+}
+
+f32 ssr_roughness_fade(f32 roughness, f32 max_roughness) {
+    const f32 lo = 0.6f * max_roughness;
+    const f32 t = std::clamp((roughness - lo) / std::max(max_roughness - lo, 1e-6f), 0.0f, 1.0f);
+    return 1.0f - t * t * (3.0f - 2.0f * t);
+}
+
 } // namespace aether::renderer

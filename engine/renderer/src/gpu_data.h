@@ -201,7 +201,8 @@ struct GpuFrame {
     // ADR-0016: irradiance probe volumes.
     u64  gi_volumes = 0;                     // 1032 GpuGiVolume[gi_volume_count], smallest box first
     u32  gi_volume_count = 0;                // 1040 0 = off
-    u32  gi_pad[11]{};                       // 1044
+    f32  ssr_max_roughness = 0.0f;           // 1044 SSR fades out towards this roughness
+    u32  gi_pad[10]{};                       // 1048
     // ADR-0017: reflection probes, smallest box first.
     u64  reflection_probes = 0;              // 1088 ReflectionProbeBuffer
     u32  reflection_probe_count = 0;         // 1096
@@ -432,7 +433,7 @@ struct MeshPush {             // prepass, shadows, forward, overdraw
     u32 view_index = 0;       // 24 0 = main camera, 1 + i = cascade i
     u32 pass_flags = 0;       // 28 kPassFlag*
     u32 ssao_tex = kGpuInvalidIndex; // 32
-    u32 pad = 0;
+    u32 ssr_tex = kGpuInvalidIndex;  // 36 screen-space reflections (opaque forward only)
 };
 static_assert(sizeof(MeshPush) == 40);
 
@@ -445,7 +446,7 @@ struct MeshletPush {
     u32 view_index = 0;       // 24
     u32 pass_flags = 0;       // 28
     u32 ssao_tex = kGpuInvalidIndex; // 32
-    u32 pad = 0;              // 36
+    u32 ssr_tex = kGpuInvalidIndex;  // 36
     u64 commands = 0;         // 40 this draw's command array (GpuMeshTaskCommand), indexed by gl_DrawID
     u64 candidates = 0;       // 48 GpuCullInstance array
     u64 vertices = 0;         // 56 static vertex arena (aether::Vertex)
@@ -544,6 +545,17 @@ struct BloomPush {
     u32  pad[3]{};
 };
 static_assert(sizeof(BloomPush) == 48);
+
+// ssr.comp: mode 0 traces reflections, mode 1 keeps the scene colour for the next frame.
+struct SsrPush {
+    u64 frame = 0;       // 0
+    u32 depth_tex = 0;   // 8
+    u32 color_tex = 0;   // 12
+    u32 out_img = 0;     // 16
+    u32 mode = 0;        // 20
+    UVec2 out_size{ 0 }; // 24
+};
+static_assert(sizeof(SsrPush) == 32);
 
 // ADR-0016: gi_project.comp - one workgroup per probe captured this frame.
 struct GiProjectPush {

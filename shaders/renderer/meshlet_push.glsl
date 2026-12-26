@@ -20,7 +20,7 @@ layout(push_constant, scalar) uniform MeshletPush {
     uint                      view_index;
     uint                      pass_flags;
     uint                      ssao_tex;
-    uint                      pad;
+    uint                      ssr_tex;
     MeshTaskCommandReadBuffer commands;   // this draw's commands, indexed by gl_DrawID
     CullInstanceBuffer        candidates;
     VertexBuffer              vertices;   // static vertex arena

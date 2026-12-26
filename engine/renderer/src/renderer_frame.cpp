@@ -779,6 +779,7 @@ void RendererImpl::draw_gpu_batches(rhi::CommandList& cmd, MeshPass pass, rhi::B
             mpush.view_index = push.view_index;
             mpush.pass_flags = push.pass_flags;
             mpush.ssao_tex = push.ssao_tex;
+            mpush.ssr_tex = push.ssr_tex;
             mpush.candidates = gpu_.candidates_gpu;
             mpush.vertices = device_.buffer_device_address(geometry_.static_vertex_buffer());
             mpush.cone_culling = double_sided ? 0u : 1u;
@@ -1663,11 +1664,35 @@ void RendererImpl::ensure_history() {
     history_valid_ = false;
 }
 
+bool RendererImpl::ensure_ssr_history(UVec2 half) {
+    if (ssr_history_.texture.is_valid() && ssr_history_.size == half) {
+        return true;
+    }
+    destroy_persistent(ssr_history_);
+    ssr_history_valid_ = false;
+    rhi::TextureDesc d;
+    d.format = kHdrFormat;
+    d.width = half.x;
+    d.height = half.y;
+    d.usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::Storage;
+    d.debug_name = "SSR.History";
+    ssr_history_.texture = device_.create_texture(d);
+    if (!ssr_history_.texture.is_valid()) {
+        return false;
+    }
+    ssr_history_.sampled = device_.register_texture(ssr_history_.texture, linear_clamp_);
+    ssr_history_.storage = device_.register_storage_texture(ssr_history_.texture, 0);
+    ssr_history_.size = half;
+    ssr_history_.state = rhi::ResourceState::Undefined;
+    return true;
+}
+
 // ===========================================================================
 // Frame constants
 // ===========================================================================
 void RendererImpl::write_frame_constants(const RenderScene& scene, GpuFrame& f, u64 instances,
                                          u64 materials, u64 lights, u64 joints, u64 lines) {
+    f.ssr_max_roughness = std::max(settings_.ssr_max_roughness, 0.0f);
     f.instances = instances;
     f.materials = materials;
     f.lights = lights;
@@ -2640,6 +2665,43 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
         }
     }
 
+    // ---- screen-space reflections: trace (half resolution) against the previous frame ----
+    const UVec2 ssr_size = glm::max((size + UVec2(1)) / 2u, UVec2(1));
+    ssr_on_ = (settings_.ssr || scene.post.screen_space_reflections) && !debug && pipelines_->valid(PipelineId::Ssr) &&
+              ensure_ssr_history(ssr_size);
+    RGTexture ssr;
+    RGTexture ssr_history;
+    if (ssr_on_) {
+        RGTextureDesc sd;
+        sd.format = kHdrFormat;
+        sd.width = ssr_size.x;
+        sd.height = ssr_size.y;
+        ssr_history = g.import_texture(ssr_history_.texture, sd, ssr_history_.state, rhi::ResourceState::ShaderRead,
+                                       "SSR.History", didx(ssr_history_.sampled), didx(ssr_history_.storage));
+        ssr_history_.state = rhi::ResourceState::ShaderRead;
+        if (ssr_history_valid_ && has_prev_view_) {
+            ssr = g.create_texture(sd, "SSR");
+            const RGTexture trace_out = ssr;
+            g.add_pass("SSR.Trace")
+                .read(depth, rhi::ResourceState::ShaderRead)
+                .read(ssr_history, rhi::ResourceState::ShaderRead)
+                .write(trace_out, rhi::ResourceState::ShaderWrite)
+                .execute([this, depth, ssr_history, trace_out, ssr_size, frame_addr](RGContext& ctx) {
+                    ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::Ssr));
+                    SsrPush p;
+                    p.frame = frame_addr;
+                    p.depth_tex = ctx.sampled(depth);
+                    p.color_tex = ctx.sampled(ssr_history);
+                    p.out_img = ctx.storage(trace_out);
+                    p.out_size = ssr_size;
+                    ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
+                    ctx.cmd.dispatch(groups(ssr_size.x), groups(ssr_size.y), 1);
+                });
+        }
+    } else {
+        ssr_history_valid_ = false;
+    }
+
     // ---- particles: simulate (needs the finished depth for collision) ----
     particles_->add_simulate_passes(g, *pipelines_, frame_addr, depth);
 
@@ -2688,6 +2750,9 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             .read(ao, rhi::ResourceState::ShaderRead)
             .read(light_grid, rhi::ResourceState::ShaderRead);
         read_gi(fwd);
+        if (ssr.valid()) {
+            fwd.read(ssr, rhi::ResourceState::ShaderRead);
+        }
         if (pipelines_->valid(PipelineId::LightCull)) {
             fwd.read(light_indices, rhi::ResourceState::ShaderRead);
         }
@@ -2695,7 +2760,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             fwd.read(draws, rhi::ResourceState::IndirectArgument).read(counters, rhi::ResourceState::IndirectArgument);
         }
         fwd.execute([this, hdr, depth, ao, light_grid, light_indices, size, frame_addr, overdraw, gpu, draws,
-                     counters](RGContext& ctx) {
+                     counters, ssr](RGContext& ctx) {
             rhi::RenderingInfo ri;
             ri.render_area = size;
             ri.color.push_back(rhi::ColorAttachment{ ctx.texture(hdr), 0, 0, rhi::LoadOp::Clear,
@@ -2713,6 +2778,9 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             push.light_grid = ctx.address(light_grid);
             push.light_indices = ctx.address(light_indices);
             push.ssao_tex = ctx.sampled(ao);
+            if (ssr.valid()) {
+                push.ssr_tex = ctx.sampled(ssr);
+            }
 
             if (overdraw) {
                 std::vector<DrawItem> all;
@@ -2795,6 +2863,26 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             history_index_ ^= 1u;
             history_valid_ = true;
         }
+    }
+
+    // ---- screen-space reflections: keep the resolved scene colour for the next frame ----
+    if (ssr_on_) {
+        const RGTexture src = scene_color;
+        g.add_pass("SSR.History")
+            .read(src, rhi::ResourceState::ShaderRead)
+            .write(ssr_history, rhi::ResourceState::ShaderWrite)
+            .execute([this, src, ssr_history, ssr_size, frame_addr](RGContext& ctx) {
+                ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::Ssr));
+                SsrPush p;
+                p.frame = frame_addr;
+                p.color_tex = ctx.sampled(src);
+                p.out_img = ctx.storage(ssr_history);
+                p.mode = 1;
+                p.out_size = ssr_size;
+                ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
+                ctx.cmd.dispatch(groups(ssr_size.x), groups(ssr_size.y), 1);
+            });
+        ssr_history_valid_ = true;
     }
 
     // ---- particles: composited over the resolved scene, before bloom ----

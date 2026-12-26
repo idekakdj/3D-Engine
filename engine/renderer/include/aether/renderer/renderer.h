@@ -161,6 +161,12 @@ struct RendererSettings {
     // map); a Chebyshev test then weighs out probes hidden from the shaded point, so light no longer
     // passes thin walls. false = the plain ADR-0016 weighting.
     bool      gi_visibility = true;
+    // Screen-space reflections (also switched on by PostProcessSettings::screen_space_reflections):
+    // half-resolution march against the depth buffer, colour from the previous frame, on opaque
+    // surfaces rougher than ssr_max_roughness not at all. Misses and the screen border fall back to
+    // the reflection probe / sky. Normal maps do not bend these reflections.
+    bool      ssr = false;
+    f32       ssr_max_roughness = 0.4f;
     // ADR-0017 (additive): reflection capture probes from RenderScene::reflection_probes. A probe is
     // captured (6 faces of reflection_probe_size^2, 32..512, + prefiltering) when it is new or moved;
     // with reflection_realtime one probe per frame is also re-captured round-robin, so moving objects

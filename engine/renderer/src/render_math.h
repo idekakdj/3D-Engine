@@ -163,4 +163,8 @@ f32 gi_volume_fade(const Vec3& pos, const Vec3& min, const Vec3& max, const UVec
 // Weight of each volume (given smallest first) from its fade: each covers what the earlier left.
 std::array<f32, kMaxGiVolumes> gi_layer_weights(std::span<const f32> fades);
 
+// Screen-space reflections: CPU mirrors of the fades in ssr.comp and forward.frag.
+f32 ssr_edge_fade(const Vec2& uv);                        // 0 at / outside the border, 1 inside 10 %
+f32 ssr_roughness_fade(f32 roughness, f32 max_roughness); // 1 glossy, 0 from max_roughness on
+
 } // namespace aether::renderer
