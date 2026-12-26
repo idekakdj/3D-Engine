@@ -536,7 +536,7 @@ bool register_gameplay_codecs(World& world) {
                    read(j, "enabled", c.enabled);
         });
 
-    ok &= add_codec<PostProcessComponent>( // ADR-0023
+    ok &= add_codec<PostProcessComponent>( // ADR-0024
         world, "PostProcess",
         [](const World&, const PostProcessComponent& c) {
             json j{ { "enabled", c.enabled } };

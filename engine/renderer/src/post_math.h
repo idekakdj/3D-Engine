@@ -1,4 +1,4 @@
-// post_math.h — the CPU mirror of the post-effect shaders' arithmetic (ADR-0023): the exposure
+// post_math.h — the CPU mirror of the post-effect shaders' arithmetic (ADR-0024): the exposure
 // histogram, fog opacity, the depth-of-field blur radius and the grading constants. Private header.
 #pragma once
 

@@ -1,6 +1,6 @@
 // aether/gameplay/terrain_mesh.h — GPU-free terrain rendering pieces: the chunk layout, chunk
 // meshes with all LOD levels (one submesh each) and edge skirts, distance LOD selection with
-// hysteresis, and the textures of the per-pixel layer blend (ADR-0023): a chunk's weight map, the
+// hysteresis, and the textures of the per-pixel layer blend (ADR-0024): a chunk's weight map, the
 // tiling layer textures and the noise that breaks up borders and repetition.
 #pragma once
 

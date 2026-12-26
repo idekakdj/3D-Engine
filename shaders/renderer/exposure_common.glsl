@@ -1,4 +1,4 @@
-// shaders/renderer/exposure_common.glsl — shared block of the auto-exposure shaders (ADR-0023). The
+// shaders/renderer/exposure_common.glsl — shared block of the auto-exposure shaders (ADR-0024). The
 // CPU mirror of the arithmetic is post_math.h.
 #define AE_EXPOSURE_MIN_LOG (-12.0)
 #define AE_EXPOSURE_MAX_LOG 12.0

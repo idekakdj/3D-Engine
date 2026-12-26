@@ -710,7 +710,7 @@ SceneExtractStats extract_render_scene(const World& world, RenderResourceCache& 
             reflection_probe_from(world_matrix(e), rp, static_cast<u32>(entt::to_entity(e)) + 1u));
     }
 
-    // ---- post effects (ADR-0023): the first visible, enabled component --------------------
+    // ---- post effects (ADR-0024): the first visible, enabled component --------------------
     for (const auto [e, pp] : reg.view<const gameplay::PostProcessComponent>().each()) {
         if (pp.enabled && scene::is_visible_in_hierarchy(world, e)) {
             out.post = pp.settings;

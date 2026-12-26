@@ -1,4 +1,4 @@
-// post_process.cpp — RendererImpl's post effects (ADR-0023): fog constants, depth of field and auto
+// post_process.cpp — RendererImpl's post effects (ADR-0024): fog constants, depth of field and auto
 // exposure. Colour grading lives in the tonemap pass (renderer_frame.cpp, post_math.cpp).
 #include "renderer_impl.h"
 

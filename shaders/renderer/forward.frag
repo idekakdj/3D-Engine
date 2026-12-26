@@ -41,7 +41,7 @@ void main() {
 
     // ---- material inputs ----
 #ifdef AE_TERRAIN
-    // ADR-0023: its own pipeline, so that other materials pay nothing for it.
+    // ADR-0024: its own pipeline, so that other materials pay nothing for it.
     vec4  base = vec4(1.0);
     float terrain_roughness;
     ae_terrain_surface(frame.terrains.items[m.terrain], v_uv, v_world_pos - inst.model[3].xyz,

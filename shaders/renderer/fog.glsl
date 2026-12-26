@@ -1,4 +1,4 @@
-// shaders/renderer/fog.glsl — exponential height fog with sun in-scattering (ADR-0023). The CPU
+// shaders/renderer/fog.glsl — exponential height fog with sun in-scattering (ADR-0024). The CPU
 // mirror is post_math.h fog_opacity(). Include after "frame_data.glsl".
 #ifndef AE_FOG_GLSL
 #define AE_FOG_GLSL

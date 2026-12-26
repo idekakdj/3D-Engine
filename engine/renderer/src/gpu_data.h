@@ -104,7 +104,7 @@ static_assert(sizeof(GpuMaterial) == 80);
 static_assert(offsetof(GpuMaterial, base_color_tex) == 48);
 static_assert(offsetof(GpuMaterial, flags) == 68);
 
-// ADR-0023: terrain layer parameters (one per terrain material, i.e. per chunk).
+// ADR-0024: terrain layer parameters (one per terrain material, i.e. per chunk).
 struct GpuTerrain {
     Vec4 tint[4]{};            // 0   rgb = linear factor, a = roughness
     Vec4 average[4]{};         // 64  linear albedo (captures)
@@ -210,8 +210,8 @@ struct GpuFrame {
     u32  reflection_probe_count = 0;         // 1096
     u32  reflection_pad = 0;                 // 1100
     u64  draw_instances = 0;                 // 1104 u32[]: instance indices of the instanced draws
-    u64  terrains = 0;                       // 1112 GpuTerrain[] (ADR-0023)
-    // ADR-0023: height fog (fog_on = 0: none).
+    u64  terrains = 0;                       // 1112 GpuTerrain[] (ADR-0024)
+    // ADR-0024: height fog (fog_on = 0: none).
     Vec3 fog_color{ 0.0f };                  // 1120
     f32  fog_density = 0.0f;                 // 1132
     Vec3 fog_sun_color{ 0.0f };              // 1136
@@ -319,7 +319,7 @@ inline constexpr u32 kCullPhase2 = 2;       // frustum + Hi-Z occlusion; not dra
            (skin_arena ? 1u : 0u);
 }
 
-// Terrain batches (ADR-0023) take the slot of "skinned from the static arena", which no instance can
+// Terrain batches (ADR-0024) take the slot of "skinned from the static arena", which no instance can
 // be; culling only uses the batch as an index, the draw loop picks the terrain forward pipeline.
 inline constexpr u32 kBatchTerrain = draw_batch_index(true, false, false, false);
 
@@ -580,7 +580,7 @@ struct TonemapPush {
 };
 static_assert(sizeof(TonemapPush) == 40);
 
-// ADR-0023: tonemap.frag with AE_POST_FX.
+// ADR-0024: tonemap.frag with AE_POST_FX.
 struct TonemapPostPush {
     TonemapPush base{};            // 0
     u64  exposure_state = 0;       // 40 ExposureState (always valid memory)
@@ -597,7 +597,7 @@ static_assert(sizeof(TonemapPostPush) == 112);
 inline constexpr u32 kPostFlagAutoExposure = 1u << 0;
 inline constexpr u32 kPostFlagGrading = 1u << 1;
 
-// ADR-0023: exposure_histogram.comp / exposure_adapt.comp. The state buffer is
+// ADR-0024: exposure_histogram.comp / exposure_adapt.comp. The state buffer is
 // { f32 scale; f32 ev; u32 pad[2]; u32 bins[kExposureBins] }.
 inline constexpr u32 kExposureBins = 256;
 inline constexpr u64 kExposureStateHeader = 16;
@@ -615,7 +615,7 @@ struct ExposurePush {
 };
 static_assert(sizeof(ExposurePush) == 48);
 
-// ADR-0023: depth of field (dof_*.comp share this block).
+// ADR-0024: depth of field (dof_*.comp share this block).
 struct DofPush {
     u64   frame = 0;         // 0
     u32   color_tex = 0;     // 8

@@ -746,7 +746,7 @@ void RendererImpl::draw_gpu_batches(rhi::CommandList& cmd, MeshPass pass, rhi::B
             continue;
         }
         const bool meshlet = (b & kBatchMeshlet) != 0;
-        const bool terrain = (b & ~kBatchMeshlet) == kBatchTerrain; // ADR-0023
+        const bool terrain = (b & ~kBatchMeshlet) == kBatchTerrain; // ADR-0024
         const bool skinned = !terrain && (b & 8u) != 0;
         const bool masked = (b & 4u) != 0;
         const bool double_sided = (b & 2u) != 0;
@@ -2657,7 +2657,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                                                   stats_.draw_calls);
     }
 
-    // ---- post effects (ADR-0023): no passes unless the scene turns them on ----
+    // ---- post effects (ADR-0024): no passes unless the scene turns them on ----
     RGBuffer exposure;
     if (!debug) {
         scene_color = add_depth_of_field(g, scene, scene_color, depth, size);

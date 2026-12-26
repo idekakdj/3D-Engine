@@ -124,6 +124,18 @@ Add lights from the **Create** menu. Settings are under **Light** in the Inspect
 Both boxes are approximations: light can leak through very thin walls, and reflections are not exact
 mirrors. Every extra light with shadows costs speed.
 
+### Fog, brightness, colour and blur
+
+**Create > Post Processing** adds one object that changes the look of the whole scene. Tick what you
+want under **Post Processing** in the Inspector; everything is off at first.
+
+- **Auto exposure**: adjusts the brightness by itself, like your eyes do.
+- **Height fog**: mist that is thicker near the ground. Start with **Density**.
+- **Colour grading**: **Contrast**, **Saturation**, **Temperature** (cold to warm) and **Vignette** (darker corners).
+- **Depth of field**: blurs what is nearer or farther than **Focus distance**. **Aperture** sets how much.
+
+Use one per scene; if there are several, only one is used.
+
 ## 8. Terrain
 
 ![A terrain with the sculpt and paint tools](images/terrain.png)

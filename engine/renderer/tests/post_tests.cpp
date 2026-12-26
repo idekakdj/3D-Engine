@@ -1,4 +1,4 @@
-// Post effects and terrain materials (ADR-0023): the CPU mirror of the exposure / fog / depth-of-field
+// Post effects and terrain materials (ADR-0024): the CPU mirror of the exposure / fog / depth-of-field
 // arithmetic, and which passes a frame gets.
 #include "mock_device.h"
 #include "post_math.h"

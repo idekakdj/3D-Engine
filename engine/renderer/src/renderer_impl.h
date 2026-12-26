@@ -128,7 +128,7 @@ private:
         u8   blend = 0;       // BlendMode
         bool valid = false;
         bool double_sided = false;
-        bool terrain = false;   // ADR-0023: terrain forward pipeline
+        bool terrain = false;   // ADR-0024: terrain forward pipeline
         bool skinned = false;   // skinned pipeline (palette valid)
         bool skin_arena = false; // vertices live in the skinned arena
         bool visible = false;   // main view
@@ -282,7 +282,7 @@ private:
     void release_refl_slot(ReflSlot& slot, bool deferred);
     bool ensure_refl_capture(u32 size);
     void ensure_history();
-    // ADR-0023 (post_process.cpp).
+    // ADR-0024 (post_process.cpp).
     void write_fog(const RenderScene& scene, GpuFrame& f) const;
     // Depth of field on the resolved HDR image; returns the input when off.
     [[nodiscard]] RGTexture add_depth_of_field(RenderGraph& g, const RenderScene& scene, RGTexture color, RGTexture depth,
@@ -349,7 +349,7 @@ private:
     HandlePool<MaterialTag, MaterialRecord> materials_;
     HandlePool<EnvTag, EnvRecord>           environments_;
     std::vector<GpuMaterial>                material_table_; // [0] = default material
-    std::vector<GpuTerrain>                 terrain_table_;  // ADR-0023, GpuMaterial::terrain
+    std::vector<GpuTerrain>                 terrain_table_;  // ADR-0024, GpuMaterial::terrain
     bool                                    materials_dirty_ = true;
     std::vector<PendingRelease>             releases_;
 
@@ -416,7 +416,7 @@ private:
     std::array<PersistentTexture, 2> history_{};
     u32                              history_index_ = 0;
     bool                             history_valid_ = false;
-    // ADR-0023: auto exposure state (scale, EV, histogram bins), persistent.
+    // ADR-0024: auto exposure state (scale, EV, histogram bins), persistent.
     rhi::BufferHandle                exposure_buffer_;
     rhi::ResourceState               exposure_state_ = rhi::ResourceState::Undefined;
     bool                             exposure_valid_ = false; // holds an adapted value

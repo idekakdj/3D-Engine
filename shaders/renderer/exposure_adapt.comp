@@ -1,5 +1,5 @@
 // shaders/renderer/exposure_adapt.comp — percentile-clipped average of the histogram, then one
-// adaptation step of the exposure (ADR-0023; post_math.h histogram_average_log / adapt_ev).
+// adaptation step of the exposure (ADR-0024; post_math.h histogram_average_log / adapt_ev).
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "common/bindless.glsl"

@@ -81,10 +81,10 @@ enum class PipelineId : u32 {
     ParticleAdditive,  // additive billboards
     ParticleAlpha,     // weighted blended (order-independent) billboards: accum + weight
     ParticleComposite, // scene colour + resolved alpha particles
-    TerrainForward, // ADR-0023: forward.frag with AE_TERRAIN (static, opaque)
-    ExposureHistogram, // ADR-0023: auto exposure
+    TerrainForward, // ADR-0024: forward.frag with AE_TERRAIN (static, opaque)
+    ExposureHistogram, // ADR-0024: auto exposure
     ExposureAdapt,
-    DofPrepare,        // ADR-0023: depth of field
+    DofPrepare,        // ADR-0024: depth of field
     DofTiles,
     DofGather,
     DofComposite,
@@ -101,7 +101,7 @@ inline constexpr u32 kPipelineCount = static_cast<u32>(PipelineId::Count);
 // Depth (masked x double-sided), Forward (double-sided), Pick (double-sided). The slots stay
 // empty (invalid pipelines) on devices without mesh shaders.
 inline constexpr u32 kMeshletPipelineCount = 9;
-// ADR-0023: the meshlet variant of PipelineId::TerrainForward (the last meshlet slot).
+// ADR-0024: the meshlet variant of PipelineId::TerrainForward (the last meshlet slot).
 inline constexpr u32 kMeshletTerrainForward = kPipelineCount + 8;
 inline constexpr u32 kPipelineTableSize = kPipelineCount + kMeshletPipelineCount;
 [[nodiscard]] u32 meshlet_pipeline_index(MeshPass pass, bool masked, bool double_sided);

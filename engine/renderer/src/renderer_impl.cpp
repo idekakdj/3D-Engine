@@ -503,7 +503,7 @@ void RendererImpl::rebuild_material_table() {
     terrain_table_.clear();
     materials_.for_each([&](MaterialHandle h, MaterialRecord& rec) {
         GpuMaterial m = make_gpu_material(rec.desc);
-        if (rec.desc.terrain) { // ADR-0023
+        if (rec.desc.terrain) { // ADR-0024
             const TerrainSurface& s = *rec.desc.terrain;
             auto tex = [&](TextureHandle t) {
                 const TextureRecord* r = textures_.get(t);

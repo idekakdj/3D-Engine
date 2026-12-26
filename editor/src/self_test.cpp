@@ -615,7 +615,7 @@ void EditorApp::self_test_tick() {
             if (fx != kNullEntity) {
                 w.destroy(fx);
             }
-            // Create > Post Processing with every effect on; the inspector is open on it (ADR-0023).
+            // Create > Post Processing with every effect on; the inspector is open on it (ADR-0024).
             const Entity post = create_entity(CreateKind::PostProcess);
             if (auto* c = w.try_get<gameplay::PostProcessComponent>(post)) {
                 c->settings.auto_exposure = c->settings.fog = c->settings.color_grading =

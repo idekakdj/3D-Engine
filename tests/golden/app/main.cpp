@@ -185,7 +185,7 @@ void particle_stage(SceneBuilder& b) {
     b.camera(Vec3(0.0f, 2.0f, 8.2f), 0.0f, -7.0f, 46.0f);
 }
 
-// ADR-0023: ground seen from head height - painted layers, rock on a steep bank, tiling far away.
+// ADR-0024: ground seen from head height - painted layers, rock on a steep bank, tiling far away.
 void terrain_closeup(SceneBuilder& b) {
     auto             data = std::make_shared<TerrainData>(129);
     TerrainComponent t;
@@ -246,7 +246,7 @@ void flat_environment(CaseContext& c, Vec3 ambient = Vec3(0.02f)) {
     c.settings.ibl = false;
 }
 
-// ADR-0023: a long stage for the post effects - posts receding into the distance, two near objects.
+// ADR-0024: a long stage for the post effects - posts receding into the distance, two near objects.
 renderer::PostProcessSettings& post_stage(CaseContext& c) {
     SceneBuilder& b     = c.b;
     const AssetId floor = b.material("post_floor", Vec3(0.35f, 0.33f, 0.3f), 0.0f, 0.8f);
@@ -440,22 +440,22 @@ const std::vector<GoldenCase>& cases() {
               c.settings.lod_pixel_error = 0.1f; // a small image: several levels in one view
               c.b.camera(Vec3(0.0f, 0.0f, 4.0f), 0.0f, 0.0f);
           } },
-        { "terrain", "terrain layers blended per pixel, seen from head height (ADR-0023)", false,
+        { "terrain", "terrain layers blended per pixel, seen from head height (ADR-0024)", false,
           [](CaseContext& c) { terrain_closeup(c.b); } },
-        { "post_exposure", "auto exposure brightens a dimly lit stage (ADR-0023)", false,
+        { "post_exposure", "auto exposure brightens a dimly lit stage (ADR-0024)", false,
           [](CaseContext& c) {
               post_stage(c).auto_exposure = true;
               flat_environment(c, Vec3(0.01f));
               c.b.w.registry().view<LightComponent>().each([](LightComponent& l) { l.intensity = 0.25f; });
           } },
-        { "post_fog", "exponential height fog with sun in-scattering over geometry and sky (ADR-0023)", false,
+        { "post_fog", "exponential height fog with sun in-scattering over geometry and sky (ADR-0024)", false,
           [](CaseContext& c) {
               renderer::PostProcessSettings& p = post_stage(c);
               p.fog                = true;
               p.fog_density        = 0.06f;
               p.fog_height_falloff = 0.35f;
           } },
-        { "post_grading", "colour grading and vignette (ADR-0023)", false,
+        { "post_grading", "colour grading and vignette (ADR-0024)", false,
           [](CaseContext& c) {
               renderer::PostProcessSettings& p = post_stage(c);
               p.color_grading         = true;
@@ -467,7 +467,7 @@ const std::vector<GoldenCase>& cases() {
               p.gamma                 = Vec3(1.05f, 1.0f, 0.95f);
               p.vignette              = 0.55f;
           } },
-        { "post_dof", "depth of field focused on the middle sphere (ADR-0023)", false,
+        { "post_dof", "depth of field focused on the middle sphere (ADR-0024)", false,
           [](CaseContext& c) {
               renderer::PostProcessSettings& p = post_stage(c);
               p.depth_of_field = true;

@@ -1,5 +1,5 @@
 // shaders/renderer/exposure_histogram.comp — log-luminance histogram of the HDR image, one sample
-// per 2x2 block (ADR-0023).
+// per 2x2 block (ADR-0024).
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "common/bindless.glsl"

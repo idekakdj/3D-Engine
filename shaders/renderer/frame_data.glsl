@@ -84,7 +84,7 @@ struct GpuMaterial {
     uint  pad1;
 };
 
-// ADR-0023: terrain layer parameters (gpu_data.h GpuTerrain).
+// ADR-0024: terrain layer parameters (gpu_data.h GpuTerrain).
 struct GpuTerrain {
     vec4  tint[4];    // rgb = linear factor of the layer texture, a = roughness
     vec4  average[4]; // linear albedo (captures)
@@ -237,8 +237,8 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Fr
     uint  reflection_probe_count;
     uint  reflection_pad;
     DrawInstanceBuffer draw_instances; // instance indices of instanced draws (AE_PASS_INSTANCE_LIST)
-    TerrainBuffer terrains; // ADR-0023
-    vec3  fog_color;        // ADR-0023: height fog
+    TerrainBuffer terrains; // ADR-0024
+    vec3  fog_color;        // ADR-0024: height fog
     float fog_density;
     vec3  fog_sun_color;
     float fog_sun_exponent;

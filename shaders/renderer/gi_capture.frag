@@ -30,7 +30,7 @@ void main() {
     GpuMaterial m = frame.materials.items[inst.material];
 
     vec4 base = m.base_color * ae_sample_or(m.base_color_tex, v_uv, vec4(1.0));
-    if ((m.flags & AE_MATERIAL_TERRAIN) != 0u) { // ADR-0023: average layer colours
+    if ((m.flags & AE_MATERIAL_TERRAIN) != 0u) { // ADR-0024: average layer colours
         base.rgb *= ae_terrain_capture_albedo(frame.terrains.items[m.terrain], v_uv);
     }
     if ((m.flags & AE_MATERIAL_MASKED) != 0u && base.a < m.alpha_cutoff) {

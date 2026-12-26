@@ -1606,3 +1606,15 @@ variable all worked. Fixes:
 * Crash reports: `<cache>/crashes/<UTC time>/` with report, last 200 log lines and a minidump (Windows)
   or backtrace (Linux). Never sent anywhere. No message box in automated runs. The editor offers an
   unseen report at the next start. Test hook: `AETHER_CRASH_TEST=segv|abort|terminate`.
+
+**ADR-0024 — per-pixel terrain layers and post effects (2026-12-26).** Supersedes the CPU bake of ADR-0021.
+* Terrain: each chunk has a weight map; the forward shader samples four tiling layers in terrain-local
+  metres (distance blend against repetition, triplanar rock on slopes, grain up close). It is a separate
+  pipeline variant, so other materials do not run it. GI / reflection captures use average layer colours.
+  Known limits: no mips on weight maps, automatic rock per weight sample.
+* Post effects: `PostProcessComponent` -> `RenderScene::post`; the first visible, enabled one wins.
+  Everything is off by default and then adds no passes. Fog is applied in the material, sky and particle
+  shaders; the chain is particles, depth of field, auto exposure, bloom, tonemap with grading.
+* Auto exposure: 256-bin log-luminance histogram, percentile clipped; snaps on the first frame and on a
+  camera cut (over 5 m or about 45 degrees in one frame). Not covered by an automated test: the cut.
+* Not done: fog in GI / reflection captures. GPU cost on real hardware unknown.

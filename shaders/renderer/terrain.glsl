@@ -1,4 +1,4 @@
-// shaders/renderer/terrain.glsl — terrain layer blending (ADR-0023). The weight map says how much of
+// shaders/renderer/terrain.glsl — terrain layer blending (ADR-0024). The weight map says how much of
 // each of four tiling layers a point shows; the layers are sampled in terrain-local metres.
 // Include after "common/bindless.glsl" and "frame_data.glsl".
 #ifndef AE_TERRAIN_GLSL

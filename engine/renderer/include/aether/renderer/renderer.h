@@ -55,7 +55,7 @@ struct TextureUpload {
 
 enum class BlendMode : u8 { Opaque = 0, Masked, Translucent };
 
-// ADR-0023 (additive): a terrain surface. The forward pass blends four tiling layers per pixel
+// ADR-0024 (additive): a terrain surface. The forward pass blends four tiling layers per pixel
 // instead of reading base_color_tex; GI / reflection captures use the layers' average colours.
 struct TerrainSurface {
     TextureHandle weights; // RGBA8Unorm: weight of layer 0..3, one texel per height sample
@@ -221,7 +221,7 @@ struct RendererStats {
     u32 particle_slots = 0;
     // LOD (additive): `triangles` had every mesh been drawn at LOD 0.
     u32 triangles_full = 0;
-    // ADR-0023 (additive): render-graph passes of the frame.
+    // ADR-0024 (additive): render-graph passes of the frame.
     u32 render_passes = 0;
 };
 

@@ -150,7 +150,7 @@ struct RenderParticleEmitter {
     f32            bounce = 0.4f;       // restitution; 0 = particles die on impact
 };
 
-// Post effects and fog (ADR-0023, additive). Every effect is off by default; with all of them off
+// Post effects and fog (ADR-0024, additive). Every effect is off by default; with all of them off
 // the image and the render passes are exactly what they are without this struct.
 struct PostProcessSettings {
     // Auto exposure: a luminance histogram of the lit image. The part between the two percentiles is
@@ -211,7 +211,7 @@ struct RenderScene {
     std::vector<Mat4>               joint_matrices; // global skinning palette pool
     std::vector<RenderParticleEmitter> particle_emitters;
     f64                             particle_time = 0.0; // simulation clock of the particles (s)
-    PostProcessSettings             post{};              // ADR-0023
+    PostProcessSettings             post{};              // ADR-0024
 
     void clear() {
         instances.clear();

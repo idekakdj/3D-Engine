@@ -334,7 +334,7 @@ std::vector<PipelineSpec> build_pipeline_specs(const rhi::DeviceFeatures& featur
         s.per_target_format = true;
         specs[pipeline_index(PipelineId::Tonemap)] = std::move(s);
     }
-    { // ADR-0023
+    { // ADR-0024
         PipelineSpec s = specs[pipeline_index(PipelineId::Tonemap)];
         s.name = "Tonemap.PostFx";
         s.fs.defines.push_back(def("AE_POST_FX"));
@@ -369,7 +369,7 @@ std::vector<PipelineSpec> build_pipeline_specs(const rhi::DeviceFeatures& featur
         s.per_target_format = true;
         specs[pipeline_index(PipelineId::DebugLines)] = std::move(s);
     }
-    { // ADR-0023
+    { // ADR-0024
         PipelineSpec s = mesh_spec(MeshPass::Forward, false, false, false, features);
         s.fs.defines.push_back(def("AE_TERRAIN"));
         s.name = "Mesh.TerrainForward";

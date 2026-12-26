@@ -1,4 +1,4 @@
-// shaders/renderer/dof_common.glsl — shared block and CoC of the depth-of-field shaders (ADR-0023).
+// shaders/renderer/dof_common.glsl — shared block and CoC of the depth-of-field shaders (ADR-0024).
 // CoC = blur radius in HALF-resolution pixels, negative in front of the focus distance.
 #include "frame_data.glsl"
 

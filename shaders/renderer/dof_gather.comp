@@ -1,4 +1,4 @@
-// shaders/renderer/dof_gather.comp — the two blurred layers, on a golden-angle disc (ADR-0023).
+// shaders/renderer/dof_gather.comp — the two blurred layers, on a golden-angle disc (ADR-0024).
 //   far:  a sample counts only if its own blur reaches this pixel, and never more than the centre's,
 //         so sharp foreground does not bleed into the blurred background. a = 1 where the centre is far.
 //   near: samples in front of the focus spread over their surroundings, sharp or not; premultiplied,

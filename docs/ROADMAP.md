@@ -73,7 +73,8 @@ animation graph editor, consoles, macOS.
 | 2.4 In-game UI, 2.5 Saves and scene switching | done on Linux as the Lua tables `ui`, `save`, `game`; demo `scenes/mini_game.aescene`. Mouse capture for first-person games: Lua `input.set_mouse_captured`, nodes Capture Mouse / Mouse Delta |
 | 1.5 CI and portable scripts | in: `.github/workflows/ci.yml` builds Windows (MSVC) and Linux on every push; all four jobs pass (Windows Debug + Release, Linux, golden images) |
 | 2.3 Particles | done: GPU-simulated, 5 presets, golden image; demo `scenes/particles.aescene`. Cost on Arc not yet measured |
-| 3.2 Terrain | done: Create > Terrain, sculpt / paint brushes, undo, collision, chunk LOD; demo `scenes/terrain.aescene`. Ground texture is baked, so it is blurry up close until the renderer blends layers |
+| 3.2 Terrain | done: Create > Terrain, sculpt / paint brushes, undo, collision, chunk LOD; demo `scenes/terrain.aescene`. Layers are blended per pixel (ADR-0024): sharp up close, 1 km terrain textures 91 -> 10 MB, paint step up to 8x faster |
+| 3.4 Post effects | done: auto exposure, height fog, colour grading, depth of field; off by default, goldens added. Cost on Arc not yet measured |
 | 3.1 LOD | done: up to 4 extra levels per mesh made at import, chosen by on-screen error. Stress scene 51.3 M -> 3.2 M triangles. Popping in motion and sun-shadow levels still need a look on Arc |
 | 4.1 Export Game | done on Linux (File > Export Game, folder + zip); Windows run pending. Exported games still carry Aether's icon |
 | 4.3 User guide, crash reports | done: `docs/USER_GUIDE.md` (Help > User Guide), local crash reports tested on Linux; the Windows dump and message box are not yet tried by hand. Code signing and LICENSE wait for the owner |

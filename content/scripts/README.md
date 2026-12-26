@@ -181,6 +181,22 @@ if y then self.entity:set_world_position(Vec3(10, y + 1, -4)) end
 
 `physics.raycast` hits terrain too (its `entity` is the terrain). See `terrain/walker.lua`.
 
+## Post effects (`post`)
+
+Changes the scene's Post Processing component (Create > Post Processing). Names are those in the scene
+file: `auto_exposure`, `fog`, `fog_density`, `fog_color`, `color_grading`, `contrast`, `saturation`,
+`temperature`, `vignette`, `depth_of_field`, `focus_distance`, `aperture`, ...
+
+| Call | |
+|---|---|
+| `post.get(name)` | the value (boolean, number or `Vec3`), or `nil` without a component or for an unknown name |
+| `post.set(name, value)` | `true` when set; `false` without a component, for an unknown name or a wrong type |
+
+```lua
+post.set("fog", true)
+post.set("fog_density", 0.05)
+```
+
 ## Audio
 
 | Call | |

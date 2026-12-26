@@ -15,7 +15,7 @@
 // world scale, axis-aligned). Up to 8 visible, enabled probes are used; the smallest box wins where
 // they overlap. Serialized as "ReflectionProbe".
 //
-// PostProcessComponent (ADR-0023) holds the scene's post effects (auto exposure, fog, colour grading,
+// PostProcessComponent (ADR-0024) holds the scene's post effects (auto exposure, fog, colour grading,
 // depth of field; all off by default). The entity's position does not matter; the first visible,
 // enabled one is used. Serialized as "PostProcess".
 //

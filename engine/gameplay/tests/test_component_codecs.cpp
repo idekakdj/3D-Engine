@@ -155,7 +155,7 @@ TEST_CASE("camera and material override components round-trip") {
     CHECK_FALSE(mo.slot(7).is_valid());
 }
 
-TEST_CASE("post process component round-trips every setting (ADR-0023)") {
+TEST_CASE("post process component round-trips every setting (ADR-0024)") {
     World world;
     REQUIRE(register_default_codecs(world));
     const Entity         e = world.create("Post");
