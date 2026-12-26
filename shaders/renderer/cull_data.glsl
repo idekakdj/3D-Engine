@@ -14,6 +14,17 @@
 
 #define AE_CULL_NEVER_CULL 1u
 
+// Levels of detail (lod.h LodTable).
+#define AE_MAX_LODS 5u
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer LodTableRef {
+    uint  count; // levels including LOD 0 (1 = no chain)
+    float error[AE_MAX_LODS];
+    uint  index_delta[AE_MAX_LODS];
+    uint  index_count[AE_MAX_LODS];
+    uint  meshlet_delta[AE_MAX_LODS];
+    uint  meshlet_count[AE_MAX_LODS];
+};
+
 // Counter buffer words (kCounter* in gpu_data.h).
 #define AE_COUNTER_PHASE1           0u
 #define AE_COUNTER_PHASE2           uint(AE_MAX_DRAW_BATCHES)
@@ -23,6 +34,7 @@
 #define AE_COUNTER_VISIBLE          (AE_COUNTER_STATS + 2u)
 #define AE_COUNTER_TRIANGLES        (AE_COUNTER_STATS + 3u)
 #define AE_COUNTER_PICK             (AE_COUNTER_STATS + 4u)
+#define AE_COUNTER_TRIANGLES_FULL   (AE_COUNTER_STATS + 5u)
 
 #define AE_CULL_PHASE_FRUSTUM 0u
 #define AE_CULL_PHASE_1       1u
@@ -56,9 +68,8 @@ struct GpuCullInstance {
     MeshletBuffer meshlets;   // ADR-0010: meshlet batches only
     WordBuffer    meshlet_words;
     uint meshlet_count;
-    uint pad0;
-    uint pad1;
-    uint pad2;
+    float lod_scale;
+    LodTableRef lods;
 };
 
 struct GpuMeshTaskCommand { // VkDrawMeshTasksIndirectCommandEXT + candidate
@@ -66,7 +77,7 @@ struct GpuMeshTaskCommand { // VkDrawMeshTasksIndirectCommandEXT + candidate
     uint group_y;
     uint group_z;
     uint candidate;
-    uint pad;
+    uint lod;
 };
 
 struct GpuDrawCommand { // VkDrawIndexedIndirectCommand
@@ -88,6 +99,10 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Cu
     uint  plane_count;
     uint  pad0;
     uint  batch_offset[AE_MAX_DRAW_BATCHES];
+    vec3  lod_eye;
+    float lod_k;
+    float lod_near;
+    uint  lod_ortho;
 };
 layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer DrawCommandBuffer { GpuDrawCommand cmds[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer MeshTaskCommandBuffer { GpuMeshTaskCommand cmds[]; };

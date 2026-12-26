@@ -14,6 +14,7 @@
 //
 // Exit codes: 0 match / reference written, 1 mismatch or failure, 2 usage, 77 skipped (no
 // reference recorded for this device class, or the case needs a feature the device lacks).
+#include "aether/assets/mesh_processing.h"
 #include "aether/core/log.h"
 #include "aether/core/paths.h"
 #include "aether/golden/image_compare.h"
@@ -352,6 +353,30 @@ const std::vector<GoldenCase>& cases() {
               particle_stage(c.b);
           },
           1.0f / 12.0f },
+        { "lod", "levels of detail by distance, shown by the LOD debug view", false,
+          [](CaseContext& c) {
+              flat_environment(c);
+              const AssetId  white = c.b.material("white", Vec3(0.8f), 0.0f, 0.6f);
+              const AssetId  dense = assets::make_asset_id("golden", "dense_sphere");
+              assets::MeshData ball = make_sphere_mesh(0.5f, 128, 64);
+              assets::generate_lods(ball);
+              c.b.cache.add_mesh(dense, ball, "dense_sphere");
+              const f32 distance[6] = { 2.0f, 2.8f, 4.0f, 6.0f, 10.0f, 18.0f };
+              for (int i = 0; i < 6; ++i) {
+                  const Entity e = c.b.w.create("Ball");
+                  MeshRendererComponent mr;
+                  mr.mesh     = dense;
+                  mr.material = white;
+                  c.b.w.add<MeshRendererComponent>(e, mr);
+                  // Spread across the view (two rows), receding: the same mesh ever smaller on screen.
+                  scene::set_local_position(c.b.w, e, Vec3(0.2f * (f32(i % 3) - 1.0f) * 1.6f * distance[i],
+                                                           (i < 3 ? -0.13f : 0.13f) * distance[i], 4.0f - distance[i]));
+                  scene::set_local_scale(c.b.w, e, Vec3(0.6f));
+              }
+              c.settings.debug_view = renderer::DebugView::Lod;
+              c.settings.lod_pixel_error = 0.1f; // a small image: several levels in one view
+              c.b.camera(Vec3(0.0f, 0.0f, 4.0f), 0.0f, 0.0f);
+          } },
         { "shadows", "cascaded sun shadows from a column of cubes", true,
           [](CaseContext& c) {
               const AssetId floor = c.b.material("floor", Vec3(0.8f), 0.0f, 0.7f);

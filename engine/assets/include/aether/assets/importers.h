@@ -46,7 +46,7 @@ namespace aether::assets {
 // Bump whenever importer OUTPUT changes for identical input (forces re-cooks).
 // v2 (ADR-0009): MikkTSpace tangents (vertex splits), cooked mips/BC textures, normal-map
 // texture keys, node animation, texture de-duplication.
-inline constexpr u32 kImporterVersion = 2;
+inline constexpr u32 kImporterVersion = 3; // 3: mesh LOD generation
 
 enum class NormalGeneration : u8 {
     Smooth = 0, // position-welded, area-weighted (default)

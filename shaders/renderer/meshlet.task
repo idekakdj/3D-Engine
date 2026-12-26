@@ -38,7 +38,11 @@ void main() {
 
     uint lid = gl_LocalInvocationID.x;
     uint m = gl_WorkGroupID.x * AE_TASK_GROUP_SIZE + lid;
-    bool visible = m < c.meshlet_count;
+    // The level chosen by gpu_cull.comp: its meshlets follow the submesh's LOD 0 ones.
+    bool visible = m < (cmd.lod == 0u ? c.meshlet_count : c.lods.meshlet_count[cmd.lod]);
+    if (cmd.lod > 0u) {
+        m += c.lods.meshlet_delta[cmd.lod];
+    }
     if (visible && (c.flags & AE_CULL_NEVER_CULL) == 0u) {
         GpuMeshlet ml = c.meshlets.items[m];
         mat3  m3 = mat3(inst.model);

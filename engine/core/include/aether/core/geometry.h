@@ -35,4 +35,15 @@ struct Submesh {
     AABB bounds{};
 };
 
+// Levels of detail (additive). LOD 0 is the submesh itself; up to kMaxMeshLods - 1 coarser
+// index ranges over the SAME vertices live in a separate index list (MeshData::lod_indices),
+// so consumers of the full-detail indices (collision, CPU picking) are unaffected.
+inline constexpr u32 kMaxMeshLods = 5;
+struct SubmeshLod {
+    u32 submesh = 0;
+    u32 first_index = 0; // into the LOD index list
+    u32 index_count = 0;
+    f32 error = 0.0f;    // object-space deviation from LOD 0 (non-decreasing per submesh)
+};
+
 } // namespace aether

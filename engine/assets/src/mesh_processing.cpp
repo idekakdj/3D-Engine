@@ -3,11 +3,14 @@
 
 #include "math_util.h"
 
+#include <meshoptimizer.h>
 #include <mikktspace.h>
 
 #include <algorithm>
 #include <bit>
+#include <cfloat>
 #include <cmath>
+#include <cstddef>
 #include <unordered_map>
 
 namespace aether::assets {
@@ -344,6 +347,47 @@ std::vector<u32> triangle_fan_to_list(Span<const u32> fan) {
         list.insert(list.end(), { fan[0], fan[i], fan[i + 1] });
     }
     return list;
+}
+
+// ===========================================================================
+// Levels of detail
+// ===========================================================================
+void generate_lods(MeshData& mesh) {
+    mesh.lod_indices.clear();
+    mesh.lods.clear();
+    if (mesh.vertices.empty()) return;
+    constexpr f32 kWeights[5] = { 0.5f, 0.5f, 0.5f, 0.25f, 0.25f }; // normal.xyz, uv.xy
+    std::vector<f32> attributes;
+    attributes.reserve(mesh.vertices.size() * 5);
+    for (const Vertex& v : mesh.vertices) {
+        attributes.insert(attributes.end(), { v.normal.x, v.normal.y, v.normal.z, v.uv0.x, v.uv0.y });
+    }
+    std::vector<u32> out;
+    for (u32 s = 0; s < mesh.submeshes.size(); ++s) {
+        const Submesh& sm = mesh.submeshes[s];
+        if (sm.index_count < kLodMinTriangles * 3 || sm.index_count % 3 != 0 ||
+            static_cast<u64>(sm.first_index) + sm.index_count > mesh.indices.size()) {
+            continue;
+        }
+        usize previous = sm.index_count;
+        f32   previous_error = 0.0f;
+        for (u32 level = 1; level < kMaxMeshLods; ++level) {
+            const usize target = (static_cast<usize>(sm.index_count) >> level) / 3 * 3;
+            out.resize(sm.index_count);
+            f32         error = 0.0f;
+            const usize count = meshopt_simplifyWithAttributes(
+                out.data(), mesh.indices.data() + sm.first_index, sm.index_count, &mesh.vertices[0].position.x,
+                mesh.vertices.size(), sizeof(Vertex), attributes.data(), 5 * sizeof(f32), kWeights, 5, nullptr, target,
+                FLT_MAX, meshopt_SimplifyLockBorder | meshopt_SimplifyErrorAbsolute, &error);
+            if (count == 0 || count * 5 > previous * 4 || !std::isfinite(error)) break;
+            meshopt_optimizeVertexCache(out.data(), out.data(), count, mesh.vertices.size());
+            previous = count;
+            previous_error = std::max(previous_error, error);
+            mesh.lods.push_back(SubmeshLod{ s, static_cast<u32>(mesh.lod_indices.size()), static_cast<u32>(count),
+                                            previous_error });
+            mesh.lod_indices.insert(mesh.lod_indices.end(), out.begin(), out.begin() + static_cast<std::ptrdiff_t>(count));
+        }
+    }
 }
 
 } // namespace aether::assets

@@ -11,6 +11,7 @@
 #include "aether/renderer/instance_flags.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <cfloat>
 #include <cstring>
@@ -154,6 +155,12 @@ void RendererImpl::resolve_instances(const RenderScene& scene, GpuInstance* gpu,
     const bool cull = settings_.frustum_culling;
     const bool gpu_cull = gpu_.active; // opaque/masked: frustum (and occlusion) tested on the GPU
     const u32  joint_total = static_cast<u32>(scene.joint_matrices.size());
+    // Main-view level selection; gpu_cull.comp computes the same from the same inputs.
+    const bool    lod_on = settings_.lod;
+    const LodView main_lod = main_lod_view();
+    const bool    lod_colors = settings_.debug_view == DebugView::Lod;
+    lod_history_.resize(n, 0);
+    std::atomic<bool> any_lods{ false };
 
     for_each_chunk(chunks, [&](u32 c) {
         const u32 begin = c * kCullChunk;
@@ -201,7 +208,21 @@ void RendererImpl::resolve_instances(const RenderScene& scene, GpuInstance* gpu,
             gi.flags = in.flags & instance_flags::kKnownMask;
             gi.joint_offset = r.skinned ? in.first_joint : 0u;
             gi.joint_count = r.skinned ? in.joint_count : 0u;
-            std::memcpy(&gpu[i], &gi, sizeof(GpuInstance)); // write-combined: one sequential write
+            if (lod_on && r.valid && !mesh->lods.empty() && mesh->lods[in.submesh].count > 1) {
+                const LodTable& t = mesh->lods[in.submesh];
+                r.lod_table = &t;
+                r.lods = mesh->lods_gpu + static_cast<u64>(in.submesh) * sizeof(LodTable);
+                r.lod_scale = lod_scale(in.transform);
+                r.lod = select_lod(t, r.lod_scale, lod_distance(main_lod, r.bounds), main_lod.k,
+                                   static_cast<i32>(lod_history_[i]) - 1);
+                any_lods.store(true, std::memory_order_relaxed);
+            }
+            lod_history_[i] = static_cast<u8>(r.lod + 1);
+            GpuInstance out = gi;
+            if (lod_colors) {
+                out.flags |= r.lod << 4; // AE_INSTANCE_LOD_SHIFT
+            }
+            std::memcpy(&gpu[i], &out, sizeof(GpuInstance)); // write-combined: one sequential write
             if (user_ids) {
                 user_ids[i] = in.user_id;
             }
@@ -244,6 +265,7 @@ void RendererImpl::resolve_instances(const RenderScene& scene, GpuInstance* gpu,
         chunk_caster_bounds_[c] = casters;
     });
 
+    lods_present_ = any_lods.load(std::memory_order_relaxed);
     caster_bounds_ = empty_aabb();
     for (const AABB& b : chunk_caster_bounds_) {
         if (b.valid()) {
@@ -304,6 +326,9 @@ void RendererImpl::hash_frame_content(const RenderScene& scene) {
         h.add(v);
     }
     h.add_value(s.shadow_distance);
+    h.add(s.lod ? 1u : 0u); // captures draw levels chosen with these
+    h.add_value(s.lod_pixel_error);
+    h.add_value(s.lod_bias);
     content_hash_ = h.value;
 }
 
@@ -344,9 +369,47 @@ void RendererImpl::build_batch_order() {
     }
 }
 
+LodView RendererImpl::main_lod_view() const {
+    const Mat4& p = view_.proj_unjittered;
+    const bool  ortho = p[2][3] == 0.0f;
+    const f32   pixels = 0.5f * static_cast<f32>(output_size_.y) * std::abs(p[1][1]);
+    return make_lod_view(view_.camera_pos, pixels, lod_threshold(1.0f), view_.near_z, ortho);
+}
+
+f32 RendererImpl::lod_threshold(f32 scale) const {
+    return settings_.lod_pixel_error * std::exp2(settings_.lod_bias) * scale;
+}
+
+u32 RendererImpl::view_lod(const ResolvedInstance& r, const LodView& view) const {
+    return r.lod_table == nullptr ? 0u
+                                  : select_lod(*r.lod_table, r.lod_scale, lod_distance(view, r.bounds), view.k);
+}
+
+// The batch key of a secondary view is (pipeline, mesh range, level): the source order keeps
+// instances of one mesh range adjacent, and each such run is split by level here.
 void RendererImpl::fill_view(const ViewJob& job) const {
     ViewList& out = *job.out;
     const bool shadow = job.pass == MeshPass::Shadow;
+    DrawItem                run{};  // the run being collected (LOD 0 range)
+    const ResolvedInstance* head = nullptr;
+    auto flush = [&] {
+        for (u32 level = 0; level < kMaxMeshLods; ++level) {
+            std::vector<u32>& bucket = out.buckets[level];
+            if (bucket.empty()) {
+                continue;
+            }
+            DrawItem d = run;
+            if (level > 0) { // every instance of the run shares the mesh, hence the chain
+                d.first_index += head->lod_table->index_delta[level];
+                d.index_count = head->lod_table->index_count[level];
+            }
+            d.instance = static_cast<u32>(out.instances.size());
+            d.instance_count = static_cast<u32>(bucket.size());
+            out.instances.insert(out.instances.end(), bucket.begin(), bucket.end());
+            out.batches.push_back(d);
+            bucket.clear();
+        }
+    };
     for (const u32 i : *job.source) {
         const ResolvedInstance& r = resolved_[i];
         if (job.frustum != nullptr ? !(r.never_cull || frustum_intersects_aabb(*job.frustum, r.bounds))
@@ -355,24 +418,22 @@ void RendererImpl::fill_view(const ViewJob& job) const {
         }
         const bool masked = r.blend == static_cast<u8>(BlendMode::Masked);
         const u32  pipeline = mesh_pipeline_index(job.pass, r.skinned, shadow && masked, shadow && r.double_sided);
-        DrawItem*  last = out.batches.empty() ? nullptr : &out.batches.back();
-        if (last != nullptr && last->pipeline == pipeline && last->skin_arena == r.skin_arena &&
-            last->first_index == r.first_index && last->index_count == r.index_count &&
-            last->vertex_offset == r.vertex_offset) {
-            ++last->instance_count;
-        } else {
-            DrawItem d;
-            d.instance = static_cast<u32>(out.instances.size());
-            d.first_index = r.first_index;
-            d.index_count = r.index_count;
-            d.vertex_offset = r.vertex_offset;
-            d.skin_arena = r.skin_arena;
-            d.skinned = r.skinned;
-            d.pipeline = pipeline;
-            out.batches.push_back(d);
+        if (head == nullptr || run.pipeline != pipeline || run.skin_arena != r.skin_arena ||
+            run.first_index != r.first_index || run.index_count != r.index_count ||
+            run.vertex_offset != r.vertex_offset) {
+            flush();
+            head = &r;
+            run.first_index = r.first_index;
+            run.index_count = r.index_count;
+            run.full_index_count = r.index_count;
+            run.vertex_offset = r.vertex_offset;
+            run.skin_arena = r.skin_arena;
+            run.skinned = r.skinned;
+            run.pipeline = pipeline;
         }
-        out.instances.push_back(i);
+        out.buckets[view_lod(r, job.lod)].push_back(i);
     }
+    flush();
 }
 
 void RendererImpl::cull_views(u32 slot) {
@@ -484,6 +545,11 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
         d.instance = i;
         d.first_index = r.first_index;
         d.index_count = r.index_count;
+        d.full_index_count = r.index_count;
+        if (r.lod > 0) {
+            d.first_index += r.lod_table->index_delta[r.lod];
+            d.index_count = r.lod_table->index_count[r.lod];
+        }
         d.vertex_offset = r.vertex_offset;
         d.skin_arena = r.skin_arena;
         d.skinned = r.skinned;
@@ -502,6 +568,8 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
             c.first_index = r.first_index;
             c.index_count = r.index_count;
             c.vertex_offset = r.vertex_offset;
+            c.lod_scale = r.lod_scale;
+            c.lods = r.lod_table != nullptr ? r.lods : no_lods_gpu_;
             if (meshlet) {
                 c.meshlets = r.meshlets;
                 c.meshlet_words = r.meshlet_words;
@@ -534,8 +602,12 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
     std::sort(opaque_draws_.begin(), opaque_draws_.end(), by_key);
     std::stable_sort(translucent_draws_.begin(), translucent_draws_.end(), by_key);
     for (u32 c = 0; c < cascades_.count; ++c) {
+        // Texel size is fixed by the cascade's fit (split + projection), not the camera position.
+        const f32 texel = std::max(cascades_.matrices[c].texel_world, 1e-6f);
         view_jobs_.push_back(ViewJob{ &cascade_draws_[c], &batch_order_, nullptr, MeshPass::Shadow,
-                                      static_cast<u8>(1u << c) });
+                                      static_cast<u8>(1u << c),
+                                      make_lod_view(Vec3(0.0f), 1.0f / texel, lod_threshold(kLodShadowScale),
+                                                    1.0f, true) });
     }
     cpu_visible_ = visible;
     stats_.instances_visible = visible;
@@ -585,6 +657,11 @@ void RendererImpl::write_cull_data(GpuCullInstance* candidates, GpuCullView* vie
     v.plane_count = settings_.frustum_culling ? view_.frustum.plane_count : 0u;
     v.view_proj = view_.view_proj; // jittered, like the depth buffer
     v.viewport = Vec2(output_size_);
+    const LodView lod = main_lod_view();
+    v.lod_eye = lod.eye;
+    v.lod_k = lod.k;
+    v.lod_near = lod.near_z;
+    v.lod_ortho = lod.ortho ? 1u : 0u;
     for (u32 b = 0; b < kMaxDrawBatches; ++b) {
         v.batch_offset[b] = gpu_.batch_offset[b];
     }
@@ -636,7 +713,7 @@ void RendererImpl::collect_readbacks(u32 slot) {
     if (base != nullptr) {
         const u32* w = base + static_cast<usize>(slot) * kReadbackWords;
         if (rs.gpu_stats) {
-            for (u32 k = 0; k < 4; ++k) {
+            for (u32 k = 0; k < static_cast<u32>(gpu_stats_latched_.size()); ++k) {
                 gpu_stats_latched_[k] = w[k];
             }
         }
@@ -784,6 +861,7 @@ void RendererImpl::draw_items(rhi::CommandList& cmd, std::span<const DrawItem> i
         }
         if (count_stats) {
             stats_.triangles += d.index_count / 3;
+            stats_.triangles_full += d.full_index_count / 3;
         }
     }
 }
@@ -872,6 +950,7 @@ void RendererImpl::setup_spot_views() {
         sh.view_proj = proj * view;
         sh.frustum = extract_frustum(sh.view_proj, true, false);
         sh.texel_scale = 2.0f * std::tan(half) / size;
+        sh.lod = make_lod_view(c->position, 1.0f / sh.texel_scale, lod_threshold(kLodShadowScale), near_z, false);
         sh.layer = static_cast<u32>(spot_shadows_.size());
         gpu_lights_[c->light].shadow = static_cast<u32>(spot_shadows_.size());
         spot_shadows_.push_back(sh);
@@ -922,6 +1001,7 @@ void RendererImpl::setup_point_views() {
             sh.view_proj = proj * look_at(c->position, c->position + face.forward, face.up);
             sh.frustum = extract_frustum(sh.view_proj, true, false);
             sh.texel_scale = 2.0f * tan_half / size;
+            sh.lod = make_lod_view(c->position, 1.0f / sh.texel_scale, lod_threshold(kLodShadowScale), near_z, false);
             sh.layer = slot * kPointShadowFaces + f;
             sh.point = true;
             spot_shadows_.push_back(sh);
@@ -959,6 +1039,7 @@ void RendererImpl::cull_spot_shadows(const RenderScene& scene) {
             }
             casters.push_back(i);
             sig.add(r.caster_hash);
+            sig.add(view_lod(r, spot_shadows_[first].lod)); // from the light: camera motion keeps it
             skinned = skinned || r.skinned;
         }
         // Spot layers come first in spot_shadows_, so a point light's slot is its layer / 6.
@@ -972,7 +1053,7 @@ void RendererImpl::cull_spot_shadows(const RenderScene& scene) {
             spot_shadows_[v].render = render;
             if (render) {
                 view_jobs_.push_back(ViewJob{ &spot_draws_[v], &casters, &spot_shadows_[v].frustum,
-                                              MeshPass::Shadow, 0 });
+                                              MeshPass::Shadow, 0, spot_shadows_[v].lod });
             }
         }
     }
@@ -1099,6 +1180,9 @@ void RendererImpl::setup_gi(const RenderScene& scene) {
             vs.view_proj = proj * look_at(pos, pos + face.forward, face.up);
             vs.frustum = extract_frustum(vs.view_proj, true, false);
             vs.layer = s * kPointShadowFaces + f;
+            // 90 degree faces: half the capture size is one unit at distance 1.
+            vs.lod = make_lod_view(pos, 0.5f * static_cast<f32>(std::clamp(settings_.gi_capture_size, 8u, 64u)),
+                                   lod_threshold(kLodGiScale), near_z, false);
             gi_.views.push_back(vs);
         }
     }
@@ -1110,7 +1194,8 @@ void RendererImpl::cull_gi(const RenderScene& scene) {
     (void)scene;
     // Every opaque / masked instance (casting shadows or not) is seen by the probes.
     for (u32 v = 0; v < gi_.views.size(); ++v) {
-        view_jobs_.push_back(ViewJob{ &gi_draws_[v], &batch_order_, &gi_.views[v].frustum, MeshPass::GiCapture, 0 });
+        view_jobs_.push_back(ViewJob{ &gi_draws_[v], &batch_order_, &gi_.views[v].frustum, MeshPass::GiCapture, 0,
+                                      gi_.views[v].lod });
     }
 }
 
@@ -1394,6 +1479,8 @@ void RendererImpl::setup_reflections(const RenderScene& scene) {
                 v.view_proj = proj * look_at(s.position, s.position + face.forward, face.up);
                 v.frustum = extract_frustum(v.view_proj, true, false);
                 v.layer = f;
+                v.lod = make_lod_view(s.position, 0.5f * static_cast<f32>(s.size), lod_threshold(kLodReflectionScale),
+                                      near_z, false);
                 refl_views_.push_back(v);
             }
             s.dirty = false;
@@ -1420,7 +1507,8 @@ void RendererImpl::setup_reflections(const RenderScene& scene) {
 void RendererImpl::cull_reflections(const RenderScene& scene) {
     (void)scene;
     for (u32 v = 0; v < refl_views_.size(); ++v) {
-        view_jobs_.push_back(ViewJob{ &refl_draws_[v], &batch_order_, &refl_views_[v].frustum, MeshPass::GiCapture, 0 });
+        view_jobs_.push_back(ViewJob{ &refl_draws_[v], &batch_order_, &refl_views_[v].frustum, MeshPass::GiCapture, 0,
+                                      refl_views_[v].lod });
     }
 }
 
@@ -1591,6 +1679,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
                       FrameArena::padded(kMaxGiProbesPerFrame * sizeof(u32)) +
                       FrameArena::padded(kMaxReflectionProbes * sizeof(GpuReflectionProbe)) +
                       FrameArena::padded(ParticleSystem::upload_bytes(scene)) +
+                      FrameArena::padded(sizeof(LodTable)) +
                       FrameArena::kAlignment * 16;
     if (!frame_arena_.begin_frame(slot, bytes)) {
         cmd.pop_debug_group();
@@ -1615,6 +1704,15 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
         cmd.pop_debug_group();
         return;
     }
+
+    const auto a_no_lod = frame_arena_.allocate(sizeof(LodTable));
+    if (!a_no_lod.valid()) {
+        cmd.pop_debug_group();
+        return;
+    }
+    const LodTable no_lod{};
+    std::memcpy(a_no_lod.cpu, &no_lod, sizeof(LodTable));
+    no_lods_gpu_ = a_no_lod.gpu;
 
     // ---- CPU culling (parallel) ----
     resolve_instances(scene, static_cast<GpuInstance*>(a_inst.cpu),
@@ -1645,9 +1743,9 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
         write_cull_data(static_cast<GpuCullInstance*>(a_cull.cpu), static_cast<GpuCullView*>(a_cull_view.cpu));
         gpu_.candidates_gpu = a_cull.gpu;
         gpu_.view_gpu = a_cull_view.gpu;
-        if (gpu_.occlusion) {
+        if (gpu_.occlusion || lods_present_) { // also holds each instance's level (hysteresis)
             ensure_visibility_buffer(static_cast<u32>(n_inst));
-            gpu_.occlusion = visibility_buffer_.is_valid();
+            gpu_.occlusion = gpu_.occlusion && visibility_buffer_.is_valid();
         }
     }
     if (gpu_.active || pick_this_frame_) {
@@ -1774,6 +1872,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
         stats_.instances_gpu_occlusion_culled = gpu_.occlusion ? gpu_stats_latched_[1] : 0u;
         stats_.instances_visible = cpu_visible_ + gpu_stats_latched_[2];
         stats_.triangles += gpu_stats_latched_[3];
+        stats_.triangles_full += gpu_stats_latched_[5];
     }
     cmd.pop_debug_group();
     stats_.cpu_record_ms = (now_seconds() - t0) * 1000.0;
@@ -2126,7 +2225,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
         RGBufferDesc dcd;
         dcd.size = static_cast<u64>(gpu_.cmd_capacity) * 2 * sizeof(GpuDrawCommand); // phase 1 | phase 2
         draws = g.create_buffer(dcd, "GpuCull.DrawCommands");
-        if (occlusion) {
+        if (occlusion || (lods_present_ && visibility_buffer_.is_valid())) {
             visibility = g.import_buffer(visibility_buffer_, static_cast<u64>(visibility_capacity_) * sizeof(u32),
                                          visibility_state_, rhi::ResourceState::ShaderWrite, "GpuCull.Visibility");
             visibility_state_ = rhi::ResourceState::ShaderWrite;
@@ -2144,7 +2243,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
         RGPassBuilder pass = g.add_pass(name);
         pass.write(draws, rhi::ResourceState::ShaderWrite).write(counters, rhi::ResourceState::ShaderWrite);
         if (visibility.valid()) {
-            if (phase == kCullPhase2) {
+            if (phase != kCullPhase1) {
                 pass.write(visibility, rhi::ResourceState::ShaderWrite);
             } else {
                 pass.read(visibility, rhi::ResourceState::ShaderRead);
@@ -2166,6 +2265,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             c.counts = ctx.address(counters) + static_cast<u64>(second ? kCounterPhase2 : kCounterPhase1) * sizeof(u32);
             c.stats = ctx.address(counters);
             c.visibility = visibility.valid() ? ctx.address(visibility) : 0u;
+            c.history = visibility.valid() ? 1u : 0u;
             c.count = gpu_.candidates;
             c.phase = phase;
             ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(c), &c);

@@ -278,6 +278,7 @@ inline constexpr u32 kCounterOcclusionCulled = kCounterStats + 1;
 inline constexpr u32 kCounterVisible = kCounterStats + 2;
 inline constexpr u32 kCounterTriangles = kCounterStats + 3;
 inline constexpr u32 kCounterPick = kCounterStats + 4;
+inline constexpr u32 kCounterTrianglesFull = kCounterStats + 5; // LOD 0 triangles of the same draws
 inline constexpr u32 kReadbackWords = 8;                      // words copied per frame slot
 inline constexpr u32 kCounterWords = kCounterStats + kReadbackWords;
 
@@ -305,12 +306,14 @@ struct GpuCullInstance {
     u64  meshlets = 0;       // 48 GpuMeshlet array (device address)
     u64  meshlet_words = 0;  // 56 u32 vertex-index / packed-triangle words of the mesh
     u32  meshlet_count = 0;  // 64
-    u32  pad[3]{};           // 68
+    f32  lod_scale = 0.0f;   // 68 largest axis scale of the instance
+    u64  lods = 0;           // 72 LodTable (lod.h); always valid, count 1 = no chain
 };
 static_assert(sizeof(GpuCullInstance) == 80);
 static_assert(offsetof(GpuCullInstance, batch) == 28);
 static_assert(offsetof(GpuCullInstance, meshlets) == 48);
 static_assert(offsetof(GpuCullInstance, meshlet_count) == 64);
+static_assert(offsetof(GpuCullInstance, lods) == 72);
 
 // ---------------------------------------------------------------------------
 // Meshlets (ADR-0010). Built per submesh by meshoptimizer at register_mesh(); one GPU buffer per
@@ -366,11 +369,16 @@ struct GpuCullView {
     u32   plane_count = 6;                // 184 0 disables frustum culling
     u32   pad0 = 0;                       // 188
     u32   batch_offset[kMaxDrawBatches]{}; // 192 first command of each batch in a phase's array
+    Vec3  lod_eye{ 0.0f };                // main-view LodView (lod.h); identical in both phases
+    f32   lod_k = 0.0f;
+    f32   lod_near = 0.1f;
+    u32   lod_ortho = 0;
 };
 static_assert(offsetof(GpuCullView, view_proj) == 96);
 static_assert(offsetof(GpuCullView, hzb_size) == 168);
 static_assert(offsetof(GpuCullView, batch_offset) == 192);
-static_assert(sizeof(GpuCullView) == 192 + 4 * kMaxDrawBatches);
+static_assert(offsetof(GpuCullView, lod_eye) == 192 + 4 * kMaxDrawBatches);
+static_assert(sizeof(GpuCullView) == 216 + 4 * kMaxDrawBatches);
 
 // ---------------------------------------------------------------------------
 // Push-constant blocks (<= 128 bytes; the universal layout exposes them to all stages).
@@ -415,7 +423,8 @@ struct CullPush {
     u64 visibility = 0;       // 40 per-instance visibility of the previous frame (occlusion)
     u32 count = 0;            // 48 candidates
     u32 phase = 0;            // 52 kCullPhase*
-    u32 pad[2]{};
+    u32 history = 0;          // 56 1 = `visibility` is bound (also holds each instance's LOD)
+    u32 pad = 0;
 };
 static_assert(sizeof(CullPush) == 64);
 

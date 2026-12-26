@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <vector>
 
 using namespace aether;
 using namespace aether::assets;
@@ -172,4 +173,73 @@ TEST_CASE("mesh_processing: strip and fan triangulation keep winding") {
     const std::vector<u32> fan{ 0, 1, 2, 3 };
     CHECK(triangle_fan_to_list(fan) == std::vector<u32>{ 0, 1, 2, 0, 2, 3 });
     CHECK(triangle_strip_to_list(std::vector<u32>{ 0, 1 }).empty());
+}
+
+namespace {
+// An n x n quad grid over [0, 1]^2 bent into a shallow dome, appended as one submesh.
+void add_grid(MeshData& m, u32 n, f32 x_offset) {
+    const u32 base = static_cast<u32>(m.vertices.size());
+    for (u32 y = 0; y <= n; ++y) {
+        for (u32 x = 0; x <= n; ++x) {
+            const f32 u = static_cast<f32>(x) / static_cast<f32>(n), v = static_cast<f32>(y) / static_cast<f32>(n);
+            Vertex    p = vtx({ u + x_offset, v, 0.2f * std::sin(3.14159f * u) * std::sin(3.14159f * v) }, { u, v });
+            p.normal = Vec3(0.0f, 0.0f, 1.0f);
+            m.vertices.push_back(p);
+        }
+    }
+    const u32 first = static_cast<u32>(m.indices.size());
+    for (u32 y = 0; y < n; ++y) {
+        for (u32 x = 0; x < n; ++x) {
+            const u32 a = base + y * (n + 1) + x;
+            m.indices.insert(m.indices.end(), { a, a + 1, a + n + 2, a, a + n + 2, a + n + 1 });
+        }
+    }
+    m.submeshes.push_back(Submesh{ first, static_cast<u32>(m.indices.size()) - first, 0, {} });
+}
+} // namespace
+
+TEST_CASE("mesh_processing: LOD chains") {
+    MeshData m;
+    add_grid(m, 48, 0.0f);
+    add_grid(m, 4, 2.0f); // too small for LODs
+    add_grid(m, 32, 4.0f);
+    const std::vector<Vertex> vertices = m.vertices;
+    const std::vector<u32>    indices = m.indices;
+    generate_lods(m);
+    CHECK(m.indices == indices);                  // LOD 0 untouched
+    CHECK(m.vertices.size() == vertices.size());  // shared vertex buffer
+    REQUIRE_FALSE(m.lods.empty());
+    u32 submesh = 0, levels = 0, previous = 0;
+    f32 error = 0.0f;
+    for (const SubmeshLod& l : m.lods) {
+        CHECK(l.submesh != 1);
+        CHECK(l.submesh >= submesh);
+        if (l.submesh != submesh || levels == 0) {
+            submesh = l.submesh;
+            levels = 0;
+            previous = m.submeshes[submesh].index_count;
+            error = 0.0f;
+        }
+        CHECK(++levels < kMaxMeshLods);
+        CHECK(l.index_count % 3 == 0);
+        CHECK(l.index_count * 5 <= previous * 4);
+        CHECK(l.error >= error);
+        REQUIRE(static_cast<usize>(l.first_index) + l.index_count <= m.lod_indices.size());
+        // Borders are locked: the coarse range still spans the whole patch of its own submesh.
+        const AABB full = compute_bounds(m.vertices, m.indices, m.submeshes[submesh].first_index,
+                                         m.submeshes[submesh].index_count);
+        const AABB lod = compute_bounds(m.vertices, m.lod_indices, l.first_index, l.index_count);
+        CHECK(lod.min.x == full.min.x);
+        CHECK(lod.max.x == full.max.x);
+        CHECK(lod.min.y == full.min.y);
+        CHECK(lod.max.y == full.max.y);
+        previous = l.index_count;
+        error = l.error;
+    }
+    CHECK(submesh == 2);
+
+    // Deterministic and idempotent.
+    const std::vector<u32> first = m.lod_indices;
+    generate_lods(m);
+    CHECK(m.lod_indices == first);
 }

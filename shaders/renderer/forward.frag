@@ -176,6 +176,13 @@ void main() {
         else if (dv == AE_DEBUG_EMISSIVE) d = emissive;
         else if (dv == AE_DEBUG_GI) d = irradiance;
         else if (dv == AE_DEBUG_REFLECTIONS) d = reflection;
+        else if (dv == AE_DEBUG_LOD) {
+            // LOD 0..4: white, green, blue, yellow, red.
+            const vec3 lod_colors[5] = vec3[5](vec3(0.8), vec3(0.2, 0.75, 0.2), vec3(0.2, 0.4, 0.9),
+                                               vec3(0.9, 0.8, 0.1), vec3(0.9, 0.2, 0.15));
+            uint lod = min((frame.instances.items[v_instance].flags >> AE_INSTANCE_LOD_SHIFT) & 7u, 4u);
+            d = lod_colors[lod] * (0.35 + 0.65 * clamp(dot(N, V), 0.0, 1.0));
+        }
         else if (dv == AE_DEBUG_LIGHT_COMPLEXITY) d = ae_heatmap(float(count + frame.directional_count) / 32.0);
         else if (dv == AE_DEBUG_SHADOW_CASCADES) {
             d = frame.cascade_count > 0u && view_z < frame.shadow_distance

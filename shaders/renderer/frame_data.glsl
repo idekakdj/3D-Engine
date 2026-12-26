@@ -51,6 +51,8 @@
 #define AE_DEBUG_OVERDRAW         9u
 #define AE_DEBUG_GI               10u
 #define AE_DEBUG_REFLECTIONS      11u
+#define AE_DEBUG_LOD              12u
+#define AE_INSTANCE_LOD_SHIFT     4u // GpuInstance::flags bits 4..6, set for the LOD view
 
 struct GpuInstance {
     mat4 model;
