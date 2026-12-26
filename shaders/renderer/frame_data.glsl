@@ -157,6 +157,19 @@ struct GpuGiProbe {
 };
 layout(buffer_reference, scalar, buffer_reference_align = 16) buffer GiProbeBuffer { GpuGiProbe items[]; };
 
+// gpu_data.h GpuGiVolume.
+struct GpuGiVolume {
+    GiProbeBuffer probes;
+    vec3  min;
+    float intensity;
+    vec3  inv_spacing;
+    float normal_bias;
+    uvec3 counts;
+    uint  visibility;
+    uvec2 pad;
+};
+layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer GiVolumeBuffer { GpuGiVolume items[]; };
+
 // ADR-0017 (gpu_data.h GpuReflectionProbe).
 struct GpuReflectionProbe {
     vec3  box_min;
@@ -228,13 +241,9 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Fr
     SpotShadowBuffer spot_shadows; // ADR-0012
     uint  spot_shadow_map;         // sampler2DArray (depth, point clamp; gathered + compared in-shader)
     uint  spot_shadow_count;       // GpuSpotShadow entries (spot views + point faces)
-    GiProbeBuffer gi_probes;       // ADR-0016 (0 = off)
-    vec3  gi_min;
-    float gi_intensity;
-    vec3  gi_inv_spacing;
-    float gi_normal_bias;
-    uvec3 gi_counts;
-    uint  gi_visibility;
+    GiVolumeBuffer gi_volumes;     // ADR-0016: smallest box first
+    uint  gi_volume_count;         // 0 = off
+    uint  gi_pad[11];
     ReflectionProbeBuffer reflection_probes; // ADR-0017 (count 0 = none)
     uint  reflection_probe_count;
     uint  reflection_pad;

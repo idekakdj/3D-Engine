@@ -348,4 +348,38 @@ f32 gi_chebyshev(const Vec2& moments, f32 distance, f32 min_variance) {
     return p * p * p;
 }
 
+std::array<u32, kMaxGiVolumes> gi_split_budget(u32 budget, const std::array<u32, kMaxGiVolumes>& want, u32 rotation) {
+    std::array<u32, kMaxGiVolumes> got{};
+    bool granted = true;
+    while (budget > 0 && granted) {
+        granted = false;
+        for (u32 k = 0; k < kMaxGiVolumes && budget > 0; ++k) {
+            const u32 i = (rotation + k) % kMaxGiVolumes;
+            if (got[i] < want[i]) {
+                ++got[i];
+                --budget;
+                granted = true;
+            }
+        }
+    }
+    return got;
+}
+
+f32 gi_volume_fade(const Vec3& pos, const Vec3& min, const Vec3& max, const UVec3& counts) {
+    const Vec3 maxg = Vec3(counts - UVec3(1u));
+    const Vec3 g = (pos - min) / (max - min) * maxg;
+    const Vec3 out = glm::max(glm::max(-g, g - maxg), Vec3(0.0f));
+    return std::clamp(1.0f - std::max({ out.x, out.y, out.z }), 0.0f, 1.0f);
+}
+
+std::array<f32, kMaxGiVolumes> gi_layer_weights(std::span<const f32> fades) {
+    std::array<f32, kMaxGiVolumes> w{};
+    f32 total = 0.0f;
+    for (std::size_t i = 0; i < fades.size() && i < w.size(); ++i) {
+        w[i] = (1.0f - total) * fades[i];
+        total += w[i];
+    }
+    return w;
+}
+
 } // namespace aether::renderer

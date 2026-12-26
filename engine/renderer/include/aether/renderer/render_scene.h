@@ -83,6 +83,10 @@ struct EnvironmentSettings {
 // axis-aligned box. The renderer re-captures a few probes every frame (direct light + shadows +
 // the previous GI = multiple bounces) and shades indirect diffuse light from them inside the box
 // (IBL / flat ambient outside, blended over one probe cell at the border).
+// Volumes used at once (RenderScene::gi plus extra_gi_volumes). Where volumes overlap, the smallest
+// box wins and fades into the next over one probe cell. Beyond the maximum the largest are dropped.
+inline constexpr u32 kMaxGiVolumes = 4;
+
 struct GiVolume {
     bool enabled = false;
     Vec3 min{ 0.0f };
@@ -212,6 +216,7 @@ struct RenderScene {
     std::vector<RenderParticleEmitter> particle_emitters;
     f64                             particle_time = 0.0; // simulation clock of the particles (s)
     PostProcessSettings             post{};              // ADR-0024
+    std::vector<GiVolume>           extra_gi_volumes;    // further volumes besides `gi` (<= kMaxGiVolumes in all)
 
     void clear() {
         instances.clear();
@@ -219,6 +224,7 @@ struct RenderScene {
         debug_lines.clear();
         joint_matrices.clear();
         reflection_probes.clear();
+        extra_gi_volumes.clear();
         particle_emitters.clear(); // particle_time is kept
         post = {};
     }

@@ -425,6 +425,13 @@ const std::vector<GoldenCase>& cases() {
               c.b.gi_volume(Vec3(0.0f, 1.25f, 0.0f), Vec3(5.0f, 2.2f, 3.6f), 1.0f);
               c.settings.gi_probes_per_frame = 64;
           } },
+        { "gi_volumes", "two overlapping GI volumes (a coarse one and a dense one) sharing one budget", false,
+          [](CaseContext& c) {
+              room_with_lamp(c);
+              c.b.gi_volume(Vec3(0.0f, 1.5f, 0.0f), Vec3(5.8f, 2.8f, 5.8f), 1.5f);
+              c.b.gi_volume(Vec3(-1.5f, 1.2f, 0.0f), Vec3(2.6f, 2.2f, 4.0f), 0.8f);
+              c.settings.gi_probes_per_frame = 64;
+          } },
         { "reflections", "reflection probe: a polished floor and a chrome ball mirror the room (ADR-0017)", false,
           [](CaseContext& c) {
               room_with_lamp(c, true);

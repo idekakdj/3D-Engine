@@ -8,7 +8,8 @@
 // GIVolumeComponent (ADR-0016) turns on dynamic global illumination inside a box: the entity's
 // world position is the box centre and its world scale the box size (rotation is ignored - the
 // volume is axis-aligned). Probes are placed every `probe_spacing` metres (at least 2 per axis).
-// The first visible, enabled volume is used. Serialized as "GIVolume".
+// Up to 4 visible, enabled volumes are used (the smallest; where they overlap the smaller wins and
+// fades into the larger). Serialized as "GIVolume".
 //
 // ReflectionProbeComponent (ADR-0017) is a reflection capture: a cubemap of the scene taken at the
 // entity's position, used for reflections of surfaces inside the box (centre = position, size =

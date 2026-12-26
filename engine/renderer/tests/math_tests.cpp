@@ -271,3 +271,34 @@ TEST_CASE("GI visibility: octahedral map and Chebyshev test") {
     CHECK(gi_chebyshev(wide, 2.5f, 1e-3f) > 0.4f);
     CHECK(gi_chebyshev(wide, 3.0f, 1e-3f) < gi_chebyshev(wide, 2.5f, 1e-3f));
 }
+
+TEST_CASE("several GI volumes: shared budget and layering") {
+    using namespace aether;
+    using namespace aether::renderer;
+    using Share = std::array<u32, kMaxGiVolumes>;
+    CHECK(gi_split_budget(8, Share{ 196, 0, 0, 0 }, 3) == Share{ 8, 0, 0, 0 });
+    CHECK(gi_split_budget(8, Share{ 196, 196, 196, 196 }, 0) == Share{ 2, 2, 2, 2 });
+    CHECK(gi_split_budget(8, Share{ 2, 196, 0, 0 }, 0) == Share{ 2, 6, 0, 0 });
+    CHECK(gi_split_budget(64, Share{ 4, 4, 0, 0 }, 0) == Share{ 4, 4, 0, 0 });
+    // Fewer captures than volumes: the rotation gives each its turn, never more than the budget.
+    Share total{};
+    for (u32 frame = 0; frame < 4; ++frame) {
+        const Share got = gi_split_budget(1, Share{ 8, 8, 8, 8 }, frame);
+        for (u32 i = 0; i < kMaxGiVolumes; ++i) {
+            total[i] += got[i];
+        }
+    }
+    CHECK(total == Share{ 1, 1, 1, 1 });
+
+    // 3 x 3 x 3 probes one metre apart: full weight inside, gone one cell outside.
+    const Vec3 lo(0.0f), hi(2.0f);
+    CHECK(gi_volume_fade(Vec3(1.0f), lo, hi, UVec3(3)) == 1.0f);
+    CHECK(gi_volume_fade(Vec3(2.5f, 1.0f, 1.0f), lo, hi, UVec3(3)) == doctest::Approx(0.5f));
+    CHECK(gi_volume_fade(Vec3(-1.5f, 1.0f, 1.0f), lo, hi, UVec3(3)) == 0.0f);
+    const f32 fades[] = { 0.25f, 0.5f, 1.0f };
+    const auto w = gi_layer_weights(fades);
+    CHECK(w[0] == doctest::Approx(0.25f));
+    CHECK(w[1] == doctest::Approx(0.375f));
+    CHECK(w[2] == doctest::Approx(0.375f));
+    CHECK(w[3] == 0.0f);
+}

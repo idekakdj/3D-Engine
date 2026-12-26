@@ -690,14 +690,20 @@ SceneExtractStats extract_render_scene(const World& world, RenderResourceCache& 
     }
     out.view.exposure = options.exposure;
 
-    // ---- GI volume (ADR-0016): the first visible, enabled one --------------------------------
+    // ---- GI volumes (ADR-0016): every visible, enabled one --------------------------------
+    // The renderer uses at most kMaxGiVolumes (the smallest), layered smallest first.
     for (const auto [e, gv] : reg.view<const gameplay::GIVolumeComponent>().each()) {
         if (!gv.enabled || !scene::is_visible_in_hierarchy(world, e)) {
             continue;
         }
-        out.gi = gi_volume_from(world_matrix(e), gv);
-        if (out.gi.enabled) {
-            break;
+        const renderer::GiVolume box = gi_volume_from(world_matrix(e), gv);
+        if (!box.enabled) {
+            continue;
+        }
+        if (!out.gi.enabled) {
+            out.gi = box;
+        } else {
+            out.extra_gi_volumes.push_back(box);
         }
     }
 

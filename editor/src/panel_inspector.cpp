@@ -374,6 +374,14 @@ void EditorApp::draw_inspector() {
             } else {
                 ImGui::TextDisabled("give the entity a non-zero scale on every axis");
             }
+            u32 volumes = 0;
+            for (const auto [other, o] : w.registry().view<const gameplay::GIVolumeComponent>().each()) {
+                volumes += o.enabled ? 1u : 0u;
+            }
+            if (volumes > renderer::kMaxGiVolumes) {
+                ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.2f, 1.0f), "%u volumes: only the %u smallest are used", volumes,
+                                   renderer::kMaxGiVolumes);
+            }
         }
         if (multi) {
             propagate_fields(w, before, *gv, others, &gameplay::GIVolumeComponent::enabled,

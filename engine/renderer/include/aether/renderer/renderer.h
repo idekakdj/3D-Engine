@@ -211,7 +211,9 @@ struct RendererStats {
     u32 spot_shadow_maps = 0;
     // ADR-0015: point lights with a (6-face) shadow map this frame.
     u32 point_shadow_maps = 0;
-    // ADR-0016: probes in the active GI volume, and probes re-captured this frame.
+    // ADR-0016: GI volumes in use, their probes, and probes re-captured this frame (the per-frame
+    // budget is shared by the volumes).
+    u32 gi_volumes = 0;
     u32 gi_probes = 0;
     u32 gi_probes_updated = 0;
     // ADR-0017: reflection probes in use / captured this frame.

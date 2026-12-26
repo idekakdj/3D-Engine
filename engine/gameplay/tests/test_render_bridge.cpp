@@ -354,9 +354,19 @@ TEST_CASE("extract: GI volume box, probe counts and switches (ADR-0016)") {
     extract_render_scene(world, cache, SceneExtractOptions{}, out);
     CHECK(out.gi.enabled);
     CHECK(out.gi.probe_counts == UVec3(5));
+    CHECK(out.extra_gi_volumes.empty());
+    // Every further volume is passed on (the renderer applies the maximum).
+    const Entity second = world.create("Second");
+    world.add<GIVolumeComponent>(second, GIVolumeComponent{});
+    scene::set_local_scale(world, second, Vec3(2.0f));
+    extract_render_scene(world, cache, SceneExtractOptions{}, out);
+    CHECK(out.gi.enabled);
+    CHECK(out.extra_gi_volumes.size() == 1);
+    scene::set_visible(world, second, false);
     scene::set_visible(world, on, false);
     extract_render_scene(world, cache, SceneExtractOptions{}, out);
     CHECK_FALSE(out.gi.enabled);
+    CHECK(out.extra_gi_volumes.empty());
 }
 
 TEST_CASE("extract: reflection probes (ADR-0017)") {

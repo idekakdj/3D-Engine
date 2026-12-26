@@ -273,7 +273,9 @@ private:
     // ADR-0016: GI probe volume.
     void setup_gi(const RenderScene& scene);
     void cull_gi(const RenderScene& scene);
-    bool ensure_gi_resources(u32 probes);
+    struct GiVolumeState;
+    bool ensure_gi_buffer(GiVolumeState& v, u32 probes);
+    bool ensure_gi_capture();
     // ADR-0017: reflection capture probes.
     struct ReflSlot;
     void setup_reflections(const RenderScene& scene);
@@ -357,9 +359,10 @@ private:
     PersistentTexture                shadow_map_{};
     PersistentTexture                spot_shadow_map_{};  // ADR-0012: D32F array, point-clamp sampled
     PersistentTexture                point_shadow_map_{}; // ADR-0015: D32F array, 6 layers per point light
-    // ADR-0016: GI probe volume. The probe buffer persists across frames (each frame re-captures
-    // a few probes round-robin); it is cleared whenever the volume's box or grid changes.
-    struct GiState {
+    // ADR-0016: GI probe volumes. A volume's probe buffer persists across frames (each frame
+    // re-captures a few probes round-robin); it is cleared whenever its box or grid changes. States
+    // are matched to the scene's volumes by box and grid.
+    struct GiVolumeState {
         rhi::BufferHandle  buffer;
         u32                capacity = 0; // probes
         rhi::ResourceState state = rhi::ResourceState::Undefined;
@@ -369,12 +372,23 @@ private:
         Vec3               min{ 0.0f };
         Vec3               max{ 0.0f };
         UVec3              counts{ 0 };
+        f32                intensity = 1.0f;
+        u32                probes = 0;
         u32                cursor = 0;     // next probe to capture
         u64                content = 0;    // frame content hash of the last capture
         u32                stable_captures = 0; // probes captured since the content changed
-        u32                capture_size = 0;
+        u32                slot_base = 0;  // this frame's capture slots
+        u32                slot_count = 0;
+    };
+    struct GiState {
+        std::array<GiVolumeState, kMaxGiVolumes> volumes;
+        std::array<u32, kMaxGiVolumes> order{}; // active volumes, smallest box first
+        u32                count = 0;      // active this frame
+        u32                rotation = 0;   // who gets the odd captures of the shared budget
+        bool               too_many_logged = false;
         std::vector<u32>   slots;          // probe index per capture slot this frame
         u64                slots_gpu = 0;  // their frame-arena copy
+        u64                volumes_gpu = 0;
         std::vector<SpotShadowSetup> views; // 6 per slot
     };
     GiState                          gi_{};

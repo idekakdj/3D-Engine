@@ -33,7 +33,7 @@ inline constexpr u32 kPointShadowFaces = 6; // one perspective view per cube fac
 inline constexpr u32 kMaxLocalShadowViews = kMaxSpotShadows + kMaxPointShadows * kPointShadowFaces;
 // ADR-0016: GI probe volume. Each updated probe is captured as 6 cube faces whose views follow the
 // shadow views in the GpuSpotShadow table (entry kMaxLocalShadowViews + probe_slot * 6 + face).
-inline constexpr u32 kMaxGiProbesPerFrame = 64;
+inline constexpr u32 kMaxGiProbesPerFrame = 64;  // shared by all volumes
 inline constexpr u32 kMaxGiProbeAxis = 64;      // probes per axis
 inline constexpr u32 kMaxGiProbes = 32768;      // probes per volume
 inline constexpr u32 kGiVisTexels = 8;          // octahedral depth-moment map per probe: 8 x 8
@@ -198,14 +198,10 @@ struct GpuFrame {
     u64  spot_shadows = 0;                   // 1016 SpotShadowBuffer (ADR-0012)
     u32  spot_shadow_map = kGpuInvalidIndex; // 1024 sampler2DArray (depth, point clamp)
     u32  spot_shadow_count = 0;              // 1028
-    // ADR-0016: irradiance probe volume (gi_counts.x == 0 => off; probes on a regular grid).
-    u64  gi_probes = 0;                      // 1032 GiProbeBuffer
-    Vec3 gi_min{ 0.0f };                     // 1040 world position of probe (0,0,0)
-    f32  gi_intensity = 1.0f;                // 1052
-    Vec3 gi_inv_spacing{ 1.0f };             // 1056 1 / probe spacing per axis
-    f32  gi_normal_bias = 0.0f;              // 1068 world units along the surface normal
-    UVec3 gi_counts{ 0 };                    // 1072 probes per axis (>= 2 each when on)
-    u32  gi_visibility = 0;                  // 1084 1: Chebyshev test against the probes' depth moments
+    // ADR-0016: irradiance probe volumes.
+    u64  gi_volumes = 0;                     // 1032 GpuGiVolume[gi_volume_count], smallest box first
+    u32  gi_volume_count = 0;                // 1040 0 = off
+    u32  gi_pad[11]{};                       // 1044
     // ADR-0017: reflection probes, smallest box first.
     u64  reflection_probes = 0;              // 1088 ReflectionProbeBuffer
     u32  reflection_probe_count = 0;         // 1096
@@ -237,8 +233,8 @@ static_assert(offsetof(GpuFrame, shadow_distance) == 992);
 static_assert(offsetof(GpuFrame, user_ids) == 1008);
 static_assert(offsetof(GpuFrame, spot_shadows) == 1016);
 static_assert(offsetof(GpuFrame, spot_shadow_count) == 1028);
-static_assert(offsetof(GpuFrame, gi_probes) == 1032);
-static_assert(offsetof(GpuFrame, gi_counts) == 1072);
+static_assert(offsetof(GpuFrame, gi_volumes) == 1032);
+static_assert(offsetof(GpuFrame, gi_volume_count) == 1040);
 static_assert(offsetof(GpuFrame, reflection_probes) == 1088);
 static_assert(offsetof(GpuFrame, fog_color) == 1120);
 static_assert(sizeof(GpuFrame) == 1184);
@@ -257,6 +253,19 @@ struct GpuReflectionProbe {
     u32  pad0 = 0, pad1 = 0, pad2 = 0;
 };
 static_assert(sizeof(GpuReflectionProbe) == 64);
+
+// ADR-0016: one probe volume; probes on a regular grid starting at `min`.
+struct GpuGiVolume {
+    u64   probes = 0;           // 0  GiProbeBuffer
+    Vec3  min{ 0.0f };          // 8  world position of probe (0,0,0)
+    f32   intensity = 1.0f;     // 20
+    Vec3  inv_spacing{ 1.0f };  // 24 1 / probe spacing per axis
+    f32   normal_bias = 0.0f;   // 36 world units along the surface normal
+    UVec3 counts{ 0 };          // 40 probes per axis (>= 2 each)
+    u32   visibility = 0;       // 52 1: Chebyshev test against the probes' depth moments
+    u64   pad = 0;              // 56
+};
+static_assert(sizeof(GpuGiVolume) == 64);
 
 // ADR-0016: one irradiance probe - L1 spherical harmonics pre-convolved with the clamped cosine
 // and divided by pi, per colour channel: irradiance/pi (n) = c.x + dot(c.yzw, n).
