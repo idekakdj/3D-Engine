@@ -65,6 +65,9 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/content/" DESTINATION content COMPONENT
         PATTERN ".*" EXCLUDE)
 install(FILES "${PROJECT_SOURCE_DIR}/README.md" "${PROJECT_SOURCE_DIR}/docs/THIRD_PARTY_NOTICES.md" DESTINATION .
         COMPONENT ${AE_INSTALL_COMPONENT})
+# Help > User Guide opens docs/USER_GUIDE.md from the install folder.
+install(FILES "${PROJECT_SOURCE_DIR}/docs/USER_GUIDE.md" DESTINATION docs COMPONENT ${AE_INSTALL_COMPONENT})
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/docs/images/" DESTINATION docs/images COMPONENT ${AE_INSTALL_COMPONENT})
 configure_file("${PROJECT_SOURCE_DIR}/cmake/packaging/aether-install.json.in"
                "${PROJECT_BINARY_DIR}/aether-install.json" @ONLY)
 install(FILES "${PROJECT_BINARY_DIR}/aether-install.json" DESTINATION . COMPONENT ${AE_INSTALL_COMPONENT})

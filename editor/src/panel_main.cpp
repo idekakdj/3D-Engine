@@ -3,9 +3,13 @@
 #include "export_dialog.h"
 #include "graph_editor.h"
 
+#include "aether/core/crash.h"
 #include "aether/core/input.h"
+#include "aether/core/log.h"
+#include "aether/core/paths.h"
 #include "aether/editor/prefab.h"
 #include "aether/rhi/device_ext.h"
+#include "aether/runtime/export.h"
 #include "aether/scene/components.h"
 #include "aether/scene/hierarchy_utils.h"
 #include "aether/scene/world.h"
@@ -226,6 +230,22 @@ void EditorApp::draw_menu_bar() {
         ImGui::MenuItem("Game camera in play mode", nullptr, &use_game_camera_);
         ImGui::SliderFloat("Editor FOV", &fov_y_deg_, 20.0f, 110.0f, "%.0f deg");
         ImGui::SliderFloat("Fly speed", &fly_.move_speed, fly_.min_speed, 100.0f, "%.1f m/s", ImGuiSliderFlags_Logarithmic);
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Help")) {
+        if (ImGui::MenuItem("User Guide")) {
+            if (auto r = runtime::open_document(paths::engine_root() / "docs" / "USER_GUIDE.md"); !r) {
+                AE_LOG_ERROR("Editor", "user guide: {}", r.error().message);
+            }
+        }
+        if (ImGui::MenuItem("Crash Reports Folder")) {
+            const auto dir = crash::default_directory();
+            std::error_code ec;
+            std::filesystem::create_directories(dir, ec);
+            if (auto r = runtime::open_folder(dir); !r) {
+                AE_LOG_ERROR("Editor", "crash reports: {}", r.error().message);
+            }
+        }
         ImGui::EndMenu();
     }
     // Scene name + dirty marker on the right.

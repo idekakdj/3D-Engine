@@ -218,7 +218,7 @@ error isolation and hot reload.
     the contact `point` and `speed`). They need a physics body. A trigger is a body with
     *is_sensor*; a static sensor only notices awake (moving) bodies. *End / Exit* also fire when a
     body is destroyed or falls asleep, so check *Is Valid* before using `other` there. Character
-    controllers do not raise these events.
+    controllers raise them too (they need no collider or rigid body).
 * **Execution wires** (white) run nodes in order. Flow nodes: *Branch*, *Sequence*, *Delay*,
   *For Loop*, *While* (stops after 10000 rounds with a warning), *For Each Child*, *Do Once*,
   *Gate*, *Flip Flop*, *Retriggerable Delay* and *Cooldown*.
