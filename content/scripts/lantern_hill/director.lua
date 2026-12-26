@@ -160,7 +160,7 @@ local function compass(self)
 end
 
 local function hud(self)
-    ui.panel({ anchor = "top_left", x = 32, y = 32, size = { 560, 168 } })
+    ui.panel({ anchor = "top_left", x = 32, y = 32, size = { 660, 168 } })
     ui.text("LANTERNS  " .. self.count .. " / " .. self.total, { x = 60, y = 50, size = 44, color = GOLD })
     for i = 1, self.total do
         ui.rect({ x = 60 + (i - 1) * 64, y = 108, size = { 48, 16 },
@@ -170,6 +170,8 @@ local function hud(self)
 
     ui.panel({ anchor = "top_right", x = -32, y = 32, size = { 210, 84 } })
     ui.text(clock(self.time), { anchor = "top_right", x = -60, y = 50, size = 46 })
+
+    if self.paused then return end -- the menu says it all
 
     if self.message_time > 0 then
         ui.text(self.message, { anchor = "bottom", y = -110, size = 46, color = GOLD })

@@ -72,7 +72,8 @@ def segment_distance(p, a, b):
 
 
 def path_distance(x, z):
-    return min(segment_distance((x, z), PATH[i], PATH[i + 1]) for i in range(len(PATH) - 1))
+    segments = list(zip(PATH, PATH[1:])) + [(LANTERNS[0], (0.0, 34.0))]  # a short cut to the gate
+    return min(segment_distance((x, z), a, b) for a, b in segments)
 
 
 def base_height(x, z):
@@ -96,7 +97,7 @@ def height(x, z):
         foot = base_height(0.0, RAMP_FOOT_Z)
         ramp = SUMMIT_HEIGHT + (foot - SUMMIT_HEIGHT) * max(0.0, (z - RAMP_TOP_Z) / (RAMP_FOOT_Z - RAMP_TOP_Z))
         k = 1.0 - smooth((abs(x) - RAMP_HALF) / 0.7)
-        h += (max(ramp, h) - h) * k
+        h += (max(ramp, base_height(x, z)) - h) * k  # also cuts a notch into the cliff
     return h
 
 
@@ -154,7 +155,7 @@ MATERIALS = {
     "wood": ((0.20, 0.12, 0.07), 0.0, 0.85, (0, 0, 0)),
     "iron": ((0.05, 0.05, 0.06), 0.7, 0.45, (0, 0, 0)),
     "glass": ((0.25, 0.28, 0.32), 0.0, 0.15, (0, 0, 0)),
-    "flame": ((1.0, 0.6, 0.2), 0.0, 0.5, (9.0, 4.2, 1.0)),
+    "flame": ((1.0, 0.45, 0.1), 0.0, 0.5, (3.5, 1.2, 0.18)),
     "bark": ((0.16, 0.10, 0.07), 0.0, 0.95, (0, 0, 0)),
     "needles": ((0.05, 0.14, 0.09), 0.0, 0.9, (0, 0, 0)),
     "needles2": ((0.08, 0.19, 0.10), 0.0, 0.9, (0, 0, 0)),
@@ -529,6 +530,10 @@ FLAME = dict(max_particles=90, rate=45.0, lifetime_min=0.35, lifetime_max=0.8, s
              radius=0.14, direction=[0, 1, 0], gravity=[0, 1.2, 0], drag=0.6, size_start=0.22, size_mid=0.16,
              size_end=0.03, color_start=[1.0, 0.55, 0.15, 0.6], color_mid=[1.0, 0.25, 0.04, 0.4],
              color_end=[0.4, 0.04, 0.0, 0.0], intensity=1.6)
+MOTES = dict(max_particles=60, rate=18.0, lifetime_min=1.0, lifetime_max=2.2, speed_min=0.05, speed_max=0.25,
+             radius=0.55, direction=[0, 1, 0], gravity=[0, 0.25, 0], drag=0.6, turbulence=0.6, size_start=0.05,
+             size_mid=0.07, size_end=0.01, color_start=[1.0, 0.7, 0.25, 0.0], color_mid=[1.0, 0.55, 0.15, 0.9],
+             color_end=[0.9, 0.25, 0.0, 0.0], intensity=3.0)
 BEACON = dict(max_particles=60, rate=14.0, lifetime_min=2.5, lifetime_max=4.0, speed_min=1.2, speed_max=2.2,
               shape="cone", cone_angle_deg=3.0, radius=0.15, direction=[0, 1, 0], gravity=[0, 0, 0], drag=0.1,
               size_start=0.10, size_mid=0.16, size_end=0.02, color_start=[0.5, 0.65, 1.0, 0.0],
@@ -630,7 +635,7 @@ def build_level(terrain):
         scene.add(f"Lantern {n} Flame", pos=(x, y, z), visible=False, **renderer("lantern_flame", False))
         scene.add(f"Lantern {n} Light", pos=(x, y + 2.7, z), Light=point_light((1.0, 0.55, 0.2), 0.0, 16.0))
         scene.add(f"Lantern {n} Fire", pos=(x, y + 2.55, z),
-                  ParticleEmitter=emitter("Fire", **{**FLAME, "playing": False}))
+                  ParticleEmitter=emitter("Magic", **{**MOTES, "playing": False}))
         scene.add(f"Lantern {n} Beacon", pos=(x, y + 3.4, z), ParticleEmitter=emitter("Magic", **BEACON))
         scene.add(f"Lantern {n} Burst", pos=(x, y + 2.7, z), ParticleEmitter=emitter("Sparks", **BURST))
 

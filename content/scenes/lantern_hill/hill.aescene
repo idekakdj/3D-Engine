@@ -9924,20 +9924,20 @@
      "visible": true
     },
     "ParticleEmitter": {
-     "preset": "Fire",
+     "preset": "Magic",
      "shape": "sphere",
      "blend": "additive",
      "sprite": "soft_dot",
      "loop": true,
      "playing": false,
      "texture": "",
-     "max_particles": 90,
-     "rate": 45.0,
-     "lifetime_min": 0.35,
-     "lifetime_max": 0.8,
-     "speed_min": 0.3,
-     "speed_max": 0.8,
-     "radius": 0.14,
+     "max_particles": 60,
+     "rate": 18.0,
+     "lifetime_min": 1.0,
+     "lifetime_max": 2.2,
+     "speed_min": 0.05,
+     "speed_max": 0.25,
+     "radius": 0.55,
      "direction": [
       0,
       1,
@@ -9945,32 +9945,33 @@
      ],
      "gravity": [
       0,
-      1.2,
+      0.25,
       0
      ],
      "drag": 0.6,
-     "size_start": 0.22,
-     "size_mid": 0.16,
-     "size_end": 0.03,
+     "turbulence": 0.6,
+     "size_start": 0.05,
+     "size_mid": 0.07,
+     "size_end": 0.01,
      "color_start": [
       1.0,
-      0.55,
-      0.15,
-      0.6
+      0.7,
+      0.25,
+      0.0
      ],
      "color_mid": [
       1.0,
-      0.25,
-      0.04,
-      0.4
+      0.55,
+      0.15,
+      0.9
      ],
      "color_end": [
-      0.4,
-      0.04,
+      0.9,
+      0.25,
       0.0,
       0.0
      ],
-     "intensity": 1.6
+     "intensity": 3.0
     }
    }
   },
@@ -10376,20 +10377,20 @@
      "visible": true
     },
     "ParticleEmitter": {
-     "preset": "Fire",
+     "preset": "Magic",
      "shape": "sphere",
      "blend": "additive",
      "sprite": "soft_dot",
      "loop": true,
      "playing": false,
      "texture": "",
-     "max_particles": 90,
-     "rate": 45.0,
-     "lifetime_min": 0.35,
-     "lifetime_max": 0.8,
-     "speed_min": 0.3,
-     "speed_max": 0.8,
-     "radius": 0.14,
+     "max_particles": 60,
+     "rate": 18.0,
+     "lifetime_min": 1.0,
+     "lifetime_max": 2.2,
+     "speed_min": 0.05,
+     "speed_max": 0.25,
+     "radius": 0.55,
      "direction": [
       0,
       1,
@@ -10397,32 +10398,33 @@
      ],
      "gravity": [
       0,
-      1.2,
+      0.25,
       0
      ],
      "drag": 0.6,
-     "size_start": 0.22,
-     "size_mid": 0.16,
-     "size_end": 0.03,
+     "turbulence": 0.6,
+     "size_start": 0.05,
+     "size_mid": 0.07,
+     "size_end": 0.01,
      "color_start": [
       1.0,
-      0.55,
-      0.15,
-      0.6
+      0.7,
+      0.25,
+      0.0
      ],
      "color_mid": [
       1.0,
-      0.25,
-      0.04,
-      0.4
+      0.55,
+      0.15,
+      0.9
      ],
      "color_end": [
-      0.4,
-      0.04,
+      0.9,
+      0.25,
       0.0,
       0.0
      ],
-     "intensity": 1.6
+     "intensity": 3.0
     }
    }
   },
@@ -10828,20 +10830,20 @@
      "visible": true
     },
     "ParticleEmitter": {
-     "preset": "Fire",
+     "preset": "Magic",
      "shape": "sphere",
      "blend": "additive",
      "sprite": "soft_dot",
      "loop": true,
      "playing": false,
      "texture": "",
-     "max_particles": 90,
-     "rate": 45.0,
-     "lifetime_min": 0.35,
-     "lifetime_max": 0.8,
-     "speed_min": 0.3,
-     "speed_max": 0.8,
-     "radius": 0.14,
+     "max_particles": 60,
+     "rate": 18.0,
+     "lifetime_min": 1.0,
+     "lifetime_max": 2.2,
+     "speed_min": 0.05,
+     "speed_max": 0.25,
+     "radius": 0.55,
      "direction": [
       0,
       1,
@@ -10849,32 +10851,33 @@
      ],
      "gravity": [
       0,
-      1.2,
+      0.25,
       0
      ],
      "drag": 0.6,
-     "size_start": 0.22,
-     "size_mid": 0.16,
-     "size_end": 0.03,
+     "turbulence": 0.6,
+     "size_start": 0.05,
+     "size_mid": 0.07,
+     "size_end": 0.01,
      "color_start": [
       1.0,
-      0.55,
-      0.15,
-      0.6
+      0.7,
+      0.25,
+      0.0
      ],
      "color_mid": [
       1.0,
-      0.25,
-      0.04,
-      0.4
+      0.55,
+      0.15,
+      0.9
      ],
      "color_end": [
-      0.4,
-      0.04,
+      0.9,
+      0.25,
       0.0,
       0.0
      ],
-     "intensity": 1.6
+     "intensity": 3.0
     }
    }
   },
@@ -11280,20 +11283,20 @@
      "visible": true
     },
     "ParticleEmitter": {
-     "preset": "Fire",
+     "preset": "Magic",
      "shape": "sphere",
      "blend": "additive",
      "sprite": "soft_dot",
      "loop": true,
      "playing": false,
      "texture": "",
-     "max_particles": 90,
-     "rate": 45.0,
-     "lifetime_min": 0.35,
-     "lifetime_max": 0.8,
-     "speed_min": 0.3,
-     "speed_max": 0.8,
-     "radius": 0.14,
+     "max_particles": 60,
+     "rate": 18.0,
+     "lifetime_min": 1.0,
+     "lifetime_max": 2.2,
+     "speed_min": 0.05,
+     "speed_max": 0.25,
+     "radius": 0.55,
      "direction": [
       0,
       1,
@@ -11301,32 +11304,33 @@
      ],
      "gravity": [
       0,
-      1.2,
+      0.25,
       0
      ],
      "drag": 0.6,
-     "size_start": 0.22,
-     "size_mid": 0.16,
-     "size_end": 0.03,
+     "turbulence": 0.6,
+     "size_start": 0.05,
+     "size_mid": 0.07,
+     "size_end": 0.01,
      "color_start": [
       1.0,
-      0.55,
-      0.15,
-      0.6
+      0.7,
+      0.25,
+      0.0
      ],
      "color_mid": [
       1.0,
-      0.25,
-      0.04,
-      0.4
+      0.55,
+      0.15,
+      0.9
      ],
      "color_end": [
-      0.4,
-      0.04,
+      0.9,
+      0.25,
       0.0,
       0.0
      ],
-     "intensity": 1.6
+     "intensity": 3.0
     }
    }
   },
@@ -11732,20 +11736,20 @@
      "visible": true
     },
     "ParticleEmitter": {
-     "preset": "Fire",
+     "preset": "Magic",
      "shape": "sphere",
      "blend": "additive",
      "sprite": "soft_dot",
      "loop": true,
      "playing": false,
      "texture": "",
-     "max_particles": 90,
-     "rate": 45.0,
-     "lifetime_min": 0.35,
-     "lifetime_max": 0.8,
-     "speed_min": 0.3,
-     "speed_max": 0.8,
-     "radius": 0.14,
+     "max_particles": 60,
+     "rate": 18.0,
+     "lifetime_min": 1.0,
+     "lifetime_max": 2.2,
+     "speed_min": 0.05,
+     "speed_max": 0.25,
+     "radius": 0.55,
      "direction": [
       0,
       1,
@@ -11753,32 +11757,33 @@
      ],
      "gravity": [
       0,
-      1.2,
+      0.25,
       0
      ],
      "drag": 0.6,
-     "size_start": 0.22,
-     "size_mid": 0.16,
-     "size_end": 0.03,
+     "turbulence": 0.6,
+     "size_start": 0.05,
+     "size_mid": 0.07,
+     "size_end": 0.01,
      "color_start": [
       1.0,
-      0.55,
-      0.15,
-      0.6
+      0.7,
+      0.25,
+      0.0
      ],
      "color_mid": [
       1.0,
-      0.25,
-      0.04,
-      0.4
+      0.55,
+      0.15,
+      0.9
      ],
      "color_end": [
-      0.4,
-      0.04,
+      0.9,
+      0.25,
       0.0,
       0.0
      ],
-     "intensity": 1.6
+     "intensity": 3.0
     }
    }
   },
