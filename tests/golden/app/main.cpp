@@ -293,6 +293,23 @@ void room_with_lamp(CaseContext& c, bool mirror_floor = false) {
     c.b.camera(Vec3(0.0f, 1.5f, 7.6f), 0.0f, -3.0f, 55.0f);
 }
 
+// A lit room and a dark room side by side, open towards the camera, separated by a 10 cm wall
+// that lies between two probe planes: the dark room shows any light leaking through it.
+void two_rooms(CaseContext& c) {
+    flat_environment(c, Vec3(0.005f));
+    const AssetId white = c.b.material("white", Vec3(0.8f), 0.0f, 0.9f);
+    c.b.mesh("Floor", BuiltinMesh::Cube, white, Vec3(0.0f, -0.1f, 0.0f), Vec3(6.0f, 0.2f, 4.4f));
+    c.b.mesh("Ceiling", BuiltinMesh::Cube, white, Vec3(0.0f, 2.6f, 0.0f), Vec3(6.0f, 0.2f, 4.4f));
+    c.b.mesh("Back", BuiltinMesh::Cube, white, Vec3(0.0f, 1.25f, -2.1f), Vec3(6.0f, 2.9f, 0.2f));
+    c.b.mesh("Left", BuiltinMesh::Cube, white, Vec3(-2.9f, 1.25f, 0.0f), Vec3(0.2f, 2.9f, 4.4f));
+    c.b.mesh("Right", BuiltinMesh::Cube, white, Vec3(2.9f, 1.25f, 0.0f), Vec3(0.2f, 2.9f, 4.4f));
+    c.b.mesh("Divider", BuiltinMesh::Cube, white, Vec3(0.0f, 1.25f, 0.0f), Vec3(0.1f, 2.5f, 4.2f));
+    c.b.mesh("Crate", BuiltinMesh::Cube, white, Vec3(1.2f, 0.4f, -0.8f), Vec3(0.8f), yaw_pitch(25.0f, 0.0f));
+    c.b.light(LightKind::Point, Vec3(1.0f, 0.95f, 0.85f), 6.0f, Vec3(-1.4f, 2.0f, 0.0f), Quat(1, 0, 0, 0), 12.0f,
+              true);
+    c.b.camera(Vec3(0.0f, 1.3f, 6.6f), 0.0f, 0.0f, 50.0f);
+}
+
 const std::vector<GoldenCase>& cases() {
     static const std::vector<GoldenCase> list = {
         { "pbr_spheres", "metal/roughness sweep, sun + procedural sky IBL, full post chain", false,
@@ -402,6 +419,12 @@ const std::vector<GoldenCase>& cases() {
           } },
         { "gi_room_off", "the gi_room scene without GI (flat ambient only), for comparison", false,
           [](CaseContext& c) { room_with_lamp(c); } },
+        { "gi_wall", "GI visibility: a lit and a dark room behind a thin wall, no light leak (ADR-0016)", false,
+          [](CaseContext& c) {
+              two_rooms(c);
+              c.b.gi_volume(Vec3(0.0f, 1.25f, 0.0f), Vec3(5.0f, 2.2f, 3.6f), 1.0f);
+              c.settings.gi_probes_per_frame = 64;
+          } },
         { "reflections", "reflection probe: a polished floor and a chrome ball mirror the room (ADR-0017)", false,
           [](CaseContext& c) {
               room_with_lamp(c, true);

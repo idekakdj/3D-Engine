@@ -307,4 +307,45 @@ bool project_aabb_rect(const Mat4& view_proj, const AABB& box, UVec2 viewport, U
     return true;
 }
 
+Vec2 gi_oct_encode(const Vec3& d) {
+    const Vec3 n = d / (std::abs(d.x) + std::abs(d.y) + std::abs(d.z));
+    if (n.z >= 0.0f) {
+        return Vec2(n.x, n.y);
+    }
+    return Vec2((1.0f - std::abs(n.y)) * (n.x >= 0.0f ? 1.0f : -1.0f),
+                (1.0f - std::abs(n.x)) * (n.y >= 0.0f ? 1.0f : -1.0f));
+}
+
+Vec3 gi_oct_decode(const Vec2& p) {
+    Vec3 n(p.x, p.y, 1.0f - std::abs(p.x) - std::abs(p.y));
+    if (n.z < 0.0f) {
+        n.x = (1.0f - std::abs(p.y)) * (p.x >= 0.0f ? 1.0f : -1.0f);
+        n.y = (1.0f - std::abs(p.x)) * (p.y >= 0.0f ? 1.0f : -1.0f);
+    }
+    return glm::normalize(n);
+}
+
+u32 gi_oct_texel(i32 x, i32 y) {
+    const i32 n = static_cast<i32>(kGiVisTexels);
+    if (x < 0 || x >= n) {
+        x = x < 0 ? 0 : n - 1;
+        y = n - 1 - y;
+    }
+    if (y < 0 || y >= n) {
+        x = n - 1 - x;
+        y = y < 0 ? 0 : n - 1;
+    }
+    return static_cast<u32>(y * n + x);
+}
+
+f32 gi_chebyshev(const Vec2& moments, f32 distance, f32 min_variance) {
+    if (distance <= moments.x) {
+        return 1.0f;
+    }
+    const f32 variance = std::max(std::abs(moments.y - moments.x * moments.x), min_variance);
+    const f32 d = distance - moments.x;
+    const f32 p = variance / (variance + d * d);
+    return p * p * p;
+}
+
 } // namespace aether::renderer

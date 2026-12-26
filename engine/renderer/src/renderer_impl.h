@@ -364,6 +364,7 @@ private:
         u32                capacity = 0; // probes
         rhi::ResourceState state = rhi::ResourceState::Undefined;
         bool               clear = false;
+        bool               visibility = true;
         bool               active = false; // this frame
         Vec3               min{ 0.0f };
         Vec3               max{ 0.0f };

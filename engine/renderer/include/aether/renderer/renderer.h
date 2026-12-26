@@ -157,6 +157,10 @@ struct RendererSettings {
     bool      gi = true;
     u32       gi_probes_per_frame = 8;
     u32       gi_capture_size = 16;
+    // Each probe also keeps the mean and mean squared distance it sees per direction (octahedral
+    // map); a Chebyshev test then weighs out probes hidden from the shaded point, so light no longer
+    // passes thin walls. false = the plain ADR-0016 weighting.
+    bool      gi_visibility = true;
     // ADR-0017 (additive): reflection capture probes from RenderScene::reflection_probes. A probe is
     // captured (6 faces of reflection_probe_size^2, 32..512, + prefiltering) when it is new or moved;
     // with reflection_realtime one probe per frame is also re-captured round-robin, so moving objects

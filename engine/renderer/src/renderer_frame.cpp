@@ -324,7 +324,7 @@ void RendererImpl::hash_frame_content(const RenderScene& scene) {
     }
     const RendererSettings& s = settings_;
     h.add((s.shadows ? 1u : 0u) | (s.spot_shadows ? 2u : 0u) | (s.point_shadows ? 4u : 0u) | (s.ibl ? 8u : 0u) |
-          (s.gi ? 16u : 0u));
+          (s.gi ? 16u : 0u) | (s.gi_visibility ? 32u : 0u));
     for (const u32 v : { s.shadow_map_size, s.shadow_cascades, s.spot_shadow_map_size, s.max_spot_shadows,
                          s.point_shadow_map_size, s.max_point_shadows, s.gi_capture_size, s.reflection_probe_size }) {
         h.add(v);
@@ -1152,7 +1152,8 @@ void RendererImpl::setup_gi(const RenderScene& scene) {
         axis = std::max(2u, axis - 1u);
     }
     const u32 total = counts.x * counts.y * counts.z;
-    if (lo != gi_.min || hi != gi_.max || counts != gi_.counts) {
+    if (lo != gi_.min || hi != gi_.max || counts != gi_.counts || gi_.visibility != settings_.gi_visibility) {
+        gi_.visibility = settings_.gi_visibility;
         gi_.min = lo;
         gi_.max = hi;
         gi_.counts = counts;
@@ -1837,6 +1838,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
         frame.gi_inv_spacing = Vec3(1.0f) / spacing;
         frame.gi_normal_bias = 0.25f * std::min({ spacing.x, spacing.y, spacing.z });
         frame.gi_counts = gi_.counts;
+        frame.gi_visibility = gi_.visibility ? 1u : 0u;
     }
     if (!refl_views_.empty()) { // ADR-0017: this frame's capture views follow the GI views
         auto* dst = static_cast<GpuSpotShadow*>(a_spot.cpu) + kReflViewBase;
@@ -2135,6 +2137,8 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                     p.capture_tex = ctx.sampled(capture);
                     p.size = gi_capture_color_.size.x;
                     p.view_base = kMaxLocalShadowViews;
+                    p.max_distance = 1.5f * glm::length((gi_.max - gi_.min) / Vec3(gi_.counts - UVec3(1u)));
+                    p.visibility = gi_.visibility ? 1u : 0u;
                     ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
                     ctx.cmd.dispatch(static_cast<u32>(gi_.slots.size()), 1, 1);
                 });

@@ -162,7 +162,7 @@ void main() {
     // environment reflection is dimmed where the probes see less light than the open sky would
     // give (indoors, under overhangs) - a cheap specular occlusion from the same data.
     float gi_w;
-    vec3  gi_irradiance = ae_gi_irradiance(frame, v_world_pos, N, Ng, gi_w);
+    vec3  gi_irradiance = ae_gi_irradiance(frame, v_world_pos, N, Ng, V, gi_w);
     vec3  irradiance = mix(env_irradiance, gi_irradiance, gi_w);
     if (gi_w > 0.0) {
         float ratio = clamp(ae_luminance(gi_irradiance) / max(ae_luminance(env_irradiance), 1e-4), 0.0, 1.0);

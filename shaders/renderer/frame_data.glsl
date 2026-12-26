@@ -147,11 +147,13 @@ struct GpuSpotShadow {
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer SpotShadowBuffer { GpuSpotShadow items[]; };
 
 // ADR-0016 (gpu_data.h GpuGiProbe): irradiance/pi(n) = c.x + dot(c.yzw, n) per channel.
+#define AE_GI_VIS_SIZE 8 // gpu_data.h kGiVisTexels
 struct GpuGiProbe {
     vec4 r;
     vec4 g;
     vec4 b;
     vec4 meta; // x = back-face fraction, y = 1 once captured
+    vec2 vis[AE_GI_VIS_SIZE * AE_GI_VIS_SIZE]; // octahedral (mean, mean squared) distance
 };
 layout(buffer_reference, scalar, buffer_reference_align = 16) buffer GiProbeBuffer { GpuGiProbe items[]; };
 
@@ -232,7 +234,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Fr
     vec3  gi_inv_spacing;
     float gi_normal_bias;
     uvec3 gi_counts;
-    uint  gi_pad;
+    uint  gi_visibility;
     ReflectionProbeBuffer reflection_probes; // ADR-0017 (count 0 = none)
     uint  reflection_probe_count;
     uint  reflection_pad;

@@ -79,7 +79,8 @@ void main() {
                            ? textureLod(AE_TEXCUBE(frame.irradiance_map), vec3(0.0, 1.0, 0.0), 0.0).rgb * frame.ibl_intensity
                            : frame.ambient;
         float gi_weight;
-        vec3  gi = ae_gi_irradiance(frame, world, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), gi_weight);
+        vec3  gi = ae_gi_irradiance(frame, world, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0),
+                                  vec3(0.0, 1.0, 0.0), gi_weight);
         v_ambient = mix(ambient, gi, gi_weight);
         if (frame.directional_count > 0u) {
             GpuLight sun = frame.lights.items[0]; // directional lights come first; no particle shadows

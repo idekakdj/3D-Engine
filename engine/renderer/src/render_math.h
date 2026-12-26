@@ -147,4 +147,10 @@ struct HiZPyramid {
 // window reaching zero at `range`). Mirrors brdf.glsl::distance_attenuation.
 [[nodiscard]] f32 distance_attenuation(f32 distance, f32 range);
 
+// GI probe visibility: CPU mirror of shaders/renderer/gi.glsl.
+Vec2 gi_oct_encode(const Vec3& unit_dir);         // -> [-1, 1]^2
+Vec3 gi_oct_decode(const Vec2& p);                // -> unit vector
+u32  gi_oct_texel(i32 x, i32 y);                  // index; one step outside wraps across the edges
+f32  gi_chebyshev(const Vec2& moments, f32 distance, f32 min_variance); // 0..1 visibility
+
 } // namespace aether::renderer

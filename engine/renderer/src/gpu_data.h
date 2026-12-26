@@ -36,6 +36,7 @@ inline constexpr u32 kMaxLocalShadowViews = kMaxSpotShadows + kMaxPointShadows *
 inline constexpr u32 kMaxGiProbesPerFrame = 64;
 inline constexpr u32 kMaxGiProbeAxis = 64;      // probes per axis
 inline constexpr u32 kMaxGiProbes = 32768;      // probes per volume
+inline constexpr u32 kGiVisTexels = 8;          // octahedral depth-moment map per probe: 8 x 8
 inline constexpr u32 kGiProjectThreads = 64;    // gi_project.comp workgroup size
 // ADR-0017: reflection capture probes. One probe is captured per frame (6 faces), its views follow
 // the GI capture views in the table.
@@ -204,7 +205,7 @@ struct GpuFrame {
     Vec3 gi_inv_spacing{ 1.0f };             // 1056 1 / probe spacing per axis
     f32  gi_normal_bias = 0.0f;              // 1068 world units along the surface normal
     UVec3 gi_counts{ 0 };                    // 1072 probes per axis (>= 2 each when on)
-    u32  gi_pad = 0;                         // 1084
+    u32  gi_visibility = 0;                  // 1084 1: Chebyshev test against the probes' depth moments
     // ADR-0017: reflection probes, smallest box first.
     u64  reflection_probes = 0;              // 1088 ReflectionProbeBuffer
     u32  reflection_probe_count = 0;         // 1096
@@ -264,8 +265,10 @@ struct GpuGiProbe {
     Vec4 g{ 0.0f };    // 16
     Vec4 b{ 0.0f };    // 32
     Vec4 meta{ 0.0f }; // 48 x = back-face fraction seen (probe inside geometry), y = 1 once captured
+    // 64: octahedral map of (mean, mean squared) distance to the nearest surface, for visibility.
+    Vec2 vis[kGiVisTexels * kGiVisTexels]{};
 };
-static_assert(sizeof(GpuGiProbe) == 64);
+static_assert(sizeof(GpuGiProbe) == 64 + 8 * kGiVisTexels * kGiVisTexels);
 
 // Local-light shadow view (ADR-0012 spot; ADR-0015 point = 6 consecutive cube-face entries).
 // GpuLight::shadow of a spot light = its index in this array.
@@ -541,9 +544,11 @@ struct GiProjectPush {
     u32 capture_tex = 0; // 24 sampler2DArray (RGBA16F, 6 layers per slot; a < 0 = back face, 0 = sky)
     u32 size = 0;        // 28 capture face edge in texels
     u32 view_base = 0;   // 32 GpuSpotShadow entry of slot 0 face 0
-    u32 pad = 0;
+    u32 slot_base = 0;   // 36 first capture slot of this volume
+    f32 max_distance = 1.0f; // 40 distances of the visibility map are clamped to it
+    u32 visibility = 0;  // 44 1: also project the distance moments
 };
-static_assert(sizeof(GiProjectPush) == 40);
+static_assert(sizeof(GiProjectPush) == 48);
 
 // ADR-0017: refl_resolve.comp - the 6 captured faces -> mip 0 of the probe's environment cube.
 struct ReflResolvePush {
