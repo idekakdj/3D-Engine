@@ -1557,3 +1557,14 @@ variable all worked. Fixes:
   `gi_idle_probes_per_frame` / `reflection_idle_interval` after `gi_converge_refreshes` /
   `reflection_converge_captures` (16) unchanged refreshes; any change restores the full rate. Fewer
   refreshes changed the GI golden. Stats: `shadow_maps_rendered`, `shadow_maps_cached`.
+
+**ADR-0020 — GPU particles (2026-12-26).**
+* `RenderScene::particle_emitters` are state, not events; the renderer keeps each emitter's particles in a
+  GPU buffer keyed by `id` and frees it when the id is missing from a frame. Movement follows
+  `RenderScene::particle_time` (game time; editor preview time in Edit mode; frozen on Pause).
+  Bursts and restarts are counters.
+* Passes: Reset -> Sim (emit, simulate, compact) -> Alpha -> Composite, after TAA and before bloom. No
+  emitters = no passes. Alpha blending is weighted blended OIT, so nothing is sorted; additive particles
+  draw over smoke even when the smoke is in front.
+* Caps: 100k per emitter, 200k total, 128 emitters. Collision is against the visible depth buffer only.
+* Not done: particle shadows, particles in GI / reflections, picking particles in the viewport.
