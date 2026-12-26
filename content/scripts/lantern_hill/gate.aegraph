@@ -1,0 +1,90 @@
+{
+  "format": "aether.graph",
+  "version": 1,
+  "variables": [],
+  "nodes": [
+    {
+      "id": 1,
+      "type": "event.custom",
+      "pos": [
+        40,
+        60
+      ],
+      "values": {
+        "name": "gate.open"
+      }
+    },
+    {
+      "id": 2,
+      "type": "action.play_sound",
+      "pos": [
+        340,
+        60
+      ],
+      "values": {
+        "path": "samples_game/lantern_hill/sounds/gate.wav",
+        "volume": 1.0
+      }
+    },
+    {
+      "id": 3,
+      "type": "action.move_over_time",
+      "pos": [
+        660,
+        60
+      ],
+      "values": {
+        "offset": [
+          0,
+          -3.4,
+          0
+        ],
+        "seconds": 3.0,
+        "ease": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "action.print",
+      "pos": [
+        1000,
+        120
+      ],
+      "values": {
+        "value": "the summit gate is open"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": [
+        1,
+        "then"
+      ],
+      "to": [
+        2,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        2,
+        "then"
+      ],
+      "to": [
+        3,
+        "in"
+      ]
+    },
+    {
+      "from": [
+        3,
+        "finished"
+      ],
+      "to": [
+        4,
+        "in"
+      ]
+    }
+  ]
+}

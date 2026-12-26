@@ -98,7 +98,15 @@ void PlayerApp::on_update(const FrameTime&) {
     // Esc while the game holds the mouse belongs to the game (typically: to let go of it).
     auto*      game    = find_subsystem<GameSubsystem>();
     const bool esc_own = game != nullptr && game->mouse_was_captured() && Input::state().key_pressed(Key::Escape);
-    if (map.action_pressed(kQuitAction) && !esc_own) {
+    // So does Esc in a game whose scripts ask about it: a pause menu must get to close itself
+    // again. Such a game offers its own Quit; if its scripts stop (an error), Esc quits again.
+    bool esc_read = false;
+    if (auto* scripting = find_subsystem<scripting::ScriptingSubsystem>(); scripting != nullptr && scripting->vm() != nullptr) {
+        const u64 queries = scripting->vm()->escape_queries();
+        esc_read          = queries != escape_queries_ && Input::state().key_pressed(Key::Escape);
+        escape_queries_   = queries;
+    }
+    if (map.action_pressed(kQuitAction) && !esc_own && !esc_read) {
         request_exit(0);
     }
     if (map.action_pressed(kFullscreenAction)) {

@@ -211,6 +211,7 @@ struct ScriptVM::Impl {
     std::function<void(bool)> set_capture; // input.set_mouse_captured (empty: only remembered)
     std::function<bool()>     get_capture;
     bool                      capture_wanted = false;
+    u64                       escape_queries = 0; // input.key_*("escape") calls (see ScriptVM)
     AllocState            alloc;
     sol::state            lua;
 

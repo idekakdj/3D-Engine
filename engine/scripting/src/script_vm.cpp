@@ -1650,6 +1650,7 @@ std::vector<std::pair<u64, f64>> ScriptVM::graph_trace(std::string_view script_p
 
 usize ScriptVM::memory_used() const noexcept { return impl_->alloc.used; }
 u64   ScriptVM::error_count() const noexcept { return impl_->error_count; }
+u64 ScriptVM::escape_queries() const noexcept { return impl_->escape_queries; }
 f64   ScriptVM::script_time() const noexcept { return impl_->time.time; }
 u64   ScriptVM::frame_count() const noexcept { return impl_->time.frame; }
 

@@ -1029,21 +1029,30 @@ bool any_key(const KeySet& ks, Pred&& pred) {
 ButtonState key_state(const InputState& in, Key k) { return in.keys[static_cast<usize>(k)]; }
 ButtonState button_state(const InputState& in, MouseButton b) { return in.mouse[static_cast<usize>(b)]; }
 
+// The keys a script asks about; asking about Escape is remembered (ScriptVM::escape_queries).
+KeySet queried_keys(lua_State* L, std::string_view name) {
+    const KeySet ks = checked_keys(L, name);
+    if (any_key(ks, [](Key k) { return k == Key::Escape; })) {
+        ++impl_of(L).escape_queries;
+    }
+    return ks;
+}
+
 void register_input(Impl& host) {
     sol::table input = host.lua.create_table();
     input.set_function("available", [](sol::this_state s) { return impl_of(s).input != nullptr; });
     input.set_function("key_down", [](sol::this_state s, std::string_view name) {
-        const KeySet       ks = checked_keys(s, name);
+        const KeySet       ks = queried_keys(s, name);
         const InputState* in = impl_of(s).input;
         return in != nullptr && any_key(ks, [&](Key k) { return in->key_down(k); });
     });
     input.set_function("key_pressed", [](sol::this_state s, std::string_view name) {
-        const KeySet       ks = checked_keys(s, name);
+        const KeySet       ks = queried_keys(s, name);
         const InputState* in = impl_of(s).input;
         return in != nullptr && any_key(ks, [&](Key k) { return key_state(*in, k) == ButtonState::Pressed; });
     });
     input.set_function("key_released", [](sol::this_state s, std::string_view name) {
-        const KeySet       ks = checked_keys(s, name);
+        const KeySet       ks = queried_keys(s, name);
         const InputState* in = impl_of(s).input;
         return in != nullptr && any_key(ks, [&](Key k) { return key_state(*in, k) == ButtonState::Released; });
     });
