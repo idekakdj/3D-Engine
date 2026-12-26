@@ -1,4 +1,5 @@
 // player.cpp — the runtime player application (see aether/runtime/player.h).
+#include "aether/core/input.h"
 #include "aether/runtime/player.h"
 #include "aether/runtime/workspace.h"
 
@@ -94,7 +95,10 @@ void PlayerApp::on_update(const FrameTime&) {
         return;
     }
     const InputMap& map = input->input_map();
-    if (map.action_pressed(kQuitAction)) {
+    // Esc while the game holds the mouse belongs to the game (typically: to let go of it).
+    auto*      game    = find_subsystem<GameSubsystem>();
+    const bool esc_own = game != nullptr && game->mouse_was_captured() && Input::state().key_pressed(Key::Escape);
+    if (map.action_pressed(kQuitAction) && !esc_own) {
         request_exit(0);
     }
     if (map.action_pressed(kFullscreenAction)) {

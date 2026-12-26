@@ -6,6 +6,12 @@
 // first.
 #include "editor_app.h"
 
+#include "aether/runtime/export.h"
+
+#include "aether/core/paths_ext.h"
+
+#include "aether/core/crash.h"
+
 #include "aether/core/log.h"
 #include "aether/core/paths.h"
 
@@ -231,6 +237,36 @@ void EditorApp::draw_projects_window() {
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", projects_error_.c_str());
     }
     ImGui::End();
+}
+
+void EditorApp::draw_crash_prompt() {
+    if (!crash_report_) {
+        return;
+    }
+    constexpr const char* kTitle = "Aether crashed last time";
+    if (!ImGui::IsPopupOpen(kTitle)) {
+        ImGui::OpenPopup(kTitle);
+    }
+    if (!ImGui::BeginPopupModal(kTitle, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    ImGui::TextUnformatted("A crash report was saved on this computer. Nothing was sent anywhere.");
+    ImGui::TextDisabled("%s", paths::to_utf8(*crash_report_).c_str());
+    bool done = false;
+    if (ImGui::Button("Open Folder")) {
+        if (auto r = runtime::open_folder(*crash_report_); !r) {
+            AE_LOG_WARN("Editor", "{}", r.error().message);
+        }
+        done = true;
+    }
+    ImGui::SameLine();
+    done = ImGui::Button("Dismiss") || done;
+    if (done) {
+        crash::mark_seen(crash::default_directory());
+        crash_report_.reset();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 } // namespace aether::editor

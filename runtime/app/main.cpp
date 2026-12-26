@@ -14,6 +14,7 @@
 //                    (player + shaders + content + cooked assets + game.aeproject), then exit
 //   --force-cook     with --package: re-import every source
 // Exit codes: 0 success, 1 failure (initialisation, check or packaging), 2 usage error.
+#include "aether/core/crash.h"
 #include "aether/core/job_system.h"
 #include "aether/core/log.h"
 #include "aether/core/log_ext.h"
@@ -176,6 +177,10 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         automated = automated || std::strcmp(argv[i], "--frames") == 0;
     }
+    crash::Options crashes;
+    crashes.application = exported ? paths::to_utf8(runtime::executable_path().stem()) : "Aether Player";
+    crashes.dialog      = !crash::is_automated(argc, argv);
+    crash::install(crashes);
     static GameLog log; // the sink stays registered until this is destroyed
     if (exported) {
         start_game_log(log);

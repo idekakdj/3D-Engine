@@ -14,6 +14,7 @@ struct InputGlobals {
     std::bitset<kKeyCount>    key_release_pending;   // pressed+released in one frame
     std::bitset<kMouseCount>  mouse_release_pending;
     bool                      have_cursor = false;
+    bool                      resync      = false; // see input_begin_resync()
 };
 
 InputGlobals& globals() {
@@ -93,7 +94,7 @@ void input_on_mouse_button(i32 button, bool pressed) {
 void input_on_cursor(f64 x, f64 y) {
     InputGlobals& g = globals();
     const Vec2    p(static_cast<f32>(x), static_cast<f32>(y));
-    if (g.have_cursor) {
+    if (g.have_cursor && !g.resync) {
         g.state.cursor_delta += p - g.state.cursor;
     }
     g.state.cursor = p;
@@ -102,6 +103,21 @@ void input_on_cursor(f64 x, f64 y) {
 
 void input_on_scroll(f64 dx, f64 dy) {
     globals().state.scroll += Vec2(static_cast<f32>(dx), static_cast<f32>(dy));
+}
+
+void input_begin_resync() {
+    InputGlobals& g      = globals();
+    g.resync             = true;
+    g.state.cursor_delta = Vec2(0.0f);
+}
+
+bool input_resyncing() { return globals().resync; }
+
+void input_end_resync(f64 x, f64 y) {
+    InputGlobals& g = globals();
+    g.resync        = false;
+    g.state.cursor  = Vec2(static_cast<f32>(x), static_cast<f32>(y));
+    g.have_cursor   = true;
 }
 
 void input_reset() {

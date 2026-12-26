@@ -5,6 +5,7 @@
 #include "aether/assets/asset_manager.h"
 #include "aether/core/input.h"
 #include "aether/core/job_system.h"
+#include "aether/core/crash.h"
 #include "aether/core/log.h"
 #include "aether/core/paths.h"
 #include "aether/core/profiler.h"
@@ -235,6 +236,8 @@ Result<void> Application::initialize() {
     }
     s.renderer      = std::move(*r);
     s.renderer_size = rd.output_size;
+    crash::set_gpu(s.device->features().adapter_name + ", driver " + s.device->features().driver_version);
+
     // Software rasterizers (CI / headless verification): Mesa llvmpipe 25.x crashes inside its
     // JIT when sampling the cascaded shadow map (bindless depth-array compare sampling, a null
     // sample-function table) - keep everything else enabled and turn shadows off.
@@ -390,10 +393,20 @@ int Application::run() {
     s.time.fixed_delta = s.accumulator.fixed_delta();
 
     while (!s.exit_requested) {
+        crash::test_hook();
         profile::new_frame(); // Engine panel "Profiler": the zones below, one frame late
         std::optional<profile::ScopedTimer> phase;
         phase.emplace("events");
         s.window->poll_events();
+        if (s.game_sys != nullptr) {
+            u64 script_errors = 0;
+#if AE_WITH_SCRIPTING
+            if (s.scripting_sys != nullptr && s.scripting_sys->vm() != nullptr) {
+                script_errors = s.scripting_sys->vm()->error_count();
+            }
+#endif
+            s.game_sys->update_mouse_capture(script_errors);
+        }
         if (s.window->should_close()) {
             break;
         }

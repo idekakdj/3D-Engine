@@ -324,6 +324,8 @@ void register_game_lua_bindings(scripting::ScriptVM& vm, GameSubsystem* game) {
     if (game == nullptr) {
         return;
     }
+    vm.set_mouse_capture_hooks([game](bool captured) { game->request_mouse_capture(captured); },
+                               [game]() { return game->mouse_captured(); });
     sol::state& lua = scripting::lua_state(vm);
 
     // ---- ui ------------------------------------------------------------------------------------------

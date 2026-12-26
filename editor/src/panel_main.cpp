@@ -3,9 +3,13 @@
 #include "export_dialog.h"
 #include "graph_editor.h"
 
+#include "aether/core/crash.h"
 #include "aether/core/input.h"
+#include "aether/core/log.h"
+#include "aether/core/paths.h"
 #include "aether/editor/prefab.h"
 #include "aether/rhi/device_ext.h"
+#include "aether/runtime/export.h"
 #include "aether/scene/components.h"
 #include "aether/scene/hierarchy_utils.h"
 #include "aether/scene/world.h"
@@ -228,6 +232,22 @@ void EditorApp::draw_menu_bar() {
         ImGui::SliderFloat("Fly speed", &fly_.move_speed, fly_.min_speed, 100.0f, "%.1f m/s", ImGuiSliderFlags_Logarithmic);
         ImGui::EndMenu();
     }
+    if (ImGui::BeginMenu("Help")) {
+        if (ImGui::MenuItem("User Guide")) {
+            if (auto r = runtime::open_document(paths::engine_root() / "docs" / "USER_GUIDE.md"); !r) {
+                AE_LOG_ERROR("Editor", "user guide: {}", r.error().message);
+            }
+        }
+        if (ImGui::MenuItem("Crash Reports Folder")) {
+            const auto dir = crash::default_directory();
+            std::error_code ec;
+            std::filesystem::create_directories(dir, ec);
+            if (auto r = runtime::open_folder(dir); !r) {
+                AE_LOG_ERROR("Editor", "crash reports: {}", r.error().message);
+            }
+        }
+        ImGui::EndMenu();
+    }
     // Scene name + dirty marker on the right.
     const std::string title = (scene_path_.empty() ? std::string("untitled") : scene_path_.filename().string()) +
                               (history_.dirty() ? " *" : "");
@@ -329,6 +349,13 @@ void EditorApp::handle_shortcuts() {
     }
     const bool ctrl    = io.KeyCtrl;
     const bool editing = play_state_ == PlayState::Edit;
+    // The game has the mouse: its keys are not editor shortcuts, except Stop.
+    if (window().cursor_mode() == CursorMode::Captured) {
+        if (ctrl && ImGui::IsKeyPressed(ImGuiKey_P, false)) {
+            editing ? play() : stop();
+        }
+        return;
+    }
     // The visual script window has its own Ctrl+Z / C / V / D, Del and F; only play/stop is shared.
     if (show_graph_ && graph_editor_ && graph_editor_->has_focus()) {
         if (ctrl && ImGui::IsKeyPressed(ImGuiKey_P, false)) {

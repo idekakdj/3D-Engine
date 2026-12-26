@@ -202,6 +202,13 @@ std::vector<NodeDef> build_library() {
         { boolean("down") });
     add("input.axis", "Key Axis", "Input", "+1 / -1 / 0 from two keys (e.g. d / a).",
         { str("positive", "d"), str("negative", "a") }, { num("value") });
+    add("input.capture_mouse", "Capture Mouse", "Input",
+        "Hides and locks the cursor for mouse look (false gives it back). In the editor, click the Viewport first; Esc releases.",
+        { exec("in"), boolean("captured", true) }, { exec("then") });
+    add("input.mouse_captured", "Is Mouse Captured", "Input", "True while the game has the mouse.", {},
+        { boolean("captured") });
+    add("input.mouse_delta", "Mouse Delta", "Input", "Mouse movement this frame in pixels (x right, y down).", {},
+        { num("x"), num("y") });
     add("math.add", "Add", "Math", "a + b", { num("a"), num("b") }, { num("result") });
     add("math.subtract", "Subtract", "Math", "a - b", { num("a"), num("b") }, { num("result") });
     add("math.multiply", "Multiply", "Math", "a x b", { num("a", 1.0), num("b", 1.0) }, { num("result") });
@@ -908,6 +915,14 @@ public:
         if (t == "data.time") return "time.time";
         if (t == "input.key_down") return std::format("(input.available() and input.key_down({}))", in("key"));
         if (t == "input.axis") return std::format("(input.available() and input.axis({}, {}) or 0)", in("positive"), in("negative"));
+        if (t == "input.mouse_captured") return "(input.available() and input.mouse_captured())";
+        if (t == "input.mouse_delta") {
+            if (pin != "x" && pin != "y") {
+                error(n.id, std::format("unknown output '{}'", pin));
+                return "0";
+            }
+            return std::format("(input.available() and input.mouse_delta().{} or 0)", pin);
+        }
         if (t == "math.add") return std::format("({} + {})", in("a"), in("b"));
         if (t == "math.subtract") return std::format("({} - {})", in("a"), in("b"));
         if (t == "math.multiply") return std::format("({} * {})", in("a"), in("b"));
@@ -1351,6 +1366,9 @@ public:
             out += std::format("{}if save then save.set({}, {}) end\n", ind, key, value_input(n, "value", 0));
         } else if (t == "save.write") {
             out += std::format("{}if save then save.write({}) end\n", ind, in("slot"));
+        } else if (t == "input.capture_mouse") {
+            const std::string captured = in("captured");
+            out += std::format("{}input.set_mouse_captured({} and true or false)\n", ind, captured);
         } else if (t == "game.restart" || t == "game.quit") {
             out += std::format("{}if game then {}() end\n", ind, t);
         } else if (t == "game.load_scene") {

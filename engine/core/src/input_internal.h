@@ -14,6 +14,11 @@ void input_on_key(i32 key, bool pressed);
 void input_on_mouse_button(i32 button, bool pressed);
 void input_on_cursor(f64 x, f64 y); // accumulates cursor_delta (first sample: no delta)
 void input_on_scroll(f64 dx, f64 dy);
+// The cursor is about to jump (capture / release): drop this frame's delta and take the next
+// samples as a new origin, until input_end_resync() supplies it.
+void input_begin_resync();
+[[nodiscard]] bool input_resyncing();
+void input_end_resync(f64 x, f64 y); // the cursor position after the next event pump
 void input_reset(); // everything Up, deltas cleared (tests / focus changes)
 
 } // namespace aether::detail

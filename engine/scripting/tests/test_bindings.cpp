@@ -307,6 +307,22 @@ TEST_CASE("input reads the snapshot handed to the VM") {
     vm.set_input(nullptr);
 }
 
+TEST_CASE("input.set_mouse_captured goes to the host's hooks") {
+    ScriptFixture f;
+    ScriptVM&     vm = f.start();
+    // No host: the request is only remembered.
+    CHECK(vm.run_string("input.set_mouse_captured(true)"));
+    CHECK(f.eval_as<bool>("input.mouse_captured()"));
+    bool wanted  = false;
+    bool granted = false;
+    vm.set_mouse_capture_hooks([&](bool c) { wanted = c; }, [&]() { return granted; });
+    CHECK(vm.run_string("input.set_mouse_captured(true)"));
+    CHECK(wanted);
+    CHECK_FALSE(f.eval_as<bool>("input.mouse_captured()")); // the host has not given it yet
+    granted = true;
+    CHECK(f.eval_as<bool>("input.mouse_captured()"));
+}
+
 TEST_CASE("time is read-only and tracks updates") {
     ScriptFixture f;
     ScriptVM&     vm = f.start();

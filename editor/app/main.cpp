@@ -10,6 +10,7 @@
 //   --export <dir>  File > Export Game without clicks, then exit (0 ok, 1 failed); with
 //                [--export-name <name>] [--export-scene <content-relative>] [--export-zip].
 //   --self-test  run the scripted editor workflow (self_test.cpp) and exit with its result.
+#include "aether/core/crash.h"
 #include "aether/core/log.h"
 #include "aether/core/paths.h"
 #include "aether/runtime/project.h"
@@ -21,6 +22,10 @@
 
 int main(int argc, char** argv) {
     using namespace aether;
+    crash::Options crashes;
+    crashes.application = "Aether Editor";
+    crashes.dialog      = !crash::is_automated(argc, argv);
+    crash::install(crashes);
     gameplay::AppDesc defaults;
     defaults.window.title  = "Aether Editor";
     defaults.window.width  = 1600;

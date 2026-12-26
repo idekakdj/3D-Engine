@@ -743,6 +743,26 @@ Result<void> open_folder(const fs::path& dir) {
 #endif
 }
 
+Result<void> open_document(const fs::path& file) {
+    std::error_code ec;
+    if (!fs::is_regular_file(file, ec)) {
+        return Error{ ErrorCode::NotFound, std::format("{} is missing", utf8(file)) };
+    }
+#ifdef _WIN32
+    auto rc = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", file.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+    if (rc <= 32) { // typically: no program is associated with .md
+        const std::wstring quoted = L"\"" + file.wstring() + L"\"";
+        rc = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", L"notepad.exe", quoted.c_str(), nullptr, SW_SHOWNORMAL));
+    }
+    if (rc <= 32) {
+        return Error{ ErrorCode::IoError, std::format("cannot open {}", utf8(file)) };
+    }
+    return {};
+#else
+    return open_folder(file); // xdg-open takes files too
+#endif
+}
+
 void show_fatal_error(std::string_view title, std::string_view message) {
     std::fprintf(stderr, "%.*s: %.*s\n", static_cast<int>(title.size()), title.data(),
                  static_cast<int>(message.size()), message.data());

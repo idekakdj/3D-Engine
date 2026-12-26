@@ -13,6 +13,9 @@
 #include "game_ui.h"
 #include "save_game.h"
 
+#include "aether/core/input.h"
+#include "aether/core/window.h"
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -39,6 +42,10 @@ struct GameSubsystem::Impl {
     bool                       quit = false;
     std::function<void()>      quit_handler;
     f32                        time_scale = 1.0f;
+    MouseCapture               capture;
+    u64                        script_errors = 0;
+    bool                       was_captured  = false;
+    bool                       restore_pointer = false; // ImGui needs the cursor position again
 
     struct Image {
         rhi::TextureHandle texture;
@@ -177,6 +184,8 @@ void GameSubsystem::apply_pending() {
     };
     set_time_scale(1.0f);
     s.ui.reset();
+    s.capture.request(false); // every scene starts with a free mouse
+    apply_mouse_capture();
     s.scene = target;
     if (auto r = load(target); !r) {
         AE_LOG_ERROR("Game", "loading '{}' failed: {}; reloading '{}'", target, r.error().message, previous);
@@ -188,6 +197,49 @@ void GameSubsystem::apply_pending() {
     }
     AE_LOG_INFO("Game", "scene '{}' ({} entities)", target, s.app.world().entity_count());
 }
+
+MouseCapture& GameSubsystem::mouse_capture() noexcept { return impl_->capture; }
+
+void GameSubsystem::apply_mouse_capture() {
+    Window&    window = impl_->app.window();
+    const bool was    = mouse_captured();
+    window.set_cursor_mode(impl_->capture.active() ? CursorMode::Captured : CursorMode::Normal);
+    impl_->restore_pointer = impl_->restore_pointer || (was && !mouse_captured());
+}
+
+void GameSubsystem::request_mouse_capture(bool captured) {
+    impl_->capture.request(captured);
+    apply_mouse_capture();
+}
+
+bool GameSubsystem::mouse_captured() const { return impl_->app.window().cursor_mode() == CursorMode::Captured; }
+
+void GameSubsystem::update_mouse_capture(u64 script_errors) {
+    Impl& s = *impl_;
+    if (script_errors > s.script_errors && s.capture.requested()) {
+        AE_LOG_WARN("Game", "a script failed: releasing the mouse");
+        s.capture.request(false); // a broken script may be the one that would have let go
+    }
+    s.script_errors = script_errors;
+    const InputState& in = Input::state();
+    // The cursor came back to where it was, but ImGui still holds the last position it was told
+    // about while captured: without this a click before the next mouse motion goes astray.
+    if (s.restore_pointer && !mouse_captured() && ImGui::GetCurrentContext() != nullptr) {
+        ImGuiIO& io  = ImGui::GetIO();
+        ImVec2   pos = ImVec2(in.cursor.x, in.cursor.y);
+        if ((io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) != 0) {
+            const ImVec2 origin = ImGui::GetMainViewport()->Pos;
+            pos                 = ImVec2(pos.x + origin.x, pos.y + origin.y);
+        }
+        io.AddMousePosEvent(pos.x, pos.y);
+        s.restore_pointer = false;
+    }
+    s.capture.update(s.app.window().focused(), in.mouse[static_cast<usize>(MouseButton::Left)] == ButtonState::Pressed);
+    apply_mouse_capture();
+    s.was_captured = mouse_captured();
+}
+
+bool GameSubsystem::mouse_was_captured() const noexcept { return impl_->was_captured; }
 
 void GameSubsystem::begin_session(const fs::path& scene, std::string snapshot) {
     end_session();
@@ -204,6 +256,8 @@ void GameSubsystem::end_session() {
     impl_->session_scene.clear();
     impl_->ui.reset();
     impl_->time_scale = 1.0f;
+    impl_->capture.reset();
+    apply_mouse_capture();
 }
 
 void GameSubsystem::set_overlay_enabled(bool enabled) { impl_->overlay = enabled; }
@@ -223,6 +277,9 @@ void GameSubsystem::draw(ImDrawList* list, const Vec2& origin, const Vec2& size,
     in.down     = ImGui::IsMouseDown(ImGuiMouseButton_Left);
     in.pressed  = ImGui::IsMouseClicked(ImGuiMouseButton_Left, false);
     in.released = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+    if (mouse_captured()) {
+        in = UiInput{}; // a hidden, locked cursor points at nothing
+    }
     impl_->ui.set_surface(size);
     impl_->ui.feed_input(in);
     impl_->ui.render(*list, origin, size, impl_->font);

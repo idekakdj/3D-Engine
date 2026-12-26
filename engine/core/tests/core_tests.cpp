@@ -1,5 +1,8 @@
 // core_tests.cpp — unit tests for aether.core (no window / GPU required).
+#include <cstdlib>
 #include <doctest/doctest.h>
+
+#include "aether/core/crash.h"
 
 #include "aether/core/asset_id.h"
 #include "aether/core/error.h"
@@ -532,4 +535,90 @@ TEST_CASE("profiler: smoothing keeps order, decays missing zones and formats as 
     CHECK(text.find("\n    script") != std::string::npos);
     for (u32 i = 0; i <= prof::ProfileSmoother::kForgetAfter; ++i) s.add(a, 0.5);
     CHECK(s.rows().size() == 2);
+}
+
+TEST_CASE("Input: a cursor capture / release never produces a delta jump") {
+    detail::input_reset();
+    detail::input_on_cursor(100.0, 100.0);
+    detail::input_on_cursor(110.0, 100.0);
+    detail::input_begin_resync(); // the mode changes: this frame's motion is dropped
+    CHECK(Input::state().cursor_delta == Vec2(0.0f));
+    Input::begin_frame();
+    detail::input_on_cursor(900.0, 500.0); // stale or warped positions
+    CHECK(Input::state().cursor_delta == Vec2(0.0f));
+    detail::input_end_resync(640.0, 360.0);
+    Input::begin_frame();
+    detail::input_on_cursor(643.0, 358.0);
+    CHECK(Input::state().cursor_delta == Vec2(3.0f, -2.0f));
+    detail::input_reset();
+}
+
+#ifdef __linux__
+#    include <csignal>
+#    include <fstream>
+#    include <sys/wait.h>
+#    include <unistd.h>
+
+namespace {
+
+// Crashes a forked child with the handlers installed; returns the report folder it left.
+std::optional<std::filesystem::path> crash_child(const std::filesystem::path& dir, void (*die)()) {
+    const pid_t pid = fork();
+    if (pid == 0) {
+        crash::Options options;
+        options.directory   = dir;
+        options.application = "crash test";
+        crash::install(options);
+        crash::set_gpu("Test GPU, driver 1.2");
+        AE_LOG_WARN("Test", "the last words");
+        die();
+        _exit(0);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    return WIFSIGNALED(status) ? crash::unseen_report(dir) : std::nullopt;
+}
+
+std::string slurp(const std::filesystem::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+} // namespace
+
+TEST_CASE("crash: a segfault and std::terminate leave a report that is offered once") {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("ae_crash_" + std::to_string(getpid()));
+    std::filesystem::remove_all(dir);
+    CHECK_FALSE(crash::unseen_report(dir));
+
+    const auto report = crash_child(dir, [] { std::raise(SIGSEGV); });
+    REQUIRE(report);
+    const std::string text = slurp(*report / "report.txt");
+    CHECK(text.find("SIGSEGV") != std::string::npos);
+    CHECK(text.find("application: crash test") != std::string::npos);
+    CHECK(text.find("version: ") != std::string::npos);
+    CHECK(text.find("Test GPU, driver 1.2") != std::string::npos);
+    CHECK(slurp(*report / "log.txt").find("the last words") != std::string::npos);
+    CHECK(std::filesystem::file_size(*report / "backtrace.txt") > 0);
+
+    crash::mark_seen(dir);
+    CHECK_FALSE(crash::unseen_report(dir));
+    std::filesystem::remove_all(dir);
+
+    const auto terminated = crash_child(dir, [] { std::terminate(); });
+    REQUIRE(terminated);
+    CHECK(slurp(*terminated / "report.txt").find("std::terminate") != std::string::npos);
+    std::filesystem::remove_all(dir);
+}
+#endif
+
+TEST_CASE("crash: automated command lines never get a dialog") {
+    const char* plain[] = { "aether-player", "game.aeproject" };
+    const char* check[] = { "aether-player", "--frames", "10", "--check" };
+    const char* self[]  = { "aether-editor", "--self-test" };
+    CHECK(crash::is_automated(4, check));
+    CHECK(crash::is_automated(2, self));
+    if (std::getenv("AETHER_NO_CRASH_DIALOG") == nullptr) {
+        CHECK_FALSE(crash::is_automated(2, plain));
+    }
 }

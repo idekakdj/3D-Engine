@@ -111,12 +111,31 @@ entity raises an error. The only exceptions are `valid()` and `id()`.
 * **`input`**: `key_down/key_pressed/key_released(name)`,
   `mouse_down/mouse_pressed/mouse_released("left"|"right"|"middle"|"button4"|"button5")`,
   `mouse_position()`, `mouse_delta()`, `scroll()`, `axis(pos_key, neg_key)` (returns
-  -1, 0 or 1), `available()`.
+  -1, 0 or 1), `available()`, `set_mouse_captured(bool)`, `mouse_captured()`.
   * Key names: `a`–`z`, `0`–`9`, `f1`–`f12`, `space enter escape tab backspace insert delete
     left right up down page_up page_down home end caps_lock minus equal comma period slash
     semicolon apostrophe grave left_bracket right_bracket backslash`.
   * Modifiers: `shift ctrl alt super` match either side; `left_shift`, `right_ctrl` and so on
     match one side.
+  * **Mouse look**: `set_mouse_captured(true)` hides and locks the cursor, and `mouse_delta()`
+    (pixels this frame; read it in `on_update`) then has no screen edges. `mouse_captured()` says
+    whether the game has the mouse *right now*. In the editor it takes effect after a click in the
+    Viewport while playing, and Esc always releases it. In the player it takes effect at once;
+    losing window focus releases it and a click takes it back. Releasing on Esc is up to the game:
+    while the mouse is captured, Esc does not quit the player. Stop, a scene change, Restart and a
+    script error release it. Visual script nodes: **Capture Mouse**, **Is Mouse Captured**,
+    **Mouse Delta**.
+
+    ```lua
+    function M.on_start(self) input.set_mouse_captured(true) end
+    function M.on_update(self, dt)
+        if input.key_pressed("escape") then input.set_mouse_captured(false) end
+        if input.mouse_captured() then
+            local d = input.mouse_delta()
+            self.yaw = (self.yaw or 0) - d.x * 0.15
+        end
+    end
+    ```
 * **`time`** (read-only): `time` (script seconds), `dt` (the running callback's dt),
   `frame_dt`, `fixed_dt`, `fixed_time`, `frame`.
 * **`timer`**: `after(seconds, fn)` and `every(seconds, fn)` return a handle with
@@ -130,6 +149,20 @@ entity raises an error. The only exceptions are `valid()` and `id()`.
   carries its file and line.
 
 Engine modules can add more tables, for example `physics`. See `lua_integration.h`.
+
+**Collisions and triggers** arrive as the events `physics.contact_begin` and
+`physics.contact_end`, with `{ a, b, point, normal, speed, trigger }` (in a trigger event `a` is
+the sensor). Every script hears every pair, so compare `a` and `b` with `self.entity`. Character
+controllers raise them too, including for the floor they stand on.
+
+```lua
+function M.on_start(self)
+    events.subscribe("physics.contact_begin", function(p)
+        local other = p.a == self.entity and p.b or p.b == self.entity and p.a
+        if other and p.trigger then log.info("entered by or into " .. tostring(other)) end
+    end)
+end
+```
 
 ## Terrain
 
@@ -185,7 +218,7 @@ error isolation and hot reload.
     the contact `point` and `speed`). They need a physics body. A trigger is a body with
     *is_sensor*; a static sensor only notices awake (moving) bodies. *End / Exit* also fire when a
     body is destroyed or falls asleep, so check *Is Valid* before using `other` there. Character
-    controllers do not raise these events.
+    controllers raise them too (they need no collider or rigid body).
 * **Execution wires** (white) run nodes in order. Flow nodes: *Branch*, *Sequence*, *Delay*,
   *For Loop*, *While* (stops after 10000 rounds with a warning), *For Each Child*, *Do Once*,
   *Gate*, *Flip Flop*, *Retriggerable Delay* and *Cooldown*.
@@ -278,7 +311,8 @@ Elements are drawn in call order.
 goes) and `shadow` (true). Colours are `{r, g, b [, a]}` in 0..1, a `Vec3` or a `Vec4`.
 
 Wrong types and non-finite numbers are script errors. Text is cut at 512 bytes, and elements past
-1024 in one frame are dropped with one warning. There is no mouse capture or cursor hiding yet.
+1024 in one frame are dropped with one warning. Buttons cannot be clicked while the mouse is
+captured (see **Mouse look** under Globals).
 
 ## Save games (`save`)
 

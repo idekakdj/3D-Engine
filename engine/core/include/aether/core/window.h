@@ -21,6 +21,13 @@ struct WindowDesc {
     bool   vsync     = true; // hint consumed by the swapchain, surfaced here for convenience
 };
 
+// Additive: how the OS cursor behaves over this window.
+enum class CursorMode : u8 {
+    Normal = 0,
+    Hidden,   // invisible over the window, still moves freely
+    Captured, // hidden and locked to the window: Input reports unbounded motion (raw if supported)
+};
+
 class Window {
 public:
     // Creates and shows a window. Also calls glfwInitVulkanLoader(vkGetInstanceProcAddr)
@@ -53,6 +60,12 @@ public:
     void set_resize_callback(std::function<void(u32, u32)> cb);
 
     [[nodiscard]] void* glfw_handle() const; // GLFWwindow* (for the ImGui GLFW backend)
+
+    // Additive (mouse capture). Main thread only. Changing the mode never produces a cursor
+    // jump: the delta restarts from the cursor's new position.
+    void                     set_cursor_mode(CursorMode mode);
+    [[nodiscard]] CursorMode cursor_mode() const;
+    [[nodiscard]] bool       focused() const; // has keyboard focus
 
 private:
     Window();

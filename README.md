@@ -5,6 +5,7 @@ skeletal animation (blend trees, state machines, IK, root motion), Lua 5.4 scrip
 pipeline, an ImGui docking editor with play-in-editor, and a runtime player that ships cooked,
 relocatable game builds.
 
+- New to Aether? Start with the [user guide](docs/USER_GUIDE.md).
 - Architecture, conventions and roadmap: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) (read the ADRs at
   the end: they amend the earlier sections).
 - Rules for contributors / implementation agents: [`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md).

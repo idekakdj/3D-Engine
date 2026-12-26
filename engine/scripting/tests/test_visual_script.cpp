@@ -1230,3 +1230,28 @@ TEST_CASE("visual script: the shipped demo graphs compile, and the ball game sco
     CHECK(frame.find("restart()") != std::string::npos);
     CHECK(frame.find("write(") == std::string::npos);
 }
+
+TEST_CASE("visual script: mouse capture and mouse delta nodes") {
+    ScriptFixture f;
+    B             b;
+    const u32     start   = b.node("event.start");
+    const u32     capture = b.node("input.capture_mouse");
+    const u32     update  = b.node("event.update");
+    const u32     delta   = b.node("input.mouse_delta");
+    const u32     move    = b.node("ui.bar");
+    b.wire(start, "then", capture, "in");
+    b.wire(update, "then", move, "in");
+    b.wire(delta, "x", move, "value");
+    b.write(f, "look.aegraph");
+    ScriptVM& vm = f.start();
+    install_stubs(vm);
+    InputState in{};
+    in.cursor_delta = Vec2(0.5f, 0.0f);
+    vm.set_input(&in);
+    f.spawn("look.aegraph");
+    vm.update(0.1f);
+    CHECK(f.eval_as<bool>("input.mouse_captured()"));
+    CHECK(take_calls(vm).starts_with("bar(0.5,"));
+    CHECK(vm.error_count() == 0);
+    vm.set_input(nullptr);
+}

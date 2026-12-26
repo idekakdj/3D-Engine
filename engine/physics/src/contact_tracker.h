@@ -22,6 +22,9 @@ struct RawContact {
     Kind        kind = Kind::Added;
     bool        sensor1 = false;
     bool        sensor2 = false;
+    // From a character's overlap query rather than a Jolt callback: the pair has one such
+    // contact, tracked beside Jolt's sub-shape contacts (a character's inner body can have both).
+    bool        character = false;
     JPH::uint32 body1 = 0; // BodyID values (index + sequence), body1 < body2
     JPH::uint32 body2 = 0;
     JPH::uint32 sub1 = 0;  // SubShapeID values
@@ -80,6 +83,8 @@ private:
         bool               sensor_b = false;
         u64                last_event_step = ~u64{ 0 };
         std::vector<u64>   sub_pairs; // active sub-shape pairs (usually 1)
+        bool               character = false; // a character's query touches it
+        [[nodiscard]] bool touching() const { return character || !sub_pairs.empty(); }
     };
 
     void emit(std::vector<ContactEvent>& events, u32 max_events, ContactEventType type,

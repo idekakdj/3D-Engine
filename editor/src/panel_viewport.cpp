@@ -2,6 +2,7 @@
 // box select, asset drops and the group transform gizmo.
 #include "editor_app.h"
 
+#include "aether/core/log.h"
 #include "aether/gameplay/game_subsystem.h"
 #include "aether/scene/components.h"
 #include "aether/scene/id.h"
@@ -68,9 +69,23 @@ void EditorApp::draw_viewport() {
         draw_viewport_gizmo(viewport_min_, game_view, gizmo_hover);
     }
 
+    // ---- mouse capture: a click in the Viewport while playing gives the game the mouse ----
+    auto* game = find_subsystem<gameplay::GameSubsystem>();
+    if (game != nullptr && play_state_ == PlayState::Playing && window().cursor_mode() != CursorMode::Captured &&
+        ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        if (!viewport_hovered_) {
+            game->mouse_capture().disengage(); // working elsewhere in the editor
+        } else if (ImGui::GetWindowViewport() == ImGui::GetMainViewport()) {
+            game->mouse_capture().engage(); // applied next frame by update_mouse_capture()
+        } else if (game->mouse_capture().requested()) {
+            AE_LOG_WARN("Editor", "dock the Viewport into the main window to capture the mouse");
+        }
+    }
+
     // ---- click to pick / drag to box select ----
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    if (viewport_hovered_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo_hover && !ImGuizmo::IsUsing() && !game_view && !brushing) {
+    if (viewport_hovered_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo_hover && !ImGuizmo::IsUsing() && !game_view && !brushing &&
+        !(game != nullptr && game->mouse_capture().requested())) {
         box_pending_ = true;
         box_start_   = mouse;
     }
@@ -98,10 +113,13 @@ void EditorApp::draw_viewport() {
     const char* hint = brushing ? "Terrain brush: LMB drag: sculpt   Shift: invert   Esc: leave the tool   RMB + WASD: fly"
                        : play_state_ == PlayState::Edit
                            ? "RMB + WASD/QE: fly   Wheel: dolly   LMB: select (Ctrl toggle, Shift add, drag: box)   W/E/R: gizmo   F: focus"
+                       : window().cursor_mode() == CursorMode::Captured ? "Mouse captured - press Esc to release it"
+                       : game != nullptr && game->mouse_capture().requested()
+                           ? "Click in the Viewport to capture the mouse"
                            : "Playing - Ctrl+P / Stop to return to editing (changes are discarded)";
-    auto*      game    = find_subsystem<gameplay::GameSubsystem>();
     const bool game_ui = game != nullptr && play_state_ != PlayState::Edit && game->has_ui();
-    if (!game_ui) { // the game's own UI owns the image while it shows one
+    const bool mouse_hint = game != nullptr && play_state_ == PlayState::Playing && game->mouse_capture().requested();
+    if (!game_ui || mouse_hint) { // the game's own UI owns the image while it shows one
         dl->AddText(ImVec2(origin.x + 8.0f, origin.y + viewport_size_.y - 22.0f), IM_COL32(220, 220, 220, 180), hint);
     }
     const usize count = selection_.size();

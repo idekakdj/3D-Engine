@@ -116,7 +116,8 @@ enum class ContactEventType : u8 {
 };
 
 // Body-pair level contact event, aggregated from Jolt's sub-shape contacts and delivered in a
-// deterministic order on the main thread after each step.
+// deterministic order on the main thread after each step. Character controllers take part like
+// bodies: solids within a few centimetres of the capsule, triggers when it overlaps them.
 struct ContactEvent {
     ContactEventType type = ContactEventType::Begin;
     bool   is_trigger = false;  // at least one body is a sensor; then `a` is the sensor

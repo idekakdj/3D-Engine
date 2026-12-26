@@ -3,6 +3,7 @@
 aether_add_module(core
     SOURCES
         src/assert.cpp
+        src/crash.cpp
         src/log.cpp
         src/time.cpp
         src/handle.cpp
@@ -24,6 +25,7 @@ aether_add_module(core
 # (C:/Users/<user>/.aether/build/<preset>), so the exe-relative search cannot find
 # `shaders/`. The repo path contains a space - the escaped quotes keep it one token.
 target_compile_definitions(aether.core PRIVATE "AE_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\"")
+target_compile_definitions(aether.core PRIVATE "AE_VERSION=\"${PROJECT_VERSION}\"") # crash reports
 
 aether_add_test(core
     tests/core_tests.cpp)

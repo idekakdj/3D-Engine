@@ -59,6 +59,7 @@ struct CharacterRecord {
     f32                             radius = 0.3f;
     f32                             half_height = 0.6f;
     bool                            allow_sliding = true;
+    Vec3                            approach_velocity{ 0.0f }; // before this step's collisions
 };
 
 enum class ConstraintKind : u8 { Fixed = 0, Point, Hinge, Distance };
@@ -149,6 +150,9 @@ struct PhysicsWorld::Impl {
     void push_ecs_edits(f32 dt, std::vector<Entity>& rebuilds);
     void teleport(Entity e, detail::BodyRecord& rec, std::vector<Entity>& rebuilds);
     void update_characters(f32 dt);
+    // Appends the contacts of every character (begin / persist / end) to raw_contacts, so they
+    // travel the same event path as rigid bodies. Main thread, after the step.
+    void record_character_contacts(std::vector<detail::RawContact>& raw);
     void pull_results();
 
     [[nodiscard]] JPH::BodyInterface& bodies() const { return system->GetBodyInterface(); }
@@ -194,6 +198,7 @@ struct PhysicsWorld::Impl {
     std::vector<ContactEvent>         events;
     std::vector<detail::RawContact>   raw_contacts;
     std::vector<detail::DebugContact> debug_contacts;
+    std::map<u64, detail::RawContact> character_touches; // by body pair, from the last step
     std::vector<entt::connection>     connections;
 
     u64  step_count = 0;

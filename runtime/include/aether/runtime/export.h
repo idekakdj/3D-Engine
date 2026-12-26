@@ -126,6 +126,9 @@ struct ExportReport {
 // Shows `dir` in the file manager (Explorer; xdg-open elsewhere).
 [[nodiscard]] Result<void> open_folder(const std::filesystem::path& dir);
 
+// Opens a text document in whatever the system uses for it (Notepad on Windows if nothing does).
+[[nodiscard]] Result<void> open_document(const std::filesystem::path& file);
+
 // A blocking error dialog on Windows; stderr elsewhere. For a game started by double-click.
 void show_fatal_error(std::string_view title, std::string_view message);
 

@@ -83,6 +83,7 @@ aether_add_test(gameplay
     tests/test_camera_controller.cpp
     tests/test_audio_lua.cpp
     tests/test_game.cpp
+    tests/test_mouse_capture.cpp
     tests/test_terrain.cpp)
 
 if(TARGET test.gameplay)
