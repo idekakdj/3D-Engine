@@ -11,7 +11,8 @@ namespace aether::renderer {
 
 namespace {
 constexpr f32 kMaxStep = 0.1f;           // a hitch never teleports particles
-constexpr u32 kArgsStride = 32;          // VkDrawIndexedIndirectCommand (20 bytes), padded
+constexpr u32 kArgsStride = 32;          // VkDrawIndexedIndirectCommand (20 bytes), draw count (always 1), padding
+constexpr u32 kArgsCountOffset = 20;
 constexpr u16 kQuadIndices[6] = { 0, 1, 2, 2, 1, 3 };
 
 rhi::Viewport viewport_of(UVec2 s) {
@@ -292,6 +293,7 @@ void ParticleSystem::add_simulate_passes(RenderGraph& g, PipelineLibrary& pipeli
             for (u64 i = 0; i < draws_.size(); ++i) {
                 ctx.cmd.fill_buffer(ctx.buffer(args_), i * kArgsStride, 4, 6u);       // index count
                 ctx.cmd.fill_buffer(ctx.buffer(args_), i * kArgsStride + 4, 16, 0u); // the rest
+                ctx.cmd.fill_buffer(ctx.buffer(args_), i * kArgsStride + kArgsCountOffset, 4, 1u);
             }
         });
     g.add_pass("Particles.Sim")
@@ -345,7 +347,15 @@ RGTexture ParticleSystem::add_draw_passes(RenderGraph& g, PipelineLibrary& pipel
                 p.alive = list;
                 p.depth_tex = ctx.sampled(depth);
                 ctx.cmd.push_constants(rhi::ShaderStage::AllGraphics, 0, sizeof(p), &p);
-                ctx.cmd.draw_indexed_indirect(ctx.buffer(args_), static_cast<u64>(i) * kArgsStride, 1, kArgsStride);
+                const u64 at = static_cast<u64>(i) * kArgsStride;
+                if (device_.features().draw_indirect_count) {
+                    // An explicit count of 1: after any draw with a count buffer, Mesa's lavapipe
+                    // (25.2) keeps applying that old count to draws without one.
+                    ctx.cmd.draw_indexed_indirect_count(ctx.buffer(args_), at, ctx.buffer(args_), at + kArgsCountOffset,
+                                                        1, kArgsStride);
+                } else {
+                    ctx.cmd.draw_indexed_indirect(ctx.buffer(args_), at, 1, kArgsStride);
+                }
                 ++draw_calls;
             }
             list += static_cast<u64>(d.push.count) * sizeof(u32);

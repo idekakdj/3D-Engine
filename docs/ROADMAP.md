@@ -74,6 +74,7 @@ animation graph editor, consoles, macOS.
 | 1.5 CI and portable scripts | in: `.github/workflows/ci.yml` builds Windows (MSVC) and Linux on every push; all four jobs pass (Windows Debug + Release, Linux, golden images) |
 | 2.3 Particles | done: GPU-simulated, 5 presets, golden image; demo `scenes/particles.aescene`. Cost on Arc not yet measured |
 | 3.2 Terrain | done: Create > Terrain, sculpt / paint brushes, undo, collision, chunk LOD; demo `scenes/terrain.aescene`. Layers are blended per pixel (ADR-0024): sharp up close, 1 km terrain textures 91 -> 10 MB, paint step up to 8x faster |
+| 3.3 GI / reflection quality | done: probe visibility (dark room beside a lit one, thin wall: grey level 22.1 -> 1.3), up to 4 GI volumes on one capture budget, optional screen-space reflections. Reflections in motion and cost on Arc still need a look |
 | 3.4 Post effects | done: auto exposure, height fog, colour grading, depth of field; off by default, goldens added. Cost on Arc not yet measured |
 | 3.1 LOD | done: up to 4 extra levels per mesh made at import, chosen by on-screen error. Stress scene 51.3 M -> 3.2 M triangles. Popping in motion and sun-shadow levels still need a look on Arc |
 | 4.1 Export Game | done on Linux (File > Export Game, folder + zip); Windows run pending. Exported games still carry Aether's icon |

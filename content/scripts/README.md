@@ -185,7 +185,7 @@ if y then self.entity:set_world_position(Vec3(10, y + 1, -4)) end
 
 Changes the scene's Post Processing component (Create > Post Processing). Names are those in the scene
 file: `auto_exposure`, `fog`, `fog_density`, `fog_color`, `color_grading`, `contrast`, `saturation`,
-`temperature`, `vignette`, `depth_of_field`, `focus_distance`, `aperture`, ...
+`temperature`, `vignette`, `screen_space_reflections`, `depth_of_field`, `focus_distance`, `aperture`, ...
 
 | Call | |
 |---|---|

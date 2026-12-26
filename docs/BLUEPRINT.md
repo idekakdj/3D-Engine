@@ -1618,3 +1618,18 @@ variable all worked. Fixes:
 * Auto exposure: 256-bin log-luminance histogram, percentile clipped; snaps on the first frame and on a
   camera cut (over 5 m or about 45 degrees in one frame). Not covered by an automated test: the cut.
 * Not done: fog in GI / reflection captures. GPU cost on real hardware unknown.
+
+**ADR-0025 — GI visibility, several volumes, screen-space reflections (2026-12-26).** Extends ADR-0016 / 0017.
+* Probe visibility: each probe keeps an 8x8 octahedral map of mean / mean-squared distance; a Chebyshev
+  test with normal and view bias weighs out probes behind a wall. A probe is 576 bytes (was 64), about
+  19 MB at the maximum. `RendererSettings::gi_visibility = false` restores the old look. A faint dotted
+  line can remain where the dark side of a thin wall meets floor and ceiling.
+* Up to `kMaxGiVolumes = 4`: smallest box first, fading into the next over one probe cell. The capture
+  budget per frame is shared round-robin, so it does not grow with the number of volumes.
+* Screen-space reflections (`RendererSettings::ssr` or the scene's post settings, off by default):
+  half-resolution march against the depth prepass, colour from the previous frame, mixed over the probe /
+  sky reflection. Limits: normals from depth (normal maps do not bend them), no roughness blur, opaque
+  surfaces only, thin seams at contacts. Only still frames were checked, not motion.
+* Test note: Mesa's lavapipe (25.2) keeps applying the count buffer of an earlier draw to plain indirect
+  draws, which hid all particles on the non-mesh-shader path in tests. It is a driver bug that real GPUs do
+  not share; particle draws now pass an explicit count, and that path has golden tests.

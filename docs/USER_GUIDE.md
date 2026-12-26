@@ -121,8 +121,10 @@ Add lights from the **Create** menu. Settings are under **Light** in the Inspect
 - **Reflection Probe**: gives shiny surfaces a picture of their surroundings. Also a box you place and
   scale over the room.
 
-Both boxes are approximations: light can leak through very thin walls, and reflections are not exact
-mirrors. Every extra light with shadows costs speed.
+You can use up to four GI Volumes in a scene; where they overlap, the smallest one counts.
+
+Both boxes are approximations: a little light can still show along the edge of a very thin wall, and
+reflections are not exact mirrors. Every extra light with shadows costs speed.
 
 ### Fog, brightness, colour and blur
 
@@ -132,6 +134,8 @@ want under **Post Processing** in the Inspector; everything is off at first.
 - **Auto exposure**: adjusts the brightness by itself, like your eyes do.
 - **Height fog**: mist that is thicker near the ground. Start with **Density**.
 - **Colour grading**: **Contrast**, **Saturation**, **Temperature** (cold to warm) and **Vignette** (darker corners).
+- **Screen-space reflections**: shiny floors mirror what is on screen. Things outside the picture are
+  not mirrored; there the Reflection Probe or the sky is used.
 - **Depth of field**: blurs what is nearer or farther than **Focus distance**. **Aperture** sets how much.
 
 Use one per scene; if there are several, only one is used.
