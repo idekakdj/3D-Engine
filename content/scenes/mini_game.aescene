@@ -886,6 +886,75 @@
           "properties": []
         }
       }
+    },
+    {
+      "uuid": "5c0fa9e1d2b34a77",
+      "components": {
+        "Name": {
+          "name": "Coin Sparkle"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -5.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "ParticleEmitter": {
+          "preset": "Custom",
+          "max_particles": 400,
+          "rate": 0.0,
+          "lifetime_min": 0.4,
+          "lifetime_max": 0.8,
+          "speed_min": 1.5,
+          "speed_max": 3.5,
+          "shape": "sphere",
+          "radius": 0.2,
+          "gravity": [
+            0.0,
+            -4.0,
+            0.0
+          ],
+          "drag": 1.5,
+          "size_start": 0.3,
+          "size_mid": 0.22,
+          "size_end": 0.03,
+          "color_start": [
+            1.0,
+            0.95,
+            0.6,
+            1.0
+          ],
+          "color_mid": [
+            1.0,
+            0.7,
+            0.15,
+            1.0
+          ],
+          "color_end": [
+            1.0,
+            0.4,
+            0.05,
+            0.0
+          ],
+          "intensity": 4.0,
+          "sprite": "star"
+        }
+      }
     }
   ]
 }

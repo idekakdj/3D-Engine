@@ -1,0 +1,863 @@
+{
+  "format": "aether.scene",
+  "version": 1,
+  "kind": "scene",
+  "entities": [
+    {
+      "uuid": "108fb119753f64ae",
+      "components": {
+        "Name": {
+          "name": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -0.25,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            40.0,
+            0.5,
+            16.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "fd0f55f0c0239925",
+      "components": {
+        "Name": {
+          "name": "Wall"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            5.0,
+            -2.6
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            40.0,
+            10.0,
+            0.3
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "caace7ca81796a24",
+      "components": {
+        "Name": {
+          "name": "Pedestal"
+        },
+        "Transform": {
+          "position": [
+            -4.0,
+            0.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.2,
+            0.8
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "cb1ae64c21845ad9",
+      "components": {
+        "Name": {
+          "name": "Fire"
+        },
+        "Transform": {
+          "position": [
+            -4.0,
+            0.3,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "ParticleEmitter": {
+          "blend": "additive",
+          "bounce": 0.4000000059604645,
+          "box_half": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "burst": 0,
+          "collision": false,
+          "color_end": [
+            0.3499999940395355,
+            0.029999999329447746,
+            0.0,
+            0.0
+          ],
+          "color_mid": [
+            1.0,
+            0.2199999988079071,
+            0.029999999329447746,
+            0.5
+          ],
+          "color_start": [
+            1.0,
+            0.5,
+            0.11999999731779099,
+            0.41999998688697815
+          ],
+          "cone_angle_deg": 6.0,
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "drag": 0.6000000238418579,
+          "duration": 0.0,
+          "gravity": [
+            0.0,
+            1.600000023841858,
+            0.0
+          ],
+          "intensity": 1.25,
+          "lifetime_max": 1.149999976158142,
+          "lifetime_min": 0.5,
+          "lit": false,
+          "local_space": false,
+          "loop": true,
+          "max_particles": 600,
+          "playing": true,
+          "preset": "Fire",
+          "radius": 0.2199999988079071,
+          "rate": 170.0,
+          "shape": "cone",
+          "size_end": 0.05999999865889549,
+          "size_mid": 0.25,
+          "size_start": 0.30000001192092896,
+          "softness": 0.30000001192092896,
+          "speed_max": 1.5,
+          "speed_min": 0.699999988079071,
+          "sprite": "flame",
+          "stretch": 0.0,
+          "texture": "",
+          "turbulence": 1.399999976158142
+        }
+      }
+    },
+    {
+      "uuid": "469a8b5aadd95fcb",
+      "components": {
+        "Name": {
+          "name": "Pedestal"
+        },
+        "Transform": {
+          "position": [
+            -2.0,
+            0.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.2,
+            0.8
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "067f1a015878bb8f",
+      "components": {
+        "Name": {
+          "name": "Smoke"
+        },
+        "Transform": {
+          "position": [
+            -2.0,
+            0.3,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "ParticleEmitter": {
+          "blend": "alpha",
+          "bounce": 0.4000000059604645,
+          "box_half": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "burst": 0,
+          "collision": false,
+          "color_end": [
+            0.5,
+            0.5,
+            0.5199999809265137,
+            0.0
+          ],
+          "color_mid": [
+            0.3400000035762787,
+            0.3400000035762787,
+            0.36000001430511475,
+            0.5
+          ],
+          "color_start": [
+            0.20000000298023224,
+            0.20000000298023224,
+            0.20999999344348907,
+            0.75
+          ],
+          "cone_angle_deg": 12.0,
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "drag": 0.25,
+          "duration": 0.0,
+          "gravity": [
+            0.05000000074505806,
+            0.18000000715255737,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime_max": 4.0,
+          "lifetime_min": 2.5,
+          "lit": true,
+          "local_space": false,
+          "loop": true,
+          "max_particles": 400,
+          "playing": true,
+          "preset": "Smoke",
+          "radius": 0.15000000596046448,
+          "rate": 28.0,
+          "shape": "cone",
+          "size_end": 1.2999999523162842,
+          "size_mid": 0.75,
+          "size_start": 0.30000001192092896,
+          "softness": 0.5,
+          "speed_max": 0.800000011920929,
+          "speed_min": 0.5,
+          "sprite": "smoke",
+          "stretch": 0.0,
+          "texture": "",
+          "turbulence": 0.3499999940395355
+        }
+      }
+    },
+    {
+      "uuid": "5f38d3bbe1603bf2",
+      "components": {
+        "Name": {
+          "name": "Pedestal"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.1,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.8,
+            0.2,
+            0.8
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "8bec5dc40192ff1c",
+      "components": {
+        "Name": {
+          "name": "Sparks"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.45,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "ParticleEmitter": {
+          "blend": "additive",
+          "bounce": 0.44999998807907104,
+          "box_half": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "burst": 0,
+          "collision": true,
+          "color_end": [
+            0.800000011920929,
+            0.11999999731779099,
+            0.019999999552965164,
+            0.0
+          ],
+          "color_mid": [
+            1.0,
+            0.47999998927116394,
+            0.10000000149011612,
+            1.0
+          ],
+          "color_start": [
+            1.0,
+            0.8199999928474426,
+            0.44999998807907104,
+            1.0
+          ],
+          "cone_angle_deg": 38.0,
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "drag": 0.30000001192092896,
+          "duration": 0.0,
+          "gravity": [
+            0.0,
+            -7.0,
+            0.0
+          ],
+          "intensity": 6.0,
+          "lifetime_max": 1.2999999523162842,
+          "lifetime_min": 0.5,
+          "lit": false,
+          "local_space": false,
+          "loop": true,
+          "max_particles": 600,
+          "playing": true,
+          "preset": "Sparks",
+          "radius": 0.05000000074505806,
+          "rate": 130.0,
+          "shape": "cone",
+          "size_end": 0.012000000104308128,
+          "size_mid": 0.029999999329447746,
+          "size_start": 0.03500000014901161,
+          "softness": 0.05000000074505806,
+          "speed_max": 4.5,
+          "speed_min": 2.0,
+          "sprite": "soft_dot",
+          "stretch": 0.05000000074505806,
+          "texture": "",
+          "turbulence": 0.0
+        }
+      }
+    },
+    {
+      "uuid": "67ec20d75907ba45",
+      "components": {
+        "Name": {
+          "name": "Magic"
+        },
+        "Transform": {
+          "position": [
+            2.0,
+            1.2,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "ParticleEmitter": {
+          "blend": "additive",
+          "bounce": 0.4000000059604645,
+          "box_half": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "burst": 0,
+          "collision": false,
+          "color_end": [
+            0.949999988079071,
+            0.15000000596046448,
+            0.8500000238418579,
+            0.0
+          ],
+          "color_mid": [
+            0.4000000059604645,
+            0.2199999988079071,
+            1.0,
+            1.0
+          ],
+          "color_start": [
+            0.15000000596046448,
+            0.75,
+            1.0,
+            0.0
+          ],
+          "cone_angle_deg": 15.0,
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "drag": 0.800000011920929,
+          "duration": 0.0,
+          "gravity": [
+            0.0,
+            0.3499999940395355,
+            0.0
+          ],
+          "intensity": 1.600000023841858,
+          "lifetime_max": 1.7999999523162842,
+          "lifetime_min": 0.8999999761581421,
+          "lit": false,
+          "local_space": false,
+          "loop": true,
+          "max_particles": 600,
+          "playing": true,
+          "preset": "Magic",
+          "radius": 0.5,
+          "rate": 110.0,
+          "shape": "sphere",
+          "size_end": 0.019999999552965164,
+          "size_mid": 0.17000000178813934,
+          "size_start": 0.05999999865889549,
+          "softness": 0.30000001192092896,
+          "speed_max": 0.44999998807907104,
+          "speed_min": 0.10000000149011612,
+          "sprite": "star",
+          "stretch": 0.0,
+          "texture": "",
+          "turbulence": 1.2999999523162842
+        }
+      }
+    },
+    {
+      "uuid": "8fdd4166a0c07dcd",
+      "components": {
+        "Name": {
+          "name": "Rain"
+        },
+        "Transform": {
+          "position": [
+            4.0,
+            3.2,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "ParticleEmitter": {
+          "blend": "additive",
+          "bounce": 0.0,
+          "box_half": [
+            0.800000011920929,
+            0.10000000149011612,
+            0.800000011920929
+          ],
+          "burst": 0,
+          "collision": true,
+          "color_end": [
+            0.550000011920929,
+            0.6800000071525574,
+            0.8999999761581421,
+            0.44999998807907104
+          ],
+          "color_mid": [
+            0.550000011920929,
+            0.6800000071525574,
+            0.8999999761581421,
+            0.6000000238418579
+          ],
+          "color_start": [
+            0.550000011920929,
+            0.6800000071525574,
+            0.8999999761581421,
+            0.6000000238418579
+          ],
+          "cone_angle_deg": 2.0,
+          "direction": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "drag": 0.0,
+          "duration": 0.0,
+          "gravity": [
+            0.0,
+            -3.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime_max": 1.0,
+          "lifetime_min": 0.800000011920929,
+          "lit": false,
+          "local_space": false,
+          "loop": true,
+          "max_particles": 3000,
+          "playing": true,
+          "preset": "Rain",
+          "radius": 0.10000000149011612,
+          "rate": 550.0,
+          "shape": "box",
+          "size_end": 0.01600000075995922,
+          "size_mid": 0.01600000075995922,
+          "size_start": 0.01600000075995922,
+          "softness": 0.05000000074505806,
+          "speed_max": 7.5,
+          "speed_min": 6.0,
+          "sprite": "soft_dot",
+          "stretch": 0.04500000178813934,
+          "texture": "",
+          "turbulence": 0.0
+        }
+      }
+    },
+    {
+      "uuid": "dbc66d534711a8e0",
+      "components": {
+        "Name": {
+          "name": "Fire glow"
+        },
+        "Transform": {
+          "position": [
+            -4.0,
+            0.8,
+            0.3
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Point",
+          "color": [
+            1.0,
+            0.45,
+            0.12
+          ],
+          "intensity": 4.0,
+          "range": 4.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "uuid": "55bf608951c0ee16",
+      "components": {
+        "Name": {
+          "name": "Magic glow"
+        },
+        "Transform": {
+          "position": [
+            2.0,
+            1.2,
+            0.3
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Point",
+          "color": [
+            0.45,
+            0.4,
+            1.0
+          ],
+          "intensity": 2.5,
+          "range": 3.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "uuid": "49392c722b95f06d",
+      "components": {
+        "Name": {
+          "name": "Moonlight"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            5.0,
+            0.0
+          ],
+          "rotation": [
+            -0.32619038,
+            -0.28257102,
+            -0.102847435,
+            0.8962008
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Directional",
+          "color": [
+            0.75,
+            0.8,
+            1.0
+          ],
+          "intensity": 1.2,
+          "range": 10.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "uuid": "adc77c6f81d805ac",
+      "components": {
+        "Name": {
+          "name": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            2.0,
+            8.2
+          ],
+          "rotation": [
+            -0.06104854,
+            0.0,
+            0.0,
+            0.9981348
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Camera": {
+          "fov_y_deg": 46.0,
+          "near_z": 0.1,
+          "far_z": 200.0,
+          "primary": true
+        }
+      }
+    }
+  ]
+}

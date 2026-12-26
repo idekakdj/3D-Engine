@@ -17,6 +17,7 @@
 #include "handle_pool.h"
 #include "ibl.h"
 #include "meshlets.h"
+#include "particles.h"
 #include "pipelines.h"
 #include "render_graph.h"
 #include "render_math.h"
@@ -310,6 +311,8 @@ private:
 
     std::unique_ptr<PipelineLibrary> pipelines_;
     GeometryArena                    geometry_;
+    std::unique_ptr<ParticleSystem>  particles_;
+    std::vector<u32>                 particle_textures_; // sampled index per scene emitter
     FrameArena                       frame_arena_;
     FrameArena                       list_arena_; // instance lists (sized after culling)
     std::unique_ptr<RGResourcePool>  rg_pool_;

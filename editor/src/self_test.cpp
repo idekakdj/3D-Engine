@@ -578,7 +578,7 @@ void EditorApp::self_test_tick() {
         next();
         break;
     }
-    case 25: { // reflection probe (ADR-0017): Create > Reflection Probe is captured and used
+    case 25: { // reflection probe (ADR-0017): Create > Reflection Probe is captured and used; then particles
         if (self_test_frame_ == 3) {
             const Entity p = create_entity(CreateKind::ReflectionProbe);
             self_test_uuids_ = { scene::uuid_of(w, p) };
@@ -587,12 +587,27 @@ void EditorApp::self_test_tick() {
         if (self_test_frame_ < 10) {
             return;
         }
-        const Entity p = ent(0);
-        check(p != kNullEntity && w.has<gameplay::ReflectionProbeComponent>(p), "reflection probe entity created");
-        check(renderer().stats().reflection_probes == 1, "the renderer received the reflection probe");
-        check(renderer().stats().reflection_captures == 1, "the probe is re-captured in real time");
-        if (p != kNullEntity) {
-            w.destroy(p);
+        if (self_test_frame_ == 10) {
+            const Entity p = ent(0);
+            check(p != kNullEntity && w.has<gameplay::ReflectionProbeComponent>(p), "reflection probe entity created");
+            check(renderer().stats().reflection_probes == 1, "the renderer received the reflection probe");
+            check(renderer().stats().reflection_captures == 1, "the probe is re-captured in real time");
+            if (p != kNullEntity) {
+                w.destroy(p);
+            }
+            // Create > Particle Effect plays in edit mode (the inspector is open on it).
+            const Entity fx = create_entity(CreateKind::ParticleEffect);
+            self_test_uuids_ = { scene::uuid_of(w, fx) };
+            return;
+        }
+        if (self_test_frame_ < 30) {
+            return;
+        }
+        const Entity fx = ent(0);
+        check(fx != kNullEntity && w.has<ParticleEmitterComponent>(fx), "particle effect entity created");
+        check(renderer().stats().particle_emitters == 1, "particles preview in edit mode");
+        if (fx != kNullEntity) {
+            w.destroy(fx);
         }
         next();
         break;

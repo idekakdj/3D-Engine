@@ -808,6 +808,29 @@ TEST_CASE("visual script: collision, trigger, payload, fixed update, mouse and d
     CHECK(vm.error_count() == 0);
 }
 
+TEST_CASE("visual script: particle nodes") {
+    ScriptFixture f;
+    B             b;
+    const u32     start = b.node("event.start");
+    const u32     stop = b.node("action.stop_particles");
+    const u32     play = b.node("action.play_particles");
+    const u32     burst = b.node("action.burst_particles");
+    b.lit(burst, "count", 12.0);
+    b.wire(start, "then", stop, "in");
+    b.wire(stop, "then", play, "in");
+    b.wire(play, "then", burst, "in");
+    b.write(f, "fx.aegraph");
+    ScriptVM&    vm = f.start();
+    const Entity e = f.spawn("fx.aegraph");
+    f.world.add<ParticleEmitterComponent>(e);
+    vm.update(0.016f);
+    CHECK(vm.instance_state(e) == ScriptInstanceState::Running);
+    const auto& c = f.world.get<ParticleEmitterComponent>(e);
+    CHECK(c.playing);
+    CHECK(c.restart == 1);
+    CHECK(c.burst_total == 12);
+}
+
 TEST_CASE("visual script: entity, light, clone and math nodes") {
     ScriptFixture f;
     B             b;

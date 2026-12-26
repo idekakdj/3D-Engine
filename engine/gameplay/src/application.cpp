@@ -76,6 +76,7 @@ struct Application::Impl {
     u64                  fixed_step_index = 0;
     bool                 simulation       = true;
     bool                 step_once        = false;
+    bool                 effects_frozen   = false;
 
     std::optional<CameraOverride> camera_override;
     std::optional<UVec2>          render_extent;
@@ -495,6 +496,13 @@ int Application::run() {
             s.bridge_sys->set_viewport(UVec2(std::max(extent.x, 1u), std::max(extent.y, 1u)));
             s.bridge_sys->set_camera_override(s.camera_override);
         }
+        if (s.bridge_sys != nullptr) {
+            f32 effects_dt = s.simulation ? s.time.delta * time_scale : (s.effects_frozen ? 0.0f : s.time.delta);
+            if (!s.simulation && steps > 0) {
+                effects_dt = s.accumulator.fixed_delta(); // editor single step
+            }
+            s.bridge_sys->advance_effects(effects_dt);
+        }
         s.scene.clear();
         RenderContext render_ctx{ &s.engine, &s.scene, s.time };
         for (ISubsystem* sub : s.raw) {
@@ -583,6 +591,8 @@ bool Application::simulation_enabled() const { return impl_->simulation; }
 
 void Application::step_simulation_once() { impl_->step_once = true; }
 
+void Application::set_effects_frozen(bool frozen) { impl_->effects_frozen = frozen; }
+
 Result<void> Application::reload_world(const std::function<Result<void>(World&)>& loader) {
     Impl& s = *impl_;
     if (!s.world) {
@@ -594,6 +604,9 @@ Result<void> Application::reload_world(const std::function<Result<void>(World&)>
         }
     }
     s.world->clear();
+    if (s.bridge_sys != nullptr) {
+        s.bridge_sys->reset_effects();
+    }
     Result<void> result = loader ? loader(*s.world) : Result<void>{};
     s.world->update_transforms();
     if (s.initialized) {

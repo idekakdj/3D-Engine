@@ -582,6 +582,47 @@ renderer::ReflectionProbe reflection_probe_from(const Mat4& world, const Reflect
     return out;
 }
 
+renderer::RenderParticleEmitter particle_emitter_from(const Mat4& world, const ParticleEmitterComponent& c, u32 id,
+                                                      renderer::TextureHandle texture) {
+    renderer::RenderParticleEmitter e;
+    e.id            = id;
+    e.transform     = world;
+    e.max_particles = c.max_particles;
+    e.seed          = id * 2654435761u + 1u;
+    e.playing       = c.playing;
+    e.loop          = c.loop;
+    e.duration      = c.duration;
+    e.rate          = c.rate;
+    e.burst         = c.burst;
+    e.burst_total   = c.burst_total;
+    e.restart       = c.restart;
+    e.lifetime      = Vec2(c.lifetime_min, c.lifetime_max);
+    e.speed         = Vec2(c.speed_min, c.speed_max);
+    e.shape         = static_cast<renderer::ParticleShape>(c.shape);
+    e.radius        = c.radius;
+    e.cone_angle    = c.cone_angle_deg * kDeg2Rad;
+    e.box_half      = c.box_half;
+    e.direction     = c.direction;
+    e.gravity       = c.gravity;
+    e.drag          = c.drag;
+    e.turbulence    = c.turbulence;
+    e.size          = Vec3(c.size_start, c.size_mid, c.size_end);
+    const auto glow = [k = std::max(c.intensity, 0.0f)](const Vec4& v) { return Vec4(Vec3(v) * k, v.a); };
+    e.color_start   = glow(c.color_start);
+    e.color_mid     = glow(c.color_mid);
+    e.color_end     = glow(c.color_end);
+    e.blend         = static_cast<renderer::ParticleBlend>(c.blend);
+    e.sprite        = static_cast<renderer::ParticleSprite>(c.sprite);
+    e.texture       = texture;
+    e.stretch       = c.stretch;
+    e.softness      = c.softness;
+    e.local_space   = c.local_space;
+    e.lit           = c.lit;
+    e.collision     = c.collision;
+    e.bounce        = c.bounce;
+    return e;
+}
+
 renderer::RenderView make_render_view(const Mat4& camera_world, f32 fov_y_radians, f32 near_z, f32 far_z,
                                       UVec2 viewport) {
     // Rigid part of the camera transform (normalised axes; scale must not skew the view).
@@ -655,6 +696,17 @@ SceneExtractStats extract_render_scene(const World& world, RenderResourceCache& 
         }
         out.reflection_probes.push_back(
             reflection_probe_from(world_matrix(e), rp, static_cast<u32>(entt::to_entity(e)) + 1u));
+    }
+
+    // ---- particle emitters --------------------------------------------------------------------
+    for (const auto [e, pe] : reg.view<const ParticleEmitterComponent>().each()) {
+        if (!scene::is_visible_in_hierarchy(world, e)) {
+            continue;
+        }
+        const renderer::TextureHandle texture = pe.texture.is_valid() ? cache.texture(pe.texture)
+                                                                      : renderer::TextureHandle{};
+        out.particle_emitters.push_back(
+            particle_emitter_from(world_matrix(e), pe, static_cast<u32>(entt::to_integral(e)) + 1u, texture));
     }
 
     // ---- lights ------------------------------------------------------------------------------
@@ -791,6 +843,7 @@ void RenderBridgeSubsystem::on_render(RenderContext& ctx) {
     }
     stats_                  = extract_render_scene(*engine->world, *cache_, options_, *ctx.scene);
     ctx.scene->environment  = environment_;
+    ctx.scene->particle_time = effects_time_;
     if (post_) {
         post_(*ctx.scene);
     }

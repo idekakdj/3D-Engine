@@ -54,7 +54,7 @@ PinDef ent(const char* name) { return PinDef{ name, PinType::Entity, 0.0 }; }
 PinDef any(const char* name) { return PinDef{ name, PinType::Any, std::string() }; }
 
 // Palette / menu order of the categories.
-constexpr std::string_view kCategories[] = { "Events", "Flow",  "Actions", "Variables", "Entity", "Physics", "Audio",
+constexpr std::string_view kCategories[] = { "Events", "Flow",  "Actions", "Variables", "Entity", "Physics", "Audio", "Effects",
                                              "Time",   "Input", "Math",    "Logic",     "Vector", "Text",
                                              "UI",     "Save",  "Game" };
 
@@ -157,6 +157,12 @@ std::vector<NodeDef> build_library() {
         { exec("in"), ent("target"), vec("color", Vec3(1.0f)) }, { exec("then") });
     add("action.set_light_intensity", "Set Light Intensity", "Actions", "Sets the intensity of the entity's light.",
         { exec("in"), ent("target"), num("intensity", 100.0) }, { exec("then") });
+    add("action.burst_particles", "Burst Particles", "Effects", "Emits particles from the entity's particle emitter at once.",
+        { exec("in"), ent("target"), num("count", 30.0) }, { exec("then") });
+    add("action.play_particles", "Play Particles", "Effects", "Starts (or restarts) the entity's particle emitter.",
+        { exec("in"), ent("target") }, { exec("then") });
+    add("action.stop_particles", "Stop Particles", "Effects", "Stops emitting; live particles fade out.",
+        { exec("in"), ent("target") }, { exec("then") });
     add("action.set_name", "Set Name", "Actions", "Renames the entity.", { exec("in"), ent("target"), str("name", "Entity") },
         { exec("then") });
     add("action.set_tag", "Set Tag", "Actions", "Sets the entity's numeric tag.", { exec("in"), ent("target"), num("tag") },
@@ -1313,6 +1319,12 @@ public:
             const bool impulse = t == "action.apply_impulse";
             out += std::format("{}do local t = {} if physics and t and t:valid() then physics.{}(t, {}) end end\n", ind,
                                in("target"), impulse ? "add_impulse" : "set_velocity", in(impulse ? "impulse" : "velocity"));
+        } else if (t == "action.burst_particles" || t == "action.play_particles" || t == "action.stop_particles") {
+            const std::string call = t == "action.burst_particles" ? std::format("burst({})", in("count"))
+                                     : t == "action.play_particles" ? std::string("play()")
+                                                                    : std::string("stop()");
+            out += std::format("{}do local t = {} local p = t and t:valid() and t:particles() if p then p:{} end end\n",
+                               ind, in("target"), call);
         } else if (t == "action.play_sound") {
             const std::string file = in("path");
             out += std::format("{}if audio then audio.play({}, {{ volume = {} }}) end\n", ind, file, in("volume"));

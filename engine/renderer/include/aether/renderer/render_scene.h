@@ -104,6 +104,52 @@ struct ReflectionProbe {
     f32  blend_distance = 1.0f; // metres over which the probe fades in from the box faces
 };
 
+// Particles (additive). The renderer keeps the particle state of an emitter on the GPU, keyed by
+// `id`, and drops it when the id is missing from a frame. The descriptor is state, not events, so
+// rendering the same scene twice changes nothing: particles move by the difference of
+// RenderScene::particle_time between renders (at most 0.1 s; 0 = paused), and `burst_total` /
+// `restart` are counters whose increase the renderer acts on.
+enum class ParticleShape : u8 { Cone = 0, Sphere, Box };
+enum class ParticleBlend : u8 { Additive = 0, Alpha };
+enum class ParticleSprite : u8 { SoftDot = 0, Smoke, Flame, Star };
+
+struct RenderParticleEmitter {
+    u32            id = 0;              // stable identity across frames; 0 = ignored
+    Mat4           transform{ 1.0f };   // emitter to world (shape offsets are scaled by it)
+    u32            max_particles = 1000;
+    u32            seed = 1;
+    bool           playing = true;      // false: nothing new is emitted, live particles finish
+    bool           loop = true;
+    f32            duration = 0.0f;     // seconds of one emission cycle; 0 = endless
+    f32            rate = 10.0f;        // particles per second
+    u32            burst = 0;           // particles emitted at the start of every cycle
+    u32            burst_total = 0;     // particles requested so far (bursts from gameplay)
+    u32            restart = 0;         // a new value starts the emission cycle again
+    Vec2           lifetime{ 1.0f };    // min, max seconds
+    Vec2           speed{ 1.0f };       // min, max m/s
+    ParticleShape  shape = ParticleShape::Cone;
+    f32            radius = 0.1f;       // Cone base disc / Sphere
+    f32            cone_angle = 0.3f;   // radians around `direction` (Cone, Box)
+    Vec3           box_half{ 0.5f };    // Box
+    Vec3           direction{ 0.0f, 1.0f, 0.0f }; // emitter space
+    Vec3           gravity{ 0.0f };     // world acceleration, m/s^2
+    f32            drag = 0.0f;         // 1/s
+    f32            turbulence = 0.0f;   // m/s^2
+    Vec3           size{ 0.1f };        // diameter at start, middle, end of life (m)
+    Vec4           color_start{ 1.0f }; // linear RGB (may exceed 1) + opacity
+    Vec4           color_mid{ 1.0f };
+    Vec4           color_end{ 1.0f, 1.0f, 1.0f, 0.0f };
+    ParticleBlend  blend = ParticleBlend::Additive;
+    ParticleSprite sprite = ParticleSprite::SoftDot; // ignored with a texture
+    TextureHandle  texture;             // optional; RGBA multiplied with the colour
+    f32            stretch = 0.0f;      // > 0: streak along the velocity, stretch * speed longer
+    f32            softness = 0.3f;     // soft fade distance against scene depth (m)
+    bool           local_space = false; // particles move with the emitter
+    bool           lit = false;         // sun + ambient / GI lighting (smoke)
+    bool           collision = false;   // against the scene depth buffer (visible surfaces only)
+    f32            bounce = 0.4f;       // restitution; 0 = particles die on impact
+};
+
 // The frame's complete render input. Rebuilt (or double-buffered) each frame.
 struct RenderScene {
     RenderView                      view{};
@@ -114,6 +160,8 @@ struct RenderScene {
     std::vector<RenderLight>        lights;
     std::vector<RenderLine>         debug_lines;
     std::vector<Mat4>               joint_matrices; // global skinning palette pool
+    std::vector<RenderParticleEmitter> particle_emitters;
+    f64                             particle_time = 0.0; // simulation clock of the particles (s)
 
     void clear() {
         instances.clear();
@@ -121,6 +169,7 @@ struct RenderScene {
         debug_lines.clear();
         joint_matrices.clear();
         reflection_probes.clear();
+        particle_emitters.clear(); // particle_time is kept
     }
 };
 

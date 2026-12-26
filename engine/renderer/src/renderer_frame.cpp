@@ -1590,7 +1590,8 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
                       FrameArena::padded(kMaxViewTableEntries * sizeof(GpuSpotShadow)) +
                       FrameArena::padded(kMaxGiProbesPerFrame * sizeof(u32)) +
                       FrameArena::padded(kMaxReflectionProbes * sizeof(GpuReflectionProbe)) +
-                      FrameArena::kAlignment * 15;
+                      FrameArena::padded(ParticleSystem::upload_bytes(scene)) +
+                      FrameArena::kAlignment * 16;
     if (!frame_arena_.begin_frame(slot, bytes)) {
         cmd.pop_debug_group();
         return;
@@ -1607,9 +1608,10 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     const auto a_spot = frame_arena_.allocate_array<GpuSpotShadow>(kMaxViewTableEntries);
     const auto a_gi_slots = frame_arena_.allocate_array<u32>(kMaxGiProbesPerFrame);
     const auto a_refl = frame_arena_.allocate_array<GpuReflectionProbe>(kMaxReflectionProbes);
+    const auto a_part = frame_arena_.allocate(std::max<u64>(ParticleSystem::upload_bytes(scene), 4));
     if (!a_frame.valid() || !a_inst.valid() || !a_mat.valid() || !a_light.valid() || !a_joint.valid() ||
         !a_line.valid() || !a_cull.valid() || !a_cull_view.valid() || !a_uid.valid() || !a_spot.valid() ||
-        !a_gi_slots.valid() || !a_refl.valid()) {
+        !a_gi_slots.valid() || !a_refl.valid() || !a_part.valid()) {
         cmd.pop_debug_group();
         return;
     }
@@ -1743,6 +1745,21 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     std::memcpy(a_frame.cpu, &frame, sizeof(GpuFrame));
     frame_gpu_address_ = a_frame.gpu;
     stats_.lights = static_cast<u32>(gpu_lights_.size());
+
+    // ---- particles: CPU step (skipped entirely without emitters) ----
+    if (pipelines_->valid(PipelineId::ParticleSim) && pipelines_->valid(PipelineId::ParticleAdditive) &&
+        pipelines_->valid(PipelineId::ParticleAlpha) && pipelines_->valid(PipelineId::ParticleComposite)) {
+        particle_textures_.clear();
+        for (const RenderParticleEmitter& e : scene.particle_emitters) {
+            const TextureRecord* t = textures_.get(e.texture);
+            particle_textures_.push_back(t != nullptr ? didx(t->descriptor) : kGpuInvalidIndex);
+        }
+        particles_->prepare(scene, a_part.cpu, a_part.gpu, particle_textures_);
+        stats_.particle_emitters = particles_->active_emitters();
+        stats_.particle_slots = particles_->simulated_slots();
+    } else {
+        particles_->skip();
+    }
 
     // ---- GPU passes ----
     build_graph(scene, target);
@@ -2352,6 +2369,9 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
         }
     }
 
+    // ---- particles: simulate (needs the finished depth for collision) ----
+    particles_->add_simulate_passes(g, *pipelines_, frame_addr, depth);
+
     // ---- clustered light assignment ----
     RGBufferDesc grid_desc;
     grid_desc.size = static_cast<u64>(kClusterCount) * sizeof(u32);
@@ -2504,6 +2524,12 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             history_index_ ^= 1u;
             history_valid_ = true;
         }
+    }
+
+    // ---- particles: composited over the resolved scene, before bloom ----
+    if (!debug) {
+        scene_color = particles_->add_draw_passes(g, *pipelines_, frame_addr, depth, scene_color, size,
+                                                  stats_.draw_calls);
     }
 
     // ---- bloom: dual-filter chain, one texture per level ----

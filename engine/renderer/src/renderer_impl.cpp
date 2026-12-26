@@ -63,6 +63,7 @@ Result<void> RendererImpl::initialize() {
     rg_pool_ = std::make_unique<RGResourcePool>(
         device_, RGResourcePool::Samplers{ linear_clamp_, point_clamp_ }, 4);
     graph_ = std::make_unique<RenderGraph>(device_, *rg_pool_);
+    particles_ = std::make_unique<ParticleSystem>(device_);
 
     material_table_.assign(1, GpuMaterial{});
     // Default material (invalid/released handles): neutral grey dielectric.
@@ -120,6 +121,7 @@ RendererImpl::~RendererImpl() {
     }
 
     graph_.reset();
+    particles_.reset();
     rg_pool_.reset();
     frame_arena_.shutdown();
     list_arena_.shutdown();

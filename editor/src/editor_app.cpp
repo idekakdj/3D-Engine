@@ -1,5 +1,7 @@
 // editor_app.cpp — EditorApp lifecycle, viewport rendering, editor camera and actions.
 #include "editor_app.h"
+
+#include "aether/scene/particle_presets.h"
 #include "export_dialog.h"
 #include "graph_editor.h"
 #include "thumbnail_cache.h"
@@ -697,6 +699,7 @@ Entity EditorApp::create_entity(CreateKind kind, Entity parent) {
     case CreateKind::Camera: name = "Camera"; break;
     case CreateKind::GIVolume: name = "GI Volume"; break;
     case CreateKind::ReflectionProbe: name = "Reflection Probe"; break;
+    case CreateKind::ParticleEffect: name = "Particle Effect"; break;
     }
     const bool   has_parent = parent != kNullEntity && w.valid(parent);
     const Entity e          = has_parent ? w.create_child(parent, name) : w.create(name);
@@ -755,6 +758,12 @@ Entity EditorApp::create_entity(CreateKind kind, Entity parent) {
         w.add<gameplay::ReflectionProbeComponent>(e);
         scene::set_local_scale(w, e, Vec3(10.0f, 4.0f, 10.0f));
         break;
+    case CreateKind::ParticleEffect: {
+        ParticleEmitterComponent c;
+        apply_particle_preset(c, ParticlePreset::Fire);
+        w.add<ParticleEmitterComponent>(e, c);
+        break;
+    }
     }
     w.update_transforms();
     record_edit("Create");
@@ -874,6 +883,7 @@ void EditorApp::stop() {
         return;
     }
     set_simulation_enabled(false);
+    set_effects_frozen(false);
     play_state_ = PlayState::Edit;
     if (auto* game = find_subsystem<gameplay::GameSubsystem>()) {
         game->end_session();
@@ -888,9 +898,11 @@ void EditorApp::toggle_pause() {
     if (play_state_ == PlayState::Playing) {
         play_state_ = PlayState::Paused;
         set_simulation_enabled(false);
+        set_effects_frozen(true);
     } else if (play_state_ == PlayState::Paused) {
         play_state_ = PlayState::Playing;
         set_simulation_enabled(true);
+        set_effects_frozen(false);
     }
 }
 

@@ -191,6 +191,34 @@ TEST_CASE("entity: components, visibility and scripts") {
     CHECK(vm.instance_state(e) == ScriptInstanceState::None);
 }
 
+TEST_CASE("entity particles: component access and the particles module") {
+    ScriptFixture f;
+    ScriptVM&     vm = f.start();
+    const Entity  e  = f.world.create("Fx");
+    f.run(R"(
+        local e = world.find("Fx")
+        assert(e:particles() == nil)
+        local p = e:add_particles("sparks")
+        assert(p.preset == "sparks")
+        p.rate = 3
+        p:burst(10)
+        particles.burst(e, 5)
+        particles.stop(e)
+    )");
+    REQUIRE(f.world.has<ParticleEmitterComponent>(e));
+    auto& c = f.world.get<ParticleEmitterComponent>(e);
+    CHECK(c.rate == 3.0f);
+    CHECK(c.burst_total == 15);
+    CHECK_FALSE(c.playing);
+    f.run("particles.play(world.find('Fx'))");
+    CHECK(c.playing);
+    CHECK(c.restart == 1);
+    CHECK_FALSE(vm.run_string("world.find('Fx'):add_particles('lava')"));
+    f.run("local e = world.find('Fx'); e:remove_particles()");
+    CHECK_FALSE(f.world.has<ParticleEmitterComponent>(e));
+    CHECK_FALSE(vm.run_string("particles.burst(world.find('Fx'), 1)"));
+}
+
 TEST_CASE("world: spawn, find and deferred destroy") {
     ScriptFixture f;
     f.write("spawner.lua", R"(

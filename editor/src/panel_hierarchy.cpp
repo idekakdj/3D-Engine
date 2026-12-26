@@ -150,6 +150,7 @@ void EditorApp::draw_hierarchy() {
         if (ImGui::MenuItem("Create Empty")) create_entity(CreateKind::Empty);
         if (ImGui::MenuItem("Create Cube")) create_entity(CreateKind::Cube);
         if (ImGui::MenuItem("Create Point Light")) create_entity(CreateKind::PointLight);
+        if (ImGui::MenuItem("Create Particle Effect")) create_entity(CreateKind::ParticleEffect);
         ImGui::EndPopup();
     }
     ImGui::End();

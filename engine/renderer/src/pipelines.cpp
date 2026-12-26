@@ -284,6 +284,43 @@ std::vector<PipelineSpec> build_pipeline_specs(const rhi::DeviceFeatures& featur
     specs[pipeline_index(PipelineId::GiProject)] = compute_spec("GI.Project", "renderer/gi_project.comp");
     specs[pipeline_index(PipelineId::ReflResolve)] = compute_spec("Refl.Resolve", "renderer/refl_resolve.comp");
     specs[pipeline_index(PipelineId::CubeDownsample)] = compute_spec("Refl.Downsample", "renderer/cube_downsample.comp");
+    specs[pipeline_index(PipelineId::ParticleSim)] = compute_spec("Particles.Sim", "renderer/particle_sim.comp");
+    {
+        // No depth attachment: the fragment shader tests (and soft-fades) against the scene depth.
+        PipelineSpec s;
+        s.name = "Particles.Additive";
+        s.vs = { "renderer/particle.vert", rhi::ShaderStage::Vertex, {} };
+        s.fs = { "renderer/particle.frag", rhi::ShaderStage::Fragment, {} };
+        s.graphics.cull = rhi::CullMode::None;
+        s.graphics.depth = rhi::DepthState{ false, false, rhi::CompareOp::Always, false, false };
+        s.graphics.blend = rhi::BlendState{ true, rhi::BlendFactor::One, rhi::BlendFactor::One, rhi::BlendOp::Add,
+                                            rhi::BlendFactor::Zero, rhi::BlendFactor::One, rhi::BlendOp::Add };
+        s.graphics.targets.color = { kHdrFormat };
+        s.graphics.debug_name = s.name;
+        s.push_constant_size = kPushBytes;
+        specs[pipeline_index(PipelineId::ParticleAdditive)] = s;
+
+        // One blend state for both targets: colours add, alpha multiplies by (1 - source alpha).
+        s.name = "Particles.Alpha";
+        s.fs.defines = { def("AE_PARTICLE_OIT", "1") };
+        s.graphics.blend.src_alpha = rhi::BlendFactor::Zero;
+        s.graphics.blend.dst_alpha = rhi::BlendFactor::OneMinusSrcAlpha;
+        s.graphics.targets.color = { kHdrFormat, rhi::Format::R16F };
+        s.graphics.debug_name = s.name;
+        specs[pipeline_index(PipelineId::ParticleAlpha)] = std::move(s);
+    }
+    {
+        PipelineSpec s;
+        s.name = "Particles.Composite";
+        s.vs = { "renderer/fullscreen.vert", rhi::ShaderStage::Vertex, {} };
+        s.fs = { "renderer/particle_composite.frag", rhi::ShaderStage::Fragment, {} };
+        s.graphics.cull = rhi::CullMode::None;
+        s.graphics.depth = rhi::DepthState{ false, false, rhi::CompareOp::Always, false, false };
+        s.graphics.targets.color = { kHdrFormat };
+        s.graphics.debug_name = s.name;
+        s.push_constant_size = kPushBytes;
+        specs[pipeline_index(PipelineId::ParticleComposite)] = std::move(s);
+    }
     {
         PipelineSpec s;
         s.name = "Tonemap";

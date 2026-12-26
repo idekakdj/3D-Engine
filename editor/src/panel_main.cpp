@@ -187,6 +187,7 @@ void EditorApp::draw_menu_bar() {
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Camera")) create_entity(CreateKind::Camera, parent);
+        if (ImGui::MenuItem("Particle Effect")) create_entity(CreateKind::ParticleEffect, parent);
         ImGui::TextDisabled("(hold Shift to create under the selection)");
         ImGui::EndMenu();
     }

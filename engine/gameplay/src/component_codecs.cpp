@@ -7,6 +7,7 @@
 #include "aether/gameplay/components.h"
 #include "aether/physics/components.h"
 #include "aether/scene/id.h"
+#include "aether/scene/particle_presets.h"
 #include "aether/scene/scene_serializer.h"
 #include "aether/scene/world.h"
 
@@ -22,6 +23,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <string>
 #include <type_traits>
 
@@ -34,6 +36,7 @@ using namespace aether::physics;
 
 // ---- value helpers ------------------------------------------------------------------------------
 json to_json(const Vec3& v) { return json::array({ v.x, v.y, v.z }); }
+json to_json(const Vec4& v) { return json::array({ v.x, v.y, v.z, v.w }); }
 json to_json(const Quat& q) { return json::array({ q.x, q.y, q.z, q.w }); }
 
 bool read(const json& j, const char* key, Vec3& out) {
@@ -64,6 +67,43 @@ bool read(const json& j, const char* key, Quat& out) {
     }
     out = glm::normalize(Quat((*it)[3].get<f32>(), (*it)[0].get<f32>(), (*it)[1].get<f32>(), (*it)[2].get<f32>()));
     return true;
+}
+
+bool read(const json& j, const char* key, Vec4& out) {
+    const auto it = j.find(key);
+    if (it == j.end()) {
+        return true;
+    }
+    if (!it->is_array() || it->size() != 4) {
+        return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!(*it)[static_cast<usize>(i)].is_number()) {
+            return false;
+        }
+        out[i] = (*it)[static_cast<usize>(i)].get<f32>();
+    }
+    return true;
+}
+
+// Particle enums are stored by name.
+constexpr std::array<const char*, 3> kEmitterShapes = { "cone", "sphere", "box" };
+constexpr std::array<const char*, 2> kEmitterBlends = { "additive", "alpha" };
+constexpr std::array<const char*, 4> kEmitterSprites = { "soft_dot", "smoke", "flame", "star" };
+
+template <typename E, usize N>
+bool read_name(const json& j, const char* key, const std::array<const char*, N>& names, E& out) {
+    const auto it = j.find(key);
+    if (it == j.end()) {
+        return true;
+    }
+    for (usize i = 0; i < N && it->is_string(); ++i) {
+        if (it->template get<std::string>() == names[i]) {
+            out = static_cast<E>(i);
+            return true;
+        }
+    }
+    return false;
 }
 
 template <typename T>
@@ -492,6 +532,49 @@ bool register_gameplay_codecs(World& world) {
         [](const World&, const json& j, ReflectionProbeComponent& c) {
             return read(j, "intensity", c.intensity) && read(j, "blend_distance", c.blend_distance) &&
                    read(j, "enabled", c.enabled);
+        });
+
+    ok &= add_codec<ParticleEmitterComponent>(
+        world, "ParticleEmitter",
+        [](const World&, const ParticleEmitterComponent& c) {
+            return json{ { "preset", kParticlePresetNames[static_cast<usize>(c.preset)] },
+                         { "max_particles", c.max_particles }, { "rate", c.rate }, { "burst", c.burst },
+                         { "playing", c.playing }, { "loop", c.loop }, { "duration", c.duration },
+                         { "lifetime_min", c.lifetime_min }, { "lifetime_max", c.lifetime_max },
+                         { "speed_min", c.speed_min }, { "speed_max", c.speed_max },
+                         { "shape", kEmitterShapes[static_cast<usize>(c.shape)] }, { "radius", c.radius },
+                         { "cone_angle_deg", c.cone_angle_deg }, { "box_half", to_json(c.box_half) },
+                         { "direction", to_json(c.direction) }, { "gravity", to_json(c.gravity) },
+                         { "drag", c.drag }, { "turbulence", c.turbulence }, { "size_start", c.size_start },
+                         { "size_mid", c.size_mid }, { "size_end", c.size_end },
+                         { "color_start", to_json(c.color_start) }, { "color_mid", to_json(c.color_mid) },
+                         { "color_end", to_json(c.color_end) }, { "intensity", c.intensity },
+                         { "blend", kEmitterBlends[static_cast<usize>(c.blend)] },
+                         { "sprite", kEmitterSprites[static_cast<usize>(c.sprite)] },
+                         { "texture", asset_to_string(c.texture) }, { "stretch", c.stretch },
+                         { "softness", c.softness }, { "local_space", c.local_space }, { "lit", c.lit },
+                         { "collision", c.collision }, { "bounce", c.bounce } };
+        },
+        [](const World&, const json& j, ParticleEmitterComponent& c) {
+            std::string texture = asset_to_string(c.texture);
+            const bool  ok_fields =
+                read_name(j, "preset", kParticlePresetNames, c.preset) &&
+                read(j, "max_particles", c.max_particles) && read(j, "rate", c.rate) && read(j, "burst", c.burst) &&
+                read(j, "playing", c.playing) && read(j, "loop", c.loop) && read(j, "duration", c.duration) &&
+                read(j, "lifetime_min", c.lifetime_min) && read(j, "lifetime_max", c.lifetime_max) &&
+                read(j, "speed_min", c.speed_min) && read(j, "speed_max", c.speed_max) &&
+                read_name(j, "shape", kEmitterShapes, c.shape) && read(j, "radius", c.radius) &&
+                read(j, "cone_angle_deg", c.cone_angle_deg) && read(j, "box_half", c.box_half) &&
+                read(j, "direction", c.direction) && read(j, "gravity", c.gravity) && read(j, "drag", c.drag) &&
+                read(j, "turbulence", c.turbulence) && read(j, "size_start", c.size_start) &&
+                read(j, "size_mid", c.size_mid) && read(j, "size_end", c.size_end) &&
+                read(j, "color_start", c.color_start) && read(j, "color_mid", c.color_mid) &&
+                read(j, "color_end", c.color_end) && read(j, "intensity", c.intensity) &&
+                read_name(j, "blend", kEmitterBlends, c.blend) && read_name(j, "sprite", kEmitterSprites, c.sprite) &&
+                read(j, "texture", texture) && read(j, "stretch", c.stretch) && read(j, "softness", c.softness) &&
+                read(j, "local_space", c.local_space) && read(j, "lit", c.lit) && read(j, "collision", c.collision) &&
+                read(j, "bounce", c.bounce);
+            return ok_fields && (texture.empty() ? (c.texture = AssetId{}, true) : asset_from_string(texture, c.texture));
         });
 
     ok &= add_codec<MaterialOverridesComponent>(

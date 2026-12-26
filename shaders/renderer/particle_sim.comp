@@ -1,0 +1,200 @@
+// shaders/renderer/particle_sim.comp — one dispatch per emitter over its used slots: slots in the
+// spawn range are (re)born, the others are integrated; every living particle is appended to the
+// draw list and counted into the indirect draw.
+//
+// The CPU owns the ring cursor (no free list): the range [spawn_first, spawn_first + spawn_count)
+// modulo capacity is born this step, overwriting the oldest particles when the emitter is full.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common/bindless.glsl"
+#include "frame_data.glsl"
+#include "particle_common.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ParticleDrawArgs {
+    uint index_count;
+    uint instance_count;
+    uint first_index;
+    int  vertex_offset;
+    uint first_instance;
+};
+
+layout(push_constant, scalar) uniform ParticleSimPush {
+    FrameData        frame;
+    ParticleEmitter  emitter;
+    ParticleBuffer   particles;
+    ParticleList     alive;
+    ParticleDrawArgs args;
+    uint  count;       // slots to process
+    uint  capacity;
+    uint  spawn_first;
+    uint  spawn_count;
+    uint  burst_count; // the first burst_count spawns are born at the start of the step
+    uint  serial_base; // particles born before this step (random stream)
+    float dt;
+    uint  depth_tex;
+} pc;
+
+vec3 unit_sphere(inout uint rng) {
+    float z = 1.0 - 2.0 * ae_rand(rng);
+    float a = 2.0 * AE_PI * ae_rand(rng);
+    float r = sqrt(max(1.0 - z * z, 0.0));
+    return vec3(r * cos(a), z, r * sin(a));
+}
+
+// Random direction within the cone around `axis` (uniform over the cap).
+vec3 cone_direction(vec3 axis, float cone_cos, inout uint rng) {
+    float c = mix(1.0, cone_cos, ae_rand(rng));
+    float a = 2.0 * AE_PI * ae_rand(rng);
+    float s = sqrt(max(1.0 - c * c, 0.0));
+    vec3  t = normalize(abs(axis.y) < 0.99 ? cross(axis, vec3(0.0, 1.0, 0.0)) : cross(axis, vec3(1.0, 0.0, 0.0)));
+    vec3  b = cross(axis, t);
+    return axis * c + (t * cos(a) + b * sin(a)) * s;
+}
+
+// A smooth, roughly divergence-free swirl field (each component ignores its own axis).
+vec3 swirl(vec3 p, float t) {
+    vec3 a = vec3(sin(p.y * 2.1 + t * 1.3) + sin(p.z * 3.7 - t * 2.1),
+                  sin(p.z * 2.3 + t * 1.7) + sin(p.x * 3.1 - t * 1.1),
+                  sin(p.x * 2.7 + t * 1.9) + sin(p.y * 3.3 - t * 1.5));
+    return a * 0.5;
+}
+
+Particle spawn(ParticleEmitter e, uint index, uint serial) {
+    uint rng = ae_hash(e.seed * 2654435761u + serial);
+    vec3 axis = ae_safe_normalize(e.direction);
+    vec3 local = vec3(0.0);
+    vec3 dir;
+    if (e.shape == AE_PARTICLE_SHAPE_SPHERE) {
+        dir = unit_sphere(rng);
+        local = dir * e.radius * pow(ae_rand(rng), 1.0 / 3.0);
+    } else {
+        if (e.shape == AE_PARTICLE_SHAPE_BOX) {
+            local.x = (ae_rand(rng) * 2.0 - 1.0) * e.box_half.x;
+            local.y = (ae_rand(rng) * 2.0 - 1.0) * e.box_half.y;
+            local.z = (ae_rand(rng) * 2.0 - 1.0) * e.box_half.z;
+        } else {
+            // Disc perpendicular to the axis.
+            vec3  t = normalize(abs(axis.y) < 0.99 ? cross(axis, vec3(0.0, 1.0, 0.0)) : cross(axis, vec3(1.0, 0.0, 0.0)));
+            vec3  b = cross(axis, t);
+            float a = 2.0 * AE_PI * ae_rand(rng);
+            float r = e.radius * sqrt(ae_rand(rng));
+            local = (t * cos(a) + b * sin(a)) * r;
+        }
+        dir = cone_direction(axis, e.cone_cos, rng);
+    }
+    float speed = mix(e.speed.x, e.speed.y, ae_rand(rng));
+    Particle p;
+    p.lifetime = max(mix(e.lifetime.x, e.lifetime.y, ae_rand(rng)), 1e-3);
+    // Rate spawns are spread over the step, so a fast stream has no gaps between frames.
+    bool  burst = index < pc.burst_count;
+    float t = burst ? 1.0 : (float(index - pc.burst_count) + 0.5) / float(max(pc.spawn_count - pc.burst_count, 1u));
+    p.age = burst ? 0.0 : (1.0 - t) * pc.dt;
+    if ((e.flags & AE_PARTICLE_LOCAL) != 0u) {
+        p.velocity = dir * speed;
+        p.position = local + p.velocity * p.age;
+    } else {
+        mat3 m = mat3(e.transform);
+        mat3 rot = mat3(ae_safe_normalize(m[0]), ae_safe_normalize(m[1]), ae_safe_normalize(m[2]));
+        p.velocity = ae_safe_normalize(rot * dir) * speed;
+        vec3 origin = mix(e.prev_position, e.transform[3].xyz, t);
+        p.position = origin + m * local + p.velocity * p.age;
+    }
+    return p;
+}
+
+vec3 world_at(FrameData frame, ivec2 px, ivec2 size) {
+    px = clamp(px, ivec2(0), size - 1);
+    float d = texelFetch(AE_TEX2D(pc.depth_tex), px, 0).r;
+    vec2  uv = (vec2(px) + 0.5) / vec2(size);
+    vec4  w = frame.inv_view_proj * vec4(uv * 2.0 - 1.0, d, 1.0);
+    return w.xyz / w.w;
+}
+
+// Screen-space collision: a particle just behind the visible surface bounces off it.
+void collide(ParticleEmitter e, inout Particle p) {
+    FrameData frame = pc.frame;
+    bool local = (e.flags & AE_PARTICLE_LOCAL) != 0u;
+    vec3 pos = local ? (e.transform * vec4(p.position, 1.0)).xyz : p.position;
+    vec4 clip = frame.view_proj * vec4(pos, 1.0);
+    if (clip.w <= frame.near_z || any(greaterThan(abs(clip.xy), vec2(clip.w)))) {
+        return;
+    }
+    ivec2 size = textureSize(AE_TEX2D(pc.depth_tex), 0);
+    ivec2 px = ivec2((clip.xy / clip.w * 0.5 + 0.5) * vec2(size));
+    if (texelFetch(AE_TEX2D(pc.depth_tex), clamp(px, ivec2(0), size - 1), 0).r <= 0.0) {
+        return; // sky
+    }
+    vec3  surface = world_at(frame, px, size);
+    float behind = -(frame.view * vec4(pos, 1.0)).z + (frame.view * vec4(surface, 1.0)).z;
+    // The accepted depth grows with the step, so fast particles do not tunnel through.
+    if (behind < 0.0 || behind > 0.3 + 1.5 * length(p.velocity) * pc.dt) {
+        return; // in front of it, or far behind (hidden by it, not hitting it)
+    }
+    vec3 dx = world_at(frame, px + ivec2(1, 0), size) - surface;
+    vec3 dy = world_at(frame, px + ivec2(0, 1), size) - surface;
+    vec3 n = ae_safe_normalize(cross(dy, dx));
+    if (dot(n, frame.camera_pos - surface) < 0.0) {
+        n = -n;
+    }
+    float depth = dot(pos - surface, n);
+    vec3  v = local ? mat3(e.transform) * p.velocity : p.velocity;
+    float vn = dot(v, n);
+    if (depth >= 0.0 || vn >= 0.0) {
+        return;
+    }
+    if (e.bounce <= 0.0) {
+        p.age = p.lifetime;
+        return;
+    }
+    v -= (1.0 + e.bounce) * vn * n;
+    pos -= depth * n;
+    if (local) {
+        mat3 inv = inverse(mat3(e.transform));
+        p.velocity = inv * v;
+        p.position = inv * (pos - e.transform[3].xyz);
+    } else {
+        p.velocity = v;
+        p.position = pos;
+    }
+}
+
+void main() {
+    uint slot = gl_GlobalInvocationID.x;
+    if (slot >= pc.count) {
+        return;
+    }
+    ParticleEmitter e = pc.emitter;
+    uint     from_first = (slot + pc.capacity - pc.spawn_first) % pc.capacity;
+    Particle p;
+    if (from_first < pc.spawn_count) {
+        p = spawn(e, from_first, pc.serial_base + from_first);
+    } else {
+        p = pc.particles.items[slot];
+        if (p.age >= p.lifetime) {
+            return;
+        }
+        if (pc.dt > 0.0) {
+            vec3 gravity = e.gravity;
+            if ((e.flags & AE_PARTICLE_LOCAL) != 0u) {
+                gravity = inverse(mat3(e.transform)) * gravity;
+            }
+            vec3 accel = gravity;
+            if (e.turbulence > 0.0) {
+                accel += swirl(p.position, e.time + float(slot % 7u) * 0.13) * e.turbulence;
+            }
+            p.velocity = (p.velocity + accel * pc.dt) * exp(-e.drag * pc.dt);
+            p.position += p.velocity * pc.dt;
+            p.age += pc.dt;
+            if ((e.flags & AE_PARTICLE_COLLIDE) != 0u && pc.depth_tex != AE_INVALID_INDEX) {
+                collide(e, p);
+            }
+        }
+    }
+    pc.particles.items[slot] = p;
+    if (p.age < p.lifetime) {
+        uint n = atomicAdd(pc.args.instance_count, 1u);
+        pc.alive.items[n] = slot;
+    }
+}
