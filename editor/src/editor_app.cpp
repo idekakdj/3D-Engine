@@ -1,6 +1,8 @@
 // editor_app.cpp — EditorApp lifecycle, viewport rendering, editor camera and actions.
 #include "editor_app.h"
 
+#include "aether/core/crash.h"
+
 #include "aether/scene/particle_presets.h"
 #include "terrain_tool.h"
 #include "aether/gameplay/terrain_scene.h"
@@ -139,6 +141,9 @@ Result<void> EditorApp::on_init() {
     if (options_.show_projects) {
         open_projects_window(false);
     }
+    if (!options_.self_test && options_.export_dir.empty() && desc().max_frames == 0) {
+        crash_report_ = crash::unseen_report(crash::default_directory());
+    }
     AE_LOG_INFO("Editor", "ready (content root {})", content_root().generic_string());
     return {};
 }
@@ -214,6 +219,7 @@ void EditorApp::on_imgui() {
     draw_viewport();
     draw_file_dialog();
     draw_projects_window();
+    draw_crash_prompt();
     if (export_) {
         export_->draw(*this);
     }

@@ -223,6 +223,7 @@ private:
     void draw_console();
     void draw_file_dialog();
     void draw_projects_window();
+    void draw_crash_prompt(); // offers the folder of a crash report left by an earlier run
     void draw_material_editor();
     void draw_animation_panel();
     void draw_viewport_gizmo(const Vec2& origin, bool game_view, bool& gizmo_hover);
@@ -343,6 +344,7 @@ private:
     runtime::RecentProjects              recent_{ runtime::RecentProjects::default_file() };
     std::vector<runtime::ProjectEntry>   found_projects_;
     bool                                 show_projects_ = false;
+    std::optional<std::filesystem::path> crash_report_; // unacknowledged, found at startup
     bool                                 projects_new_tab_ = false;
     std::string                          new_project_name_ = "My Project";
     std::string                          new_project_location_;
