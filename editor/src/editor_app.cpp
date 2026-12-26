@@ -2,6 +2,8 @@
 #include "editor_app.h"
 
 #include "aether/scene/particle_presets.h"
+#include "terrain_tool.h"
+#include "aether/gameplay/terrain_scene.h"
 #include "export_dialog.h"
 #include "graph_editor.h"
 #include "thumbnail_cache.h"
@@ -67,6 +69,7 @@ EditorApp::EditorApp(gameplay::AppDesc desc, EditorOptions options)
       }) {
     camera_input_.add_default_camera_bindings();
     export_ = std::make_unique<ExportDialog>();
+    terrain_tool_ = std::make_unique<TerrainTool>();
     fly_.require_look_button = true;
     fly_.move_speed          = 8.0f;
 }
@@ -460,7 +463,13 @@ std::optional<PickHit> EditorApp::pick(const Vec2& uv) {
     if (cache == nullptr) {
         return std::nullopt;
     }
-    return pick_entity(world(), *cache, make_pick_ray(view_matrix(), projection_matrix(), uv));
+    const Ray ray = make_pick_ray(view_matrix(), projection_matrix(), uv);
+    std::optional<PickHit> hit = pick_entity(world(), *cache, ray);
+    if (const auto ground = gameplay::raycast_terrains(world(), ray.origin, ray.direction);
+        ground && (!hit || ground->distance < hit->distance)) {
+        hit = PickHit{ ground->entity, ground->distance };
+    }
+    return hit;
 }
 
 void EditorApp::update_editor_camera(f32 dt) {
@@ -499,6 +508,9 @@ void EditorApp::focus(Entity e) {
     }
     Vec3 center = scene::world_position(world(), e);
     f32  radius = 1.0f;
+    if (const auto* terrain = world().try_get<gameplay::TerrainComponent>(e)) {
+        radius = gameplay::shape_params(*terrain).size * 0.2f;
+    }
     if (const auto* mr = world().try_get<MeshRendererComponent>(e); mr != nullptr && render_cache() != nullptr) {
         if (const auto* mesh = render_cache()->mesh(mr->mesh)) {
             const AABB b = gameplay::transform_aabb(world().world_matrix(e), mesh->bounds);
@@ -575,6 +587,7 @@ void EditorApp::undo() {
     if (play_state_ != PlayState::Edit) {
         return;
     }
+    finish_terrain_stroke();
     if (const auto label = history_.undo(world())) {
         AE_LOG_INFO("Editor", "undo: {}", *label);
     }
@@ -584,6 +597,7 @@ void EditorApp::redo() {
     if (play_state_ != PlayState::Edit) {
         return;
     }
+    finish_terrain_stroke();
     if (const auto label = history_.redo(world())) {
         AE_LOG_INFO("Editor", "redo: {}", *label);
     }
@@ -618,6 +632,8 @@ void EditorApp::new_scene() {
     if (play_state_ != PlayState::Edit) {
         stop();
     }
+    finish_terrain_stroke();
+    gameplay::terrain_library().discard_unsaved(); // like the scene's unsaved changes
     auto r = reload_world([](World& w) -> Result<void> {
         const Entity sun = w.create("Sun");
         LightComponent l;
@@ -646,6 +662,8 @@ bool EditorApp::open_scene(const std::filesystem::path& file) {
         stop();
     }
     const std::filesystem::path path = file.is_absolute() ? file : content_root() / file;
+    finish_terrain_stroke();
+    gameplay::terrain_library().discard_unsaved();
     auto r = reload_world([&](World& w) -> Result<void> {
         auto loaded = scene::load_scene(w, path);
         if (!loaded) {
@@ -671,6 +689,11 @@ bool EditorApp::save_scene(const std::filesystem::path& file) {
         return false;
     }
     const std::filesystem::path path = file.is_absolute() ? file : content_root() / file;
+    finish_terrain_stroke();
+    if (auto r = gameplay::terrain_library().save_unsaved(); !r) {
+        AE_LOG_ERROR("Editor", "saving the terrain failed: {}", r.error().message);
+        return false;
+    }
     if (auto r = scene::save_scene(world(), path); !r) {
         AE_LOG_ERROR("Editor", "save {} failed: {}", path.generic_string(), r.error().message);
         return false;
@@ -700,6 +723,7 @@ Entity EditorApp::create_entity(CreateKind kind, Entity parent) {
     case CreateKind::GIVolume: name = "GI Volume"; break;
     case CreateKind::ReflectionProbe: name = "Reflection Probe"; break;
     case CreateKind::ParticleEffect: name = "Particle Effect"; break;
+    case CreateKind::Terrain: name = "Terrain"; break;
     }
     const bool   has_parent = parent != kNullEntity && w.valid(parent);
     const Entity e          = has_parent ? w.create_child(parent, name) : w.create(name);
@@ -764,6 +788,7 @@ Entity EditorApp::create_entity(CreateKind kind, Entity parent) {
         w.add<ParticleEmitterComponent>(e, c);
         break;
     }
+    case CreateKind::Terrain: create_terrain_data(e); break;
     }
     w.update_transforms();
     record_edit("Create");
@@ -863,6 +888,7 @@ void EditorApp::play() {
     if (play_state_ != PlayState::Edit) {
         return;
     }
+    finish_terrain_stroke();
     history_.end_continuous(world());
     auto snap = scene::save_scene_to_string(world());
     if (!snap) {

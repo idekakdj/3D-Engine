@@ -7,6 +7,7 @@
 #include "aether/gameplay/components.h"
 #include "aether/gameplay/environment.h"
 #include "aether/gameplay/procedural_mesh.h"
+#include "aether/gameplay/terrain_render.h"
 #include "aether/renderer/instance_flags.h"
 #include "aether/renderer/renderer.h"
 #include "aether/scene/components.h"
@@ -112,6 +113,7 @@ struct RenderResourceCache::Impl {
     std::unordered_map<AssetId, TextureEntry>  textures;
     std::unordered_map<AssetId, MaterialEntry> materials;
     usize                                      reloads = 0;
+    std::unique_ptr<TerrainRenderer>           terrain;
 
     Impl(renderer::Renderer& r, assets::AssetManager* a) : renderer(r), assets(a) {}
 
@@ -376,6 +378,7 @@ struct RenderResourceCache::Impl {
     }
 
     void release_all() {
+        terrain.reset();
         for (auto& [id, m] : meshes) {
             if (m.mesh.handle.is_valid()) {
                 renderer.release(m.mesh.handle);
@@ -488,6 +491,13 @@ void RenderResourceCache::invalidate(const AssetId& id) {
 }
 
 void RenderResourceCache::clear() { impl_->release_all(); }
+
+TerrainRenderer& RenderResourceCache::terrain() {
+    if (!impl_->terrain) {
+        impl_->terrain = std::make_unique<TerrainRenderer>(impl_->renderer);
+    }
+    return *impl_->terrain;
+}
 
 RenderCacheStats RenderResourceCache::stats() const {
     RenderCacheStats s;
@@ -788,6 +798,9 @@ SceneExtractStats extract_render_scene(const World& world, RenderResourceCache& 
             ++stats.instances;
         }
     }
+    cache.terrain().extract(world, world_matrix, out);
+    stats.instances += cache.terrain().stats().chunks;
+
     return stats;
 }
 

@@ -136,3 +136,17 @@ TEST_CASE("hierarchy and component edits are covered by snapshots") {
     CHECK((scene::parent_of(w, c3) == scene::find_by_name(w, "Parent")));
     CHECK(w.has<LightComponent>(c3));
 }
+
+TEST_CASE("edit history: action steps (data outside the scene) undo, redo and mark dirty") {
+    aether::World w;
+    aether::editor::EditHistory history([](aether::World&, const std::string&) -> aether::Result<void> { return {}; });
+    history.mark_clean(w);
+    int value = 1;
+    history.record_action("Sculpt", [&] { value = 0; }, [&] { value = 1; });
+    CHECK(history.dirty());
+    CHECK(history.undo(w) == std::optional<std::string>("Sculpt"));
+    CHECK(value == 0);
+    CHECK(history.redo(w) == std::optional<std::string>("Sculpt"));
+    CHECK(value == 1);
+    CHECK(history.undo_count() == 1);
+}

@@ -1568,3 +1568,15 @@ variable all worked. Fixes:
   draw over smoke even when the smoke is in front.
 * Caps: 100k per emitter, 200k total, 128 emitters. Collision is against the visible depth buffer only.
 * Not done: particle shadows, particles in GI / reflections, picking particles in the viewport.
+
+**ADR-0021 — terrain (2026-12-26).**
+* `TerrainComponent` points at a `.aeterrain` file in `content/terrain/` (16-bit heights, 4 layer weights,
+  optional 128x128 layer images, versioned header + checksum; damaged files are refused). Edits stay in
+  memory until the scene is saved; undo keeps only the region a stroke changed.
+* Drawn as chunks through the ordinary mesh API: LOD by distance with hysteresis, skirts hide seams.
+  Albedo / roughness are baked on the CPU from the layer weights (no renderer change), hence blurry up
+  close; layer blending in the shader is the planned follow-up.
+* Physics: `HeightFieldColliderComponent`, always static, rebuilt after a stroke. Rotation and scale of
+  the terrain entity are ignored. Lua: `terrain.height(x, z)`, `terrain.normal(x, z)`.
+* Measured (Release, llvmpipe machine): 513x513 stroke step 16 / 20 / 49 ms at radius 6 / 12 / 30 m; a
+  1 km terrain has 256 chunks, 2.1 M triangles at LOD 0, about 315 k selected from one viewpoint.

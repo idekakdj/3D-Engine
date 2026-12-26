@@ -173,6 +173,7 @@ void EditorApp::draw_menu_bar() {
         if (ImGui::MenuItem("Sphere")) create_entity(CreateKind::Sphere, parent);
         if (ImGui::MenuItem("Plane")) create_entity(CreateKind::Plane, parent);
         if (ImGui::MenuItem("Capsule")) create_entity(CreateKind::Capsule, parent);
+        if (ImGui::MenuItem("Terrain")) create_entity(CreateKind::Terrain);
         ImGui::Separator();
         if (ImGui::MenuItem("Directional Light")) create_entity(CreateKind::DirectionalLight, parent);
         if (ImGui::MenuItem("Point Light")) create_entity(CreateKind::PointLight, parent);

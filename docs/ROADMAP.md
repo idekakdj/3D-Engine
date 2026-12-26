@@ -73,7 +73,8 @@ animation graph editor, consoles, macOS.
 | 2.4 In-game UI, 2.5 Saves and scene switching | done on Linux as the Lua tables `ui`, `save`, `game`; demo `scenes/mini_game.aescene`. No cursor hide / capture yet |
 | 1.5 CI and portable scripts | in: `.github/workflows/ci.yml` builds Windows (MSVC) and Linux on every push; all four jobs pass (Windows Debug + Release, Linux, golden images) |
 | 2.3 Particles | done: GPU-simulated, 5 presets, golden image; demo `scenes/particles.aescene`. Cost on Arc not yet measured |
-| 3.1 LOD, 3.2 Terrain | in progress |
+| 3.2 Terrain | done: Create > Terrain, sculpt / paint brushes, undo, collision, chunk LOD; demo `scenes/terrain.aescene`. Ground texture is baked, so it is blurry up close until the renderer blends layers |
+| 3.1 LOD | in progress |
 | 4.1 Export Game | done on Linux (File > Export Game, folder + zip); Windows run pending. Exported games still carry Aether's icon |
 | 1.1 Instanced secondary views | done: 5,000 objects with effects 51,392 -> 102 draws, record 7.5 -> 1.9 ms; 2,000 objects 20,561 -> 102 draws, 2.7 -> 1.3 ms (llvmpipe, CPU time; Arc numbers pending) |
 | 1.2 Skip unchanged work | done for spot / point shadows, GI and reflection captures. Sun cascades follow the camera and are still redrawn every frame |

@@ -46,6 +46,11 @@ void EditHistory::record(std::string label, const World& world) {
     baseline_ = snapshot_of(world);
 }
 
+void EditHistory::record_action(std::string label, std::function<void()> undo_fn, std::function<void()> redo_fn) {
+    continuous_ = false;
+    push_undo(Step{ std::move(label), {}, std::move(undo_fn), std::move(redo_fn) });
+}
+
 void EditHistory::begin_continuous(std::string label) {
     if (continuous_) {
         return;
@@ -71,6 +76,12 @@ std::optional<std::string> EditHistory::undo(World& world) {
     }
     Step step = std::move(undo_.back());
     undo_.pop_back();
+    if (step.undo_action) {
+        step.undo_action();
+        redo_.push_back(step);
+        dirty_ = true;
+        return step.label;
+    }
     const std::string current = snapshot_of(world);
     if (auto r = restore_(world, step.snapshot); !r) {
         AE_LOG_ERROR("Editor", "undo '{}' failed: {}", step.label, r.error().message);
@@ -92,6 +103,12 @@ std::optional<std::string> EditHistory::redo(World& world) {
     }
     Step step = std::move(redo_.back());
     redo_.pop_back();
+    if (step.redo_action) {
+        step.redo_action();
+        undo_.push_back(step);
+        dirty_ = true;
+        return step.label;
+    }
     const std::string current = snapshot_of(world);
     if (auto r = restore_(world, step.snapshot); !r) {
         AE_LOG_ERROR("Editor", "redo '{}' failed: {}", step.label, r.error().message);

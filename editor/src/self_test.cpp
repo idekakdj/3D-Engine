@@ -3,11 +3,12 @@
 // instantiate a model, attach a script; M2: multi-select + group transform + undo, snapping,
 // multi-edit, selection duplicate/delete/reparent, prefab create/instantiate/revert, asset
 // drag-and-drop, material instance edit + undo, async GPU picking with CPU fallback, animation
-// view; thumbnails of images / models / prefabs / scenes; projects; game flow) with the real UI running, then exits 0 on
+// view; thumbnails of images / models / prefabs / scenes; projects; game flow; terrain sculpting) with the real UI running, then exits 0 on
 // success.
 // Used for headless verification (Xvfb + llvmpipe) and CI.
 #include "editor_app.h"
 #include "export_dialog.h"
+#include "terrain_tool.h"
 #include "graph_editor.h"
 #include "thumbnail_cache.h"
 
@@ -20,6 +21,10 @@
 #include "aether/gameplay/game_subsystem.h"
 #include "aether/gameplay/procedural_mesh.h"
 #include "aether/gameplay/render_bridge.h"
+#include "aether/gameplay/terrain_render.h"
+#include "aether/gameplay/terrain_scene.h"
+#include "aether/physics/physics_subsystem.h"
+#include "aether/physics/physics_world.h"
 #include "aether/gameplay/components.h"
 #include "aether/physics/components.h"
 #include "aether/renderer/renderer.h"
@@ -806,7 +811,85 @@ void EditorApp::self_test_tick() {
         next();
         break;
     }
-    case 29: { // final checks
+    case 29: { // terrain: create, sculpt (one undo step), save with the scene, no editing in Play
+        static std::string data_file; // content-relative file made by this run (removed at the end)
+        gameplay::TerrainLibrary& lib = gameplay::terrain_library();
+        auto height = [&]() {
+            const auto t = gameplay::terrain_of(w, cube());
+            return t ? t->height_at(3.0f, 4.0f) : -999.0f;
+        };
+        if (self_test_frame_ == 3) {
+            new_scene();
+            const Entity e = create_entity(CreateKind::Terrain);
+            self_test_uuid_ = scene::uuid_of(w, e);
+            const auto* c = w.try_get<gameplay::TerrainComponent>(e);
+            check(c != nullptr && c->size == 256.0f, "Create > Terrain makes a 256 m terrain");
+            if (c == nullptr) {
+                next();
+                return;
+            }
+            data_file = c->data;
+            std::error_code ec;
+            check(std::filesystem::is_regular_file(lib.file_of(data_file), ec), "its data file is in the project");
+            set_editor_camera(Vec3(0.0f, 30.0f, 40.0f), Vec3(0.0f));
+            return;
+        }
+        if (self_test_frame_ < 8) {
+            return;
+        }
+        const Entity e = cube();
+        if (self_test_frame_ == 8) {
+            auto* bridge = find_subsystem<gameplay::RenderBridgeSubsystem>();
+            check(bridge != nullptr && bridge->cache()->terrain().stats().chunks == 64, "the viewport draws the 64 chunks");
+            const usize undo_before = history_.undo_count();
+            history_.mark_saved();
+            terrain_tool().active = true;
+            terrain_tool().target = self_test_uuid_;
+            terrain_tool().brush  = gameplay::TerrainBrush{};
+            for (int i = 0; i < 20; ++i) {
+                terrain_stroke_step(e, 3.0f, 4.0f, 1.0f / 30.0f, false);
+            }
+            finish_terrain_stroke();
+            self_test_value_ = height();
+            check(self_test_value_ > 2.0f, std::format("the brush raised the ground ({} m)", self_test_value_));
+            check(history_.undo_count() == undo_before + 1 && history_.dirty(), "one undo step per stroke, scene dirty");
+            undo();
+            check(std::abs(height() - (-0.02f)) < 0.01f, "undo flattens the ground again");
+            redo();
+            check(std::abs(height() - self_test_value_) < 0.01f, "redo raises it again");
+            check(lib.has_unsaved() && save_scene(self_test_dir_ / "terrain.aescene"), "save the scene");
+            check(!lib.has_unsaved(), "the terrain was saved with the scene");
+            lib.clear();
+            check(std::abs(height() - self_test_value_) < 0.01f, "the saved data has the hill");
+            const auto hit = pick(Vec2(0.5f, 0.5f));
+            check(hit.has_value() && hit->entity == e, "clicking the ground selects the terrain");
+            play();
+            terrain_stroke_step(e, 3.0f, 4.0f, 0.5f, false);
+            check(!terrain_tool().stroke, "no sculpting while playing");
+            return;
+        }
+        if (self_test_frame_ == 14) {
+            auto*      physics_sys = find_subsystem<physics::PhysicsSubsystem>();
+            const auto hit         = physics_sys->physics_world()->raycast(Vec3(3.0f, 80.0f, 4.0f), Vec3(0, -1, 0), 200.0f);
+            check(hit.has_value() && std::abs(hit->point.y - self_test_value_) < 0.1f, "physics has the sculpted ground");
+            stop();
+            return;
+        }
+        if (self_test_frame_ < 18) {
+            return;
+        }
+        check(!terrain_tool().active || selected() == cube(), "the tool stays with its terrain");
+        terrain_tool().active = false;
+        std::error_code ec;
+        std::filesystem::remove(lib.file_of(data_file), ec);
+        new_scene();
+        create_entity(CreateKind::Cube); // the final checks expect something on screen
+        history_.mark_saved();
+        lib.clear();
+        next();
+        break;
+    }
+    case 30: { // final checks
         auto* bridge = find_subsystem<gameplay::RenderBridgeSubsystem>();
         check(bridge != nullptr && bridge->last_stats().instances >= 2, "the viewport renders the scene");
         check(viewport_.texture.is_valid(), "viewport render target exists");

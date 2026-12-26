@@ -39,6 +39,9 @@ public:
 
     void mark_clean(const World& world);
     void record(std::string label, const World& world);
+    // A step for data that lives outside the scene (terrain sculpting): `undo_fn` / `redo_fn`
+    // apply it; the scene snapshot baseline is not touched.
+    void record_action(std::string label, std::function<void()> undo_fn, std::function<void()> redo_fn);
     void begin_continuous(std::string label);
     void end_continuous(const World& world);
     [[nodiscard]] bool in_continuous() const noexcept { return continuous_; }
@@ -63,6 +66,8 @@ private:
     struct Step {
         std::string label;
         std::string snapshot;
+        std::function<void()> undo_action{}; // set: an action step (snapshot unused)
+        std::function<void()> redo_action{};
     };
     void push_undo(Step step);
 

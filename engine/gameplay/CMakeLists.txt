@@ -56,6 +56,12 @@ aether_add_module(gameplay
         src/game_ui.cpp
         src/save_game.cpp
         src/imgui_panels.cpp
+        src/terrain.cpp
+        src/terrain_edit.cpp
+        src/terrain_mesh.cpp
+        src/terrain_render.cpp
+        src/terrain_scene.cpp
+        src/terrain_lua_bindings.cpp
     PUBLIC_DEPS
         aether::core
         aether::scene
@@ -76,7 +82,8 @@ aether_add_test(gameplay
     tests/test_component_codecs.cpp
     tests/test_camera_controller.cpp
     tests/test_audio_lua.cpp
-    tests/test_game.cpp)
+    tests/test_game.cpp
+    tests/test_terrain.cpp)
 
 if(TARGET test.gameplay)
     # Tests build physics components / query the private test seams.

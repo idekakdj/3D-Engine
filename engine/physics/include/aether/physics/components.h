@@ -25,6 +25,7 @@
 #include "aether/physics/physics_types.h"
 #include "aether/scene/entity.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -140,6 +141,22 @@ struct ColliderComponent {
     AE_REFLECT(ColliderComponent,
         AE_FIELD(shape), AE_FIELD(half_extents), AE_FIELD(radius), AE_FIELD(half_height),
         AE_FIELD(local_offset), AE_FIELD(local_rotation))
+};
+
+// ---------------------------------------------------------------------------
+// Height field (terrain). Always a static body; the entity's translation places it (rotation and
+// scale are ignored). Ignored when the entity also has a ColliderComponent. Not serialized: its
+// owner (gameplay terrain) rebuilds it from the terrain data and replaces it after edits.
+// ---------------------------------------------------------------------------
+struct HeightFieldColliderComponent {
+    // samples * samples heights in metres, row by row (z), x fastest. Each quad is split along the
+    // diagonal (x, z)-(x+1, z+1). Heights are quantised to about 1/255 of the range per 2x2 block.
+    std::shared_ptr<const std::vector<f32>> heights;
+    u32            samples = 0;
+    f32            cell = 1.0f;     // metres between samples
+    Vec3           offset{ 0.0f };  // of sample (0, 0) from the entity origin
+    f32            friction = 0.7f;
+    CollisionLayer collision_layer = 0;
 };
 
 // ---------------------------------------------------------------------------

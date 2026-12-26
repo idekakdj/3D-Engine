@@ -88,6 +88,23 @@ constexpr f32 kMinExtent = 1.0e-3f; // 1 mm: smaller primitives are clamped (Jol
 
 } // namespace
 
+BuiltShape build_height_field_shape(const HeightFieldColliderComponent& field) {
+    const usize n = field.samples;
+    if (n < 4 || field.heights == nullptr || field.heights->size() != n * n || !(field.cell > 0.0f))
+        return fail(std::format("invalid height field ({} samples per edge)", field.samples));
+    JPH::HeightFieldShapeSettings settings(field.heights->data(), to_jolt(field.offset),
+                                           JPH::Vec3(field.cell, 1.0f, field.cell), field.samples);
+    settings.mBlockSize = 2; // finest blocks: best height precision
+    settings.mBitsPerSample = 8;
+    auto result = settings.Create();
+    if (result.HasError())
+        return fail(String(result.GetError().c_str()));
+    BuiltShape out;
+    out.shape = result.Get();
+    out.base = out.shape;
+    return out;
+}
+
 bool needs_scaling(const Vec3& scale) {
     const Vec3 d = glm::abs(scale - Vec3(1.0f));
     return d.x > 1.0e-5f || d.y > 1.0e-5f || d.z > 1.0e-5f;

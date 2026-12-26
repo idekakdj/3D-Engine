@@ -1,6 +1,7 @@
 // component_codecs.cpp — JSON codecs for physics and gameplay components (see
 // component_codecs.h). Values missing from a document keep the component's defaults.
 #include "aether/gameplay/component_codecs.h"
+#include "aether/gameplay/terrain_scene.h"
 
 #include "aether/core/log.h"
 #include "aether/gameplay/camera_controller.h"
@@ -340,7 +341,7 @@ bool asset_from_string(const std::string& s, AssetId& out) {
 } // namespace
 
 bool register_gameplay_codecs(World& world) {
-    bool ok = true;
+    bool ok = register_terrain_codec(world);
 
     ok &= add_codec<RigidBodyComponent>(
         world, "RigidBody",

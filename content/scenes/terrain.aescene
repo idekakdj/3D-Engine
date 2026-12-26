@@ -1,0 +1,8308 @@
+{
+  "format": "aether.scene",
+  "version": 1,
+  "kind": "scene",
+  "entities": [
+    {
+      "uuid": "ee66fa168e46f3c0",
+      "components": {
+        "Name": {
+          "name": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -0.26709482,
+            0.3889642,
+            0.11891828,
+            0.87362784
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Light": {
+          "kind": "Directional",
+          "color": [
+            1.0,
+            0.93,
+            0.82
+          ],
+          "intensity": 3.2,
+          "range": 10.0,
+          "inner_cone_deg": 30.0,
+          "outer_cone_deg": 35.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "uuid": "6a2fe30b0e18aaf8",
+      "components": {
+        "Name": {
+          "name": "Terrain"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Terrain": {
+          "auto_rock": true,
+          "cast_shadows": true,
+          "data": "terrain/showcase.aeterrain",
+          "layers": [
+            {
+              "color": [
+                0.30000001192092896,
+                0.44999998807907104,
+                0.17000000178813934
+              ],
+              "roughness": 0.949999988079071,
+              "tiling": 7.0
+            },
+            {
+              "color": [
+                0.4699999988079071,
+                0.4399999976158142,
+                0.4099999964237213
+              ],
+              "roughness": 0.8500000238418579,
+              "tiling": 11.0
+            },
+            {
+              "color": [
+                0.4699999988079071,
+                0.3499999940395355,
+                0.23000000417232513
+              ],
+              "roughness": 0.949999988079071,
+              "tiling": 5.0
+            },
+            {
+              "color": [
+                0.7799999713897705,
+                0.7099999785423279,
+                0.5199999809265137
+              ],
+              "roughness": 0.8999999761581421,
+              "tiling": 4.0
+            }
+          ],
+          "max_height": 48.0,
+          "resolution": 257,
+          "rock_angle": 34.0,
+          "size": 256.0
+        }
+      }
+    },
+    {
+      "uuid": "395848cbe104ebf6",
+      "components": {
+        "Name": {
+          "name": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            4.953559,
+            23.0
+          ],
+          "rotation": [
+            -0.1478094,
+            0.0,
+            0.0,
+            0.9890159
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "Camera": {
+          "fov_y_deg": 55.0,
+          "near_z": 0.1,
+          "far_z": 800.0,
+          "primary": true
+        }
+      }
+    },
+    {
+      "uuid": "45ad2735ec535651",
+      "components": {
+        "Name": {
+          "name": "Player"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -0.24644083,
+            14.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "CharacterController": {
+          "apply_gravity": true,
+          "collision_layer": 0,
+          "half_height": 0.6000000238418579,
+          "jump_speed": 5.0,
+          "mass": 70.0,
+          "max_slope_deg": 45.0,
+          "max_strength": 100.0,
+          "radius": 0.30000001192092896,
+          "step_up_height": 0.3499999940395355,
+          "stick_to_floor_distance": 0.5
+        },
+        "Script": {
+          "enabled": true,
+          "properties": [],
+          "script": "terrain/walker.lua"
+        }
+      }
+    },
+    {
+      "uuid": "02a8380617126912",
+      "parent": "45ad2735ec535651",
+      "components": {
+        "Name": {
+          "name": "Body"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.9,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "c60cb23e63223893b144842abd91e230",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "2209cf67bfed615a",
+      "components": {
+        "Name": {
+          "name": "Ball 1"
+        },
+        "Transform": {
+          "position": [
+            -5.0,
+            0.9377432,
+            4.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "a3dda6cfaa172e2ae744affcda30bbbb",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "RigidBody": {
+          "allow_sleeping": true,
+          "angular_damping": 0.05000000074505806,
+          "collision_layer": 0,
+          "continuous_collision": false,
+          "friction": 0.5,
+          "gravity_factor": 1.0,
+          "initial_angular_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "initial_linear_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "is_sensor": false,
+          "linear_damping": 0.05000000074505806,
+          "locked_dofs": 0,
+          "mass": 0.0,
+          "motion": "dynamic",
+          "restitution": 0.0
+        },
+        "Collider": {
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "sphere"
+        }
+      }
+    },
+    {
+      "uuid": "8bdfc9f58787c570",
+      "components": {
+        "Name": {
+          "name": "Ball 2"
+        },
+        "Transform": {
+          "position": [
+            4.0,
+            1.0659189,
+            2.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "30e0b63c3e25cc0a8902ed0c9b6a581c",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "RigidBody": {
+          "allow_sleeping": true,
+          "angular_damping": 0.05000000074505806,
+          "collision_layer": 0,
+          "continuous_collision": false,
+          "friction": 0.5,
+          "gravity_factor": 1.0,
+          "initial_angular_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "initial_linear_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "is_sensor": false,
+          "linear_damping": 0.05000000074505806,
+          "locked_dofs": 0,
+          "mass": 0.0,
+          "motion": "dynamic",
+          "restitution": 0.0
+        },
+        "Collider": {
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "sphere"
+        }
+      }
+    },
+    {
+      "uuid": "85706edb905d9310",
+      "components": {
+        "Name": {
+          "name": "Ball 3"
+        },
+        "Transform": {
+          "position": [
+            24.0,
+            -1.4917371,
+            -6.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "4fb7f27f7fa92866a7cb3609d9778559",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "RigidBody": {
+          "allow_sleeping": true,
+          "angular_damping": 0.05000000074505806,
+          "collision_layer": 0,
+          "continuous_collision": false,
+          "friction": 0.5,
+          "gravity_factor": 1.0,
+          "initial_angular_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "initial_linear_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "is_sensor": false,
+          "linear_damping": 0.05000000074505806,
+          "locked_dofs": 0,
+          "mass": 0.0,
+          "motion": "dynamic",
+          "restitution": 0.0
+        },
+        "Collider": {
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "sphere"
+        }
+      }
+    },
+    {
+      "uuid": "aca5bfd80b50694e",
+      "components": {
+        "Name": {
+          "name": "Ball 4"
+        },
+        "Transform": {
+          "position": [
+            -30.0,
+            7.570657,
+            -46.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "a3dda6cfaa172e2ae744affcda30bbbb",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "RigidBody": {
+          "allow_sleeping": true,
+          "angular_damping": 0.05000000074505806,
+          "collision_layer": 0,
+          "continuous_collision": false,
+          "friction": 0.5,
+          "gravity_factor": 1.0,
+          "initial_angular_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "initial_linear_velocity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "is_sensor": false,
+          "linear_damping": 0.05000000074505806,
+          "locked_dofs": 0,
+          "mass": 0.0,
+          "motion": "dynamic",
+          "restitution": 0.0
+        },
+        "Collider": {
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "sphere"
+        }
+      }
+    },
+    {
+      "uuid": "eed29460ba223fa4",
+      "components": {
+        "Name": {
+          "name": "Stone 1"
+        },
+        "Transform": {
+          "position": [
+            -5.0,
+            1.1911423,
+            -9.0
+          ],
+          "rotation": [
+            -0.010643487,
+            0.7070267,
+            0.010643487,
+            0.7070267
+          ],
+          "scale": [
+            1.1,
+            2.8639553,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "9b035cd0798393d7",
+      "components": {
+        "Name": {
+          "name": "Stone 2"
+        },
+        "Transform": {
+          "position": [
+            -6.4037333,
+            1.31364,
+            -5.1432743
+          ],
+          "rotation": [
+            0.0032619345,
+            0.4226156,
+            -0.0015210651,
+            0.906302
+          ],
+          "scale": [
+            1.1,
+            3.0656567,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "d6bc55725be08e1b",
+      "components": {
+        "Name": {
+          "name": "Stone 3"
+        },
+        "Transform": {
+          "position": [
+            -9.958112,
+            0.89523876,
+            -3.0911531
+          ],
+          "rotation": [
+            -0.0040997397,
+            0.087155,
+            0.0003586807,
+            0.9961863
+          ],
+          "scale": [
+            1.1,
+            2.0418608,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "423b7b8bb82513fc",
+      "components": {
+        "Name": {
+          "name": "Stone 4"
+        },
+        "Transform": {
+          "position": [
+            -14.0,
+            1.003545,
+            -3.8038478
+          ],
+          "rotation": [
+            0.00652463,
+            -0.25881317,
+            0.0017482693,
+            0.9659039
+          ],
+          "scale": [
+            1.1,
+            2.3340714,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "b86e458d28420dd9",
+      "components": {
+        "Name": {
+          "name": "Stone 5"
+        },
+        "Transform": {
+          "position": [
+            -16.638157,
+            1.0968366,
+            -6.94788
+          ],
+          "rotation": [
+            -0.00681027,
+            -0.5735566,
+            -0.004768602,
+            0.81912374
+          ],
+          "scale": [
+            1.1,
+            2.4979782,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "68cd779a3dc6a12a",
+      "components": {
+        "Name": {
+          "name": "Stone 6"
+        },
+        "Transform": {
+          "position": [
+            -16.638155,
+            0.8680097,
+            -11.052122
+          ],
+          "rotation": [
+            0.010203138,
+            -0.81902254,
+            0.014571591,
+            0.57348573
+          ],
+          "scale": [
+            1.1,
+            2.2361925,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "6faff895090dae27",
+      "components": {
+        "Name": {
+          "name": "Stone 7"
+        },
+        "Transform": {
+          "position": [
+            -14.0,
+            1.0626765,
+            -14.196153
+          ],
+          "rotation": [
+            0.0010445545,
+            -0.96591794,
+            0.00389833,
+            0.25881696
+          ],
+          "scale": [
+            1.1,
+            2.7405088,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "5cf725385d48034a",
+      "components": {
+        "Name": {
+          "name": "Stone 8"
+        },
+        "Transform": {
+          "position": [
+            -9.958108,
+            1.2232662,
+            -14.908846
+          ],
+          "rotation": [
+            -0.00089493976,
+            -0.9961422,
+            0.010229206,
+            -0.08715118
+          ],
+          "scale": [
+            1.1,
+            2.9675133,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "30a21616a0c5528e",
+      "components": {
+        "Name": {
+          "name": "Stone 9"
+        },
+        "Transform": {
+          "position": [
+            -6.4037323,
+            0.8560862,
+            -12.856724
+          ],
+          "rotation": [
+            0.0024574308,
+            -0.90629244,
+            -0.0052699763,
+            -0.42261118
+          ],
+          "scale": [
+            1.1,
+            2.0782616,
+            0.6
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "1404bb577a277ca8ad27f10d368c71c3",
+          "material": "a8cde4b41ccdf9dbeb87741926c71b15",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_extents": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "shape": "box"
+        }
+      }
+    },
+    {
+      "uuid": "5ee05f3c2299cabf",
+      "components": {
+        "Name": {
+          "name": "Orb"
+        },
+        "Transform": {
+          "position": [
+            -34.0,
+            26.808882,
+            -66.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.4,
+            2.4,
+            2.4
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "d195500a53a055b5651a3e120ec94062",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "44f259896b6a88b3",
+      "components": {
+        "Name": {
+          "name": "Tree 1"
+        },
+        "Transform": {
+          "position": [
+            -29.051939,
+            1.3805549,
+            -1.2684708
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.46184152,
+            1.0916253,
+            0.46184152
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "9aa13c27dc10d8dd",
+      "components": {
+        "Name": {
+          "name": "Tree 1 crown"
+        },
+        "Transform": {
+          "position": [
+            -29.051939,
+            3.1439497,
+            -1.2684708
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.3511932,
+            2.0992796,
+            2.3511932
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "21547bf460105092",
+      "components": {
+        "Name": {
+          "name": "Tree 1 top"
+        },
+        "Transform": {
+          "position": [
+            -29.051939,
+            4.151604,
+            -1.2684708
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.5954524,
+            1.5954524,
+            1.5954524
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "4467fe5d312ae6f2",
+      "components": {
+        "Name": {
+          "name": "Tree 2"
+        },
+        "Transform": {
+          "position": [
+            -11.540072,
+            0.50168145,
+            -36.033005
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5387882,
+            1.2734993,
+            0.5387882
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "b1e7a430231098a2",
+      "components": {
+        "Name": {
+          "name": "Tree 2 crown"
+        },
+        "Transform": {
+          "position": [
+            -11.540072,
+            2.5588726999999998,
+            -36.033005
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.7429216,
+            2.449037,
+            2.7429216
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "48b7e90a68d0efeb",
+      "components": {
+        "Name": {
+          "name": "Tree 2 top"
+        },
+        "Transform": {
+          "position": [
+            -11.540072,
+            3.7344108,
+            -36.033005
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.8612682,
+            1.8612682,
+            1.8612682
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "b0afe0b62f049443",
+      "components": {
+        "Name": {
+          "name": "Tree 3"
+        },
+        "Transform": {
+          "position": [
+            56.31135,
+            3.777769,
+            -15.430655
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3949481,
+            0.93351364,
+            0.3949481
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "55321fc2e3a5c03a",
+      "components": {
+        "Name": {
+          "name": "Tree 3 crown"
+        },
+        "Transform": {
+          "position": [
+            56.31135,
+            5.285753,
+            -15.430655
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0106447,
+            1.7952186,
+            2.0106447
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "fc66fdddfd2f0895",
+      "components": {
+        "Name": {
+          "name": "Tree 3 top"
+        },
+        "Transform": {
+          "position": [
+            56.31135,
+            6.1474576,
+            -15.430655
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.364366,
+            1.364366,
+            1.364366
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "d061bfcfb557f967",
+      "components": {
+        "Name": {
+          "name": "Tree 4"
+        },
+        "Transform": {
+          "position": [
+            48.178402,
+            1.4571847,
+            -72.03621
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3935606,
+            0.930234,
+            0.3935606
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "53176effc20e9388",
+      "components": {
+        "Name": {
+          "name": "Tree 4 crown"
+        },
+        "Transform": {
+          "position": [
+            48.178402,
+            2.9598706,
+            -72.03621
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.003581,
+            1.7889117,
+            2.003581
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "84fda97fd03d3e98",
+      "components": {
+        "Name": {
+          "name": "Tree 4 top"
+        },
+        "Transform": {
+          "position": [
+            48.178402,
+            3.8185482,
+            -72.03621
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.3595729,
+            1.3595729,
+            1.3595729
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "77f610ee4110e29f",
+      "components": {
+        "Name": {
+          "name": "Tree 5"
+        },
+        "Transform": {
+          "position": [
+            -5.277525,
+            0.7361201,
+            -33.966587
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.6440017,
+            1.5221857,
+            0.6440017
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "bbe7f2be39d2aba1",
+      "components": {
+        "Name": {
+          "name": "Tree 5 crown"
+        },
+        "Transform": {
+          "position": [
+            -5.277525,
+            3.1950355,
+            -33.966587
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.278554,
+            2.9272804,
+            3.278554
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "aee8e903012d4e1c",
+      "components": {
+        "Name": {
+          "name": "Tree 5 top"
+        },
+        "Transform": {
+          "position": [
+            -5.277525,
+            4.6001306,
+            -33.966587
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.224733,
+            2.224733,
+            2.224733
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "9ceed77104286c3f",
+      "components": {
+        "Name": {
+          "name": "Tree 6"
+        },
+        "Transform": {
+          "position": [
+            -8.372246,
+            0.7959411,
+            -25.847998
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.49087256,
+            1.1602442,
+            0.49087256
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "76eab8b5f5ec56cd",
+      "components": {
+        "Name": {
+          "name": "Tree 6 crown"
+        },
+        "Transform": {
+          "position": [
+            -8.372246,
+            2.6701818,
+            -25.847998
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.4989877,
+            2.2312388,
+            2.4989877
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "cb40c59ff828d5e8",
+      "components": {
+        "Name": {
+          "name": "Tree 6 top"
+        },
+        "Transform": {
+          "position": [
+            -8.372246,
+            3.7411766,
+            -25.847998
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6957415,
+            1.6957415,
+            1.6957415
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "b99a6cdac8905c7f",
+      "components": {
+        "Name": {
+          "name": "Tree 7"
+        },
+        "Transform": {
+          "position": [
+            40.60624,
+            -0.22726172,
+            -75.52367
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3908461,
+            0.92381805,
+            0.3908461
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "c358479e09bd6582",
+      "components": {
+        "Name": {
+          "name": "Tree 7 crown"
+        },
+        "Transform": {
+          "position": [
+            40.60624,
+            1.2650598,
+            -75.52367
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.989762,
+            1.7765732,
+            1.989762
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "b34fd4aa50db55d7",
+      "components": {
+        "Name": {
+          "name": "Tree 7 top"
+        },
+        "Transform": {
+          "position": [
+            40.60624,
+            2.117815,
+            -75.52367
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.3501956,
+            1.3501956,
+            1.3501956
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "fb7dfa3925ff308b",
+      "components": {
+        "Name": {
+          "name": "Tree 8"
+        },
+        "Transform": {
+          "position": [
+            -32.79171,
+            1.4755905,
+            -9.209699
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.52724963,
+            1.2462263,
+            0.52724963
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "187c22141b13e4aa",
+      "components": {
+        "Name": {
+          "name": "Tree 8 crown"
+        },
+        "Transform": {
+          "position": [
+            -32.79171,
+            3.4887257,
+            -9.209699
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.6841798,
+            2.3965893,
+            2.6841798
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "598a6300dae57ee2",
+      "components": {
+        "Name": {
+          "name": "Tree 8 top"
+        },
+        "Transform": {
+          "position": [
+            -32.79171,
+            4.639088,
+            -9.209699
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.8214078,
+            1.8214078,
+            1.8214078
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "4c63a20701a79097",
+      "components": {
+        "Name": {
+          "name": "Tree 9"
+        },
+        "Transform": {
+          "position": [
+            -0.7648145,
+            0.41162562,
+            -36.275883
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.6498176,
+            1.5359324,
+            0.6498176
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "bf872e387e5296a2",
+      "components": {
+        "Name": {
+          "name": "Tree 9 crown"
+        },
+        "Transform": {
+          "position": [
+            -0.7648145,
+            2.8927472,
+            -36.275883
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.3081622,
+            2.9537163,
+            3.3081622
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "eac93780b47d3fe1",
+      "components": {
+        "Name": {
+          "name": "Tree 9 top"
+        },
+        "Transform": {
+          "position": [
+            -0.7648145,
+            4.310531,
+            -36.275883
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.2448244,
+            2.2448244,
+            2.2448244
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "65dfdec6d1f09e11",
+      "components": {
+        "Name": {
+          "name": "Tree 10"
+        },
+        "Transform": {
+          "position": [
+            -43.635925,
+            2.0509386,
+            -19.63335
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5963813,
+            1.4096284,
+            0.5963813
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "ca701bc24c707211",
+      "components": {
+        "Name": {
+          "name": "Tree 10 crown"
+        },
+        "Transform": {
+          "position": [
+            -43.635925,
+            4.328031,
+            -19.63335
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.0361228,
+            2.710824,
+            3.0361228
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "bd429c95ac2b0a27",
+      "components": {
+        "Name": {
+          "name": "Tree 10 top"
+        },
+        "Transform": {
+          "position": [
+            -43.635925,
+            5.6292267,
+            -19.63335
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0602262,
+            2.0602262,
+            2.0602262
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "d556a3bc4aa4d68f",
+      "components": {
+        "Name": {
+          "name": "Tree 11"
+        },
+        "Transform": {
+          "position": [
+            -11.263122,
+            0.7672515,
+            -92.03078
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.43232933,
+            1.0218693,
+            0.43232933
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "89d2a4a1bdae52d9",
+      "components": {
+        "Name": {
+          "name": "Tree 11 crown"
+        },
+        "Transform": {
+          "position": [
+            -11.263122,
+            2.4179635,
+            -92.03078
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.2009492,
+            1.9651332,
+            2.2009492
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "4d5c45cb315ce5c0",
+      "components": {
+        "Name": {
+          "name": "Tree 11 top"
+        },
+        "Transform": {
+          "position": [
+            -11.263122,
+            3.3612275,
+            -92.03078
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.4935013,
+            1.4935013,
+            1.4935013
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "28c4d8697385d310",
+      "components": {
+        "Name": {
+          "name": "Tree 12"
+        },
+        "Transform": {
+          "position": [
+            -35.00772,
+            1.0117393,
+            -5.6866226
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5919446,
+            1.3991417,
+            0.5919446
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "0f20ec6b1bc486eb",
+      "components": {
+        "Name": {
+          "name": "Tree 12 crown"
+        },
+        "Transform": {
+          "position": [
+            -35.00772,
+            3.271891,
+            -5.6866226
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.013536,
+            2.6906571,
+            3.013536
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "de24d72586c17f4a",
+      "components": {
+        "Name": {
+          "name": "Tree 12 top"
+        },
+        "Transform": {
+          "position": [
+            -35.00772,
+            4.563407,
+            -5.6866226
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0448995,
+            2.0448995,
+            2.0448995
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "bd0b575bc5e97572",
+      "components": {
+        "Name": {
+          "name": "Tree 13"
+        },
+        "Transform": {
+          "position": [
+            60.04405,
+            3.9520926,
+            -13.933345
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4887691,
+            1.1552724,
+            0.4887691
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "7dd0c6dd624d2b13",
+      "components": {
+        "Name": {
+          "name": "Tree 13 crown"
+        },
+        "Transform": {
+          "position": [
+            60.04405,
+            5.818302,
+            -13.933345
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.488279,
+            2.2216778,
+            2.488279
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "af4b9dd0ac1e04b3",
+      "components": {
+        "Name": {
+          "name": "Tree 13 top"
+        },
+        "Transform": {
+          "position": [
+            60.04405,
+            6.8847075,
+            -13.933345
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.688475,
+            1.688475,
+            1.688475
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "6c8f3a45ff3e852c",
+      "components": {
+        "Name": {
+          "name": "Tree 14"
+        },
+        "Transform": {
+          "position": [
+            13.892185,
+            1.0389681,
+            -71.86072
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.49480784,
+            1.1695457,
+            0.49480784
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "c5de6404c896d05b",
+      "components": {
+        "Name": {
+          "name": "Tree 14 crown"
+        },
+        "Transform": {
+          "position": [
+            13.892185,
+            2.9282343,
+            -71.86072
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.5190215,
+            2.2491264,
+            2.5190215
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "5424d05bc40256a6",
+      "components": {
+        "Name": {
+          "name": "Tree 14 top"
+        },
+        "Transform": {
+          "position": [
+            13.892185,
+            4.0078154,
+            -71.86072
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.709336,
+            1.709336,
+            1.709336
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "cca7c0f6370e1fda",
+      "components": {
+        "Name": {
+          "name": "Tree 15"
+        },
+        "Transform": {
+          "position": [
+            -55.8235,
+            1.4937079,
+            -12.488195
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5179353,
+            1.2242106,
+            0.5179353
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "ad2164a23a1fcde9",
+      "components": {
+        "Name": {
+          "name": "Tree 15 crown"
+        },
+        "Transform": {
+          "position": [
+            -55.8235,
+            3.4712791,
+            -12.488195
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.6367614,
+            2.3542514,
+            2.6367614
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "e681a5204c45840d",
+      "components": {
+        "Name": {
+          "name": "Tree 15 top"
+        },
+        "Transform": {
+          "position": [
+            -55.8235,
+            4.60132,
+            -12.488195
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.789231,
+            1.789231,
+            1.789231
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "7c5b25f1adb154f8",
+      "components": {
+        "Name": {
+          "name": "Tree 16"
+        },
+        "Transform": {
+          "position": [
+            47.30923,
+            -2.1056218,
+            8.927097
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.35434127,
+            0.83753383,
+            0.35434127
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "35e28fde7260151b",
+      "components": {
+        "Name": {
+          "name": "Tree 16 crown"
+        },
+        "Transform": {
+          "position": [
+            47.30923,
+            -0.75268245,
+            8.927097
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.8039191,
+            1.6106421,
+            1.8039191
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "48f9b94bde79475d",
+      "components": {
+        "Name": {
+          "name": "Tree 16 top"
+        },
+        "Transform": {
+          "position": [
+            47.30923,
+            0.020425797,
+            8.927097
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.224088,
+            1.224088,
+            1.224088
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "4ee60702c001d136",
+      "components": {
+        "Name": {
+          "name": "Tree 17"
+        },
+        "Transform": {
+          "position": [
+            -29.227509,
+            1.0679805,
+            -32.95224
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.36955243,
+            0.87348753,
+            0.36955243
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "73bac6dba51af304",
+      "components": {
+        "Name": {
+          "name": "Tree 17 crown"
+        },
+        "Transform": {
+          "position": [
+            -29.227509,
+            2.478999,
+            -32.95224
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.8813578,
+            1.6797838,
+            1.8813578
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "00e65b85699d36d2",
+      "components": {
+        "Name": {
+          "name": "Tree 17 top"
+        },
+        "Transform": {
+          "position": [
+            -29.227509,
+            3.285295,
+            -32.95224
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2766356,
+            1.2766356,
+            1.2766356
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "034d8be6252f90d2",
+      "components": {
+        "Name": {
+          "name": "Tree 18"
+        },
+        "Transform": {
+          "position": [
+            5.814196,
+            1.3964455,
+            -76.04904
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.65791214,
+            1.5550649,
+            0.65791214
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "eb819a9335165059",
+      "components": {
+        "Name": {
+          "name": "Tree 18 crown"
+        },
+        "Transform": {
+          "position": [
+            5.814196,
+            3.9084735,
+            -76.04904
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.3493707,
+            2.9905095,
+            3.3493707
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "4273964d917b75c7",
+      "components": {
+        "Name": {
+          "name": "Tree 18 top"
+        },
+        "Transform": {
+          "position": [
+            5.814196,
+            5.3439183,
+            -76.04904
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.2727873,
+            2.2727873,
+            2.2727873
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "bd8f075bc1748bc5",
+      "components": {
+        "Name": {
+          "name": "Tree 19"
+        },
+        "Transform": {
+          "position": [
+            -28.90093,
+            1.028926,
+            -32.486835
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.3966609,
+            0.93756205,
+            0.3966609
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "d8ec046f9bee8e75",
+      "components": {
+        "Name": {
+          "name": "Tree 19 crown"
+        },
+        "Transform": {
+          "position": [
+            -28.90093,
+            2.5434494,
+            -32.486835
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0193644,
+            1.803004,
+            2.0193644
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "d98e4b41350b7c2b",
+      "components": {
+        "Name": {
+          "name": "Tree 19 top"
+        },
+        "Transform": {
+          "position": [
+            -28.90093,
+            3.4088914,
+            -32.486835
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.370283,
+            1.370283,
+            1.370283
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "399f08100c4745a8",
+      "components": {
+        "Name": {
+          "name": "Tree 20"
+        },
+        "Transform": {
+          "position": [
+            -1.9677651,
+            0.9246192,
+            -31.689398
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.6136076,
+            1.4503452,
+            0.6136076
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "efa47ee208c7a969",
+      "components": {
+        "Name": {
+          "name": "Tree 20 crown"
+        },
+        "Transform": {
+          "position": [
+            -1.9677651,
+            3.2674847,
+            -31.689398
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.1238205,
+            2.7891254,
+            3.1238205
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "ba0ab5fbee8a8b28",
+      "components": {
+        "Name": {
+          "name": "Tree 20 top"
+        },
+        "Transform": {
+          "position": [
+            -1.9677651,
+            4.6062646,
+            -31.689398
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.1197352,
+            2.1197352,
+            2.1197352
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "d25d6d50ca8278ec",
+      "components": {
+        "Name": {
+          "name": "Tree 21"
+        },
+        "Transform": {
+          "position": [
+            35.077515,
+            -2.0050642,
+            10.628754
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4900558,
+            1.1583136,
+            0.4900558
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "283fd1bf7fd2a8d7",
+      "components": {
+        "Name": {
+          "name": "Tree 21 crown"
+        },
+        "Transform": {
+          "position": [
+            35.077515,
+            -0.13394213,
+            10.628754
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.4948294,
+            2.2275262,
+            2.4948294
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "b30161badf30da32",
+      "components": {
+        "Name": {
+          "name": "Tree 21 top"
+        },
+        "Transform": {
+          "position": [
+            35.077515,
+            0.93527055,
+            10.628754
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.69292,
+            1.69292,
+            1.69292
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "ef5b976fc9a3d444",
+      "components": {
+        "Name": {
+          "name": "Tree 22"
+        },
+        "Transform": {
+          "position": [
+            7.289272,
+            -0.83525354,
+            -36.811237
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4674951,
+            1.1049883,
+            0.4674951
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "864881f75eeedf2e",
+      "components": {
+        "Name": {
+          "name": "Tree 22 crown"
+        },
+        "Transform": {
+          "position": [
+            7.289272,
+            0.94972765,
+            -36.811237
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.379975,
+            2.1249776,
+            2.379975
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "1bff007d13c86ddc",
+      "components": {
+        "Name": {
+          "name": "Tree 22 top"
+        },
+        "Transform": {
+          "position": [
+            7.289272,
+            1.9697171,
+            -36.811237
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6149831,
+            1.6149831,
+            1.6149831
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "1d76d02741b8e11f",
+      "components": {
+        "Name": {
+          "name": "Tree 23"
+        },
+        "Transform": {
+          "position": [
+            -32.439903,
+            2.9437528,
+            11.758667
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.6740845,
+            1.5932904,
+            0.6740845
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "6c380f0a3ba9b3df",
+      "components": {
+        "Name": {
+          "name": "Tree 23 crown"
+        },
+        "Transform": {
+          "position": [
+            -32.439903,
+            5.51753,
+            11.758667
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.4317026,
+            3.0640202,
+            3.4317026
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "93b1d130527afd98",
+      "components": {
+        "Name": {
+          "name": "Tree 23 top"
+        },
+        "Transform": {
+          "position": [
+            -32.439903,
+            6.98826,
+            11.758667
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.3286555,
+            2.3286555,
+            2.3286555
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "d2f25a01a5f1beb4",
+      "components": {
+        "Name": {
+          "name": "Tree 24"
+        },
+        "Transform": {
+          "position": [
+            81.37054,
+            4.6510434,
+            -31.609673
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.39666373,
+            0.9375688,
+            0.39666373
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "f1f125c142084c7b",
+      "components": {
+        "Name": {
+          "name": "Tree 24 crown"
+        },
+        "Transform": {
+          "position": [
+            81.37054,
+            6.165578,
+            -31.609673
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.019379,
+            1.8030169,
+            2.019379
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "2f35508bb89e762b",
+      "components": {
+        "Name": {
+          "name": "Tree 24 top"
+        },
+        "Transform": {
+          "position": [
+            81.37054,
+            7.031026,
+            -31.609673
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.3702929,
+            1.3702929,
+            1.3702929
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "f5f05977eaa19b3e",
+      "components": {
+        "Name": {
+          "name": "Tree 25"
+        },
+        "Transform": {
+          "position": [
+            -28.855892,
+            1.298886,
+            -28.351776
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.37152287,
+            0.8781449,
+            0.37152287
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "dadd5e0880936482",
+      "components": {
+        "Name": {
+          "name": "Tree 25 crown"
+        },
+        "Transform": {
+          "position": [
+            -28.855892,
+            2.7174277,
+            -28.351776
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.891389,
+            1.6887403,
+            1.891389
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "ceccb2adbb5acb97",
+      "components": {
+        "Name": {
+          "name": "Tree 25 top"
+        },
+        "Transform": {
+          "position": [
+            -28.855892,
+            3.5280232,
+            -28.351776
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2834426,
+            1.2834426,
+            1.2834426
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "825aad93745c649a",
+      "components": {
+        "Name": {
+          "name": "Tree 26"
+        },
+        "Transform": {
+          "position": [
+            -11.993928,
+            0.9497251,
+            -30.08511
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.68959504,
+            1.6299517,
+            0.68959504
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "65eeb8a5a84e4cbe",
+      "components": {
+        "Name": {
+          "name": "Tree 26 crown"
+        },
+        "Transform": {
+          "position": [
+            -11.993928,
+            3.5827243,
+            -30.08511
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.5106654,
+            3.1345227,
+            3.5106654
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "f05841b94352375e",
+      "components": {
+        "Name": {
+          "name": "Tree 26 top"
+        },
+        "Transform": {
+          "position": [
+            -11.993928,
+            5.0872955,
+            -30.08511
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.3822372,
+            2.3822372,
+            2.3822372
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "6a3c2a751aae2f70",
+      "components": {
+        "Name": {
+          "name": "Tree 27"
+        },
+        "Transform": {
+          "position": [
+            -58.289932,
+            -0.3839997,
+            -58.133602
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.58807164,
+            1.3899875,
+            0.58807164
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "4c41c466daa44a53",
+      "components": {
+        "Name": {
+          "name": "Tree 27 crown"
+        },
+        "Transform": {
+          "position": [
+            -58.289932,
+            1.8613646,
+            -58.133602
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.9938192,
+            2.6730528,
+            2.9938192
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "af886f1cc4def8c2",
+      "components": {
+        "Name": {
+          "name": "Tree 27 top"
+        },
+        "Transform": {
+          "position": [
+            -58.289932,
+            3.1444302,
+            -58.133602
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0315201,
+            2.0315201,
+            2.0315201
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "1e6905de3f025b9e",
+      "components": {
+        "Name": {
+          "name": "Tree 28"
+        },
+        "Transform": {
+          "position": [
+            6.433702,
+            1.239517,
+            -75.86481
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.48695463,
+            1.1509836,
+            0.48695463
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "15fc429590fa4179",
+      "components": {
+        "Name": {
+          "name": "Tree 28 crown"
+        },
+        "Transform": {
+          "position": [
+            6.433702,
+            3.0987983,
+            -75.86481
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.4790416,
+            2.2134302,
+            2.4790416
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "e62fc66a41dafe81",
+      "components": {
+        "Name": {
+          "name": "Tree 28 top"
+        },
+        "Transform": {
+          "position": [
+            6.433702,
+            4.161245,
+            -75.86481
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6822069,
+            1.6822069,
+            1.6822069
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "001009b7e993dc7b",
+      "components": {
+        "Name": {
+          "name": "Tree 29"
+        },
+        "Transform": {
+          "position": [
+            -52.285748,
+            1.211228,
+            -11.32366
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.43333244,
+            1.0242403,
+            0.43333244
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "77022b2dffe46d20",
+      "components": {
+        "Name": {
+          "name": "Tree 29 crown"
+        },
+        "Transform": {
+          "position": [
+            -52.285748,
+            2.8657699,
+            -11.32366
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.2060559,
+            1.9696928,
+            2.2060559
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "0c225eea4b9260ca",
+      "components": {
+        "Name": {
+          "name": "Tree 29 top"
+        },
+        "Transform": {
+          "position": [
+            -52.285748,
+            3.8112226,
+            -11.32366
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.4969666,
+            1.4969666,
+            1.4969666
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "68bb0708e58291fb",
+      "components": {
+        "Name": {
+          "name": "Tree 30"
+        },
+        "Transform": {
+          "position": [
+            -15.118109,
+            4.1885185,
+            -45.28965
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.50809807,
+            1.200959,
+            0.50809807
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "ca7a201448ada917",
+      "components": {
+        "Name": {
+          "name": "Tree 30 crown"
+        },
+        "Transform": {
+          "position": [
+            -15.118109,
+            6.1285295,
+            -45.28965
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.586681,
+            2.3095365,
+            2.586681
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "180d7f789700f03d",
+      "components": {
+        "Name": {
+          "name": "Tree 30 top"
+        },
+        "Transform": {
+          "position": [
+            -15.118109,
+            7.2371073,
+            -45.28965
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.7552477,
+            1.7552477,
+            1.7552477
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "b77b068e8a0f9e2e",
+      "components": {
+        "Name": {
+          "name": "Tree 31"
+        },
+        "Transform": {
+          "position": [
+            -52.81392,
+            -0.10462189,
+            3.8227482
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4407688,
+            1.0418171,
+            0.4407688
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "1997adf5d0ce887f",
+      "components": {
+        "Name": {
+          "name": "Tree 31 crown"
+        },
+        "Transform": {
+          "position": [
+            -52.81392,
+            1.5783134,
+            3.8227482
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.243914,
+            2.0034945,
+            2.243914
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "7a4d582d7fb47fc0",
+      "components": {
+        "Name": {
+          "name": "Tree 31 top"
+        },
+        "Transform": {
+          "position": [
+            -52.81392,
+            2.539991,
+            3.8227482
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.5226558,
+            1.5226558,
+            1.5226558
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "345de8074f6bc98b",
+      "components": {
+        "Name": {
+          "name": "Tree 32"
+        },
+        "Transform": {
+          "position": [
+            62.734196,
+            7.9964,
+            -49.5206
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5235504,
+            1.2374827,
+            0.5235504
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "b0632df8546db593",
+      "components": {
+        "Name": {
+          "name": "Tree 32 crown"
+        },
+        "Transform": {
+          "position": [
+            62.734196,
+            9.995411,
+            -49.5206
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.6653473,
+            2.3797746,
+            2.6653473
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "8245657a11cb761b",
+      "components": {
+        "Name": {
+          "name": "Tree 32 top"
+        },
+        "Transform": {
+          "position": [
+            62.734196,
+            11.137703,
+            -49.5206
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.8086286,
+            1.8086286,
+            1.8086286
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "ae623c82d17bb035",
+      "components": {
+        "Name": {
+          "name": "Tree 33"
+        },
+        "Transform": {
+          "position": [
+            -33.65502,
+            1.658756,
+            -13.583168
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.47837886,
+            1.1307136,
+            0.47837886
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "1ad58c83d51f95d8",
+      "components": {
+        "Name": {
+          "name": "Tree 33 crown"
+        },
+        "Transform": {
+          "position": [
+            -33.65502,
+            3.4852934,
+            -13.583168
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.435383,
+            2.1744492,
+            2.435383
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "abcd823194e32841",
+      "components": {
+        "Name": {
+          "name": "Tree 33 top"
+        },
+        "Transform": {
+          "position": [
+            -33.65502,
+            4.5290294,
+            -13.583168
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6525815,
+            1.6525815,
+            1.6525815
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "a0b49205157c2e51",
+      "components": {
+        "Name": {
+          "name": "Tree 34"
+        },
+        "Transform": {
+          "position": [
+            6.296727,
+            -0.36138332,
+            -37.741867
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7257005,
+            1.715292,
+            0.7257005
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "be35826ae30ae84b",
+      "components": {
+        "Name": {
+          "name": "Tree 34 crown"
+        },
+        "Transform": {
+          "position": [
+            6.296727,
+            2.409473,
+            -37.741867
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.694475,
+            3.2986383,
+            3.694475
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "b2ad14999e5108d5",
+      "components": {
+        "Name": {
+          "name": "Tree 34 top"
+        },
+        "Transform": {
+          "position": [
+            6.296727,
+            3.9928198,
+            -37.741867
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.5069652,
+            2.5069652,
+            2.5069652
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "d85ffbae2aa1fcd5",
+      "components": {
+        "Name": {
+          "name": "Tree 35"
+        },
+        "Transform": {
+          "position": [
+            -43.586655,
+            0.16439384,
+            -29.592897
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.47282946,
+            1.1175969,
+            0.47282946
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "b279e52c968cd8fa",
+      "components": {
+        "Name": {
+          "name": "Tree 35 crown"
+        },
+        "Transform": {
+          "position": [
+            -43.586655,
+            1.9697428,
+            -29.592897
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.4071317,
+            2.1492248,
+            2.4071317
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "83e9f35b91e24711",
+      "components": {
+        "Name": {
+          "name": "Tree 35 top"
+        },
+        "Transform": {
+          "position": [
+            -43.586655,
+            3.0013707,
+            -29.592897
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6334108,
+            1.6334108,
+            1.6334108
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "7145f20400e4e826",
+      "components": {
+        "Name": {
+          "name": "Tree 36"
+        },
+        "Transform": {
+          "position": [
+            -30.00002,
+            4.398375,
+            40.638397
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.370197,
+            0.875011,
+            0.370197
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "339d8e468b2d0d9e",
+      "components": {
+        "Name": {
+          "name": "Tree 36 crown"
+        },
+        "Transform": {
+          "position": [
+            -30.00002,
+            5.8118544,
+            40.638397
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.8846393,
+            1.6827136,
+            1.8846393
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "778bb2bf3b78cd45",
+      "components": {
+        "Name": {
+          "name": "Tree 36 top"
+        },
+        "Transform": {
+          "position": [
+            -30.00002,
+            6.6195574,
+            40.638397
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.2788624,
+            1.2788624,
+            1.2788624
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "ebbe98bf125ddf5a",
+      "components": {
+        "Name": {
+          "name": "Tree 37"
+        },
+        "Transform": {
+          "position": [
+            -71.47567,
+            -3.3992162,
+            -42.407406
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4255464,
+            1.005837,
+            0.4255464
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "836bc4a2d97fb7eb",
+      "components": {
+        "Name": {
+          "name": "Tree 37 crown"
+        },
+        "Transform": {
+          "position": [
+            -71.47567,
+            -1.7744026,
+            -42.407406
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.166418,
+            1.9343019,
+            2.166418
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "4e721d3d300126ba",
+      "components": {
+        "Name": {
+          "name": "Tree 37 top"
+        },
+        "Transform": {
+          "position": [
+            -71.47567,
+            -0.8459377,
+            -42.407406
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.4700694,
+            1.4700694,
+            1.4700694
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "c0994568efda6794",
+      "components": {
+        "Name": {
+          "name": "Tree 38"
+        },
+        "Transform": {
+          "position": [
+            51.507103,
+            1.5418249,
+            -72.46666
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5212493,
+            1.2320437,
+            0.5212493
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "cb7efbca9d3bd463",
+      "components": {
+        "Name": {
+          "name": "Tree 38 crown"
+        },
+        "Transform": {
+          "position": [
+            51.507103,
+            3.5320497,
+            -72.46666
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.6536326,
+            2.369315,
+            2.6536326
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "55c03b1b4b5f2cf4",
+      "components": {
+        "Name": {
+          "name": "Tree 38 top"
+        },
+        "Transform": {
+          "position": [
+            51.507103,
+            4.6693206,
+            -72.46666
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.8006793,
+            1.8006793,
+            1.8006793
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "525c2ee4c70efa57",
+      "components": {
+        "Name": {
+          "name": "Tree 39"
+        },
+        "Transform": {
+          "position": [
+            -41.293423,
+            0.41505927,
+            -25.330868
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.48800075,
+            1.1534562,
+            0.48800075
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "c01604f9e2daad95",
+      "components": {
+        "Name": {
+          "name": "Tree 39 crown"
+        },
+        "Transform": {
+          "position": [
+            -41.293423,
+            2.2783349,
+            -25.330868
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.4843674,
+            2.2181852,
+            2.4843674
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "f14640490d81cf60",
+      "components": {
+        "Name": {
+          "name": "Tree 39 top"
+        },
+        "Transform": {
+          "position": [
+            -41.293423,
+            3.3430638,
+            -25.330868
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6858207,
+            1.6858207,
+            1.6858207
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "938e356584518dde",
+      "components": {
+        "Name": {
+          "name": "Tree 40"
+        },
+        "Transform": {
+          "position": [
+            -26.708565,
+            2.1473775,
+            -25.487814
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.68532574,
+            1.6198608,
+            0.68532574
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "8e2abb4c6b5c8b72",
+      "components": {
+        "Name": {
+          "name": "Tree 40 crown"
+        },
+        "Transform": {
+          "position": [
+            -26.708565,
+            4.7640758,
+            -25.487814
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.488931,
+            3.115117,
+            3.488931
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "e55e99a232b1566f",
+      "components": {
+        "Name": {
+          "name": "Tree 40 top"
+        },
+        "Transform": {
+          "position": [
+            -26.708565,
+            6.2593317,
+            -25.487814
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.3674889,
+            2.3674889,
+            2.3674889
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "a746ca63cb842f36",
+      "components": {
+        "Name": {
+          "name": "Tree 41"
+        },
+        "Transform": {
+          "position": [
+            -34.43354,
+            10.301559,
+            -53.33301
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5816372,
+            1.3747787,
+            0.5816372
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "80aebe47d5f5a59b",
+      "components": {
+        "Name": {
+          "name": "Tree 41 crown"
+        },
+        "Transform": {
+          "position": [
+            -34.43354,
+            12.522356,
+            -53.33301
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.961062,
+            2.6438055,
+            2.961062
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "07e31a4c6fccaf39",
+      "components": {
+        "Name": {
+          "name": "Tree 41 top"
+        },
+        "Transform": {
+          "position": [
+            -34.43354,
+            13.791382,
+            -53.33301
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.0092921,
+            2.0092921,
+            2.0092921
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "be5f3488c9cdea25",
+      "components": {
+        "Name": {
+          "name": "Tree 42"
+        },
+        "Transform": {
+          "position": [
+            -17.577007,
+            0.9417131,
+            -35.053806
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.43561402,
+            1.029633,
+            0.43561402
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "4a13722936e250a3",
+      "components": {
+        "Name": {
+          "name": "Tree 42 crown"
+        },
+        "Transform": {
+          "position": [
+            -17.577007,
+            2.6049666,
+            -35.053806
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.2176712,
+            1.9800637,
+            2.2176712
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "296cd4d619bb5cf7",
+      "components": {
+        "Name": {
+          "name": "Tree 42 top"
+        },
+        "Transform": {
+          "position": [
+            -17.577007,
+            3.5553973,
+            -35.053806
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.5048484,
+            1.5048484,
+            1.5048484
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "6f9a39ca17d1e7a2",
+      "components": {
+        "Name": {
+          "name": "Tree 43"
+        },
+        "Transform": {
+          "position": [
+            -32.103607,
+            2.6202326,
+            9.226147
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5743497,
+            1.3575538,
+            0.5743497
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "5d84134a80f051ae",
+      "components": {
+        "Name": {
+          "name": "Tree 43 crown"
+        },
+        "Transform": {
+          "position": [
+            -32.103607,
+            4.8132043,
+            9.226147
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.923962,
+            2.6106806,
+            2.923962
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "2ff765a0049da7f9",
+      "components": {
+        "Name": {
+          "name": "Tree 43 top"
+        },
+        "Transform": {
+          "position": [
+            -32.103607,
+            6.066331,
+            9.226147
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.9841172,
+            1.9841172,
+            1.9841172
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "cfb0699267a46bb0",
+      "components": {
+        "Name": {
+          "name": "Tree 44"
+        },
+        "Transform": {
+          "position": [
+            -61.672543,
+            0.7752935,
+            -6.1132755
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4296314,
+            1.0154924,
+            0.4296314
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "8b2054073ceb52dc",
+      "components": {
+        "Name": {
+          "name": "Tree 44 crown"
+        },
+        "Transform": {
+          "position": [
+            -61.672543,
+            2.4157043,
+            -6.1132755
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.1872144,
+            1.95287,
+            2.1872144
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "d70f01a24c60e365",
+      "components": {
+        "Name": {
+          "name": "Tree 44 top"
+        },
+        "Transform": {
+          "position": [
+            -61.672543,
+            3.353082,
+            -6.1132755
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.4841812,
+            1.4841812,
+            1.4841812
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "e02fee3e7eb05536",
+      "components": {
+        "Name": {
+          "name": "Tree 45"
+        },
+        "Transform": {
+          "position": [
+            6.3639464,
+            1.209871,
+            -25.180454
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.6747076,
+            1.5947634,
+            0.6747076
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "e8b0c2121a33adfb",
+      "components": {
+        "Name": {
+          "name": "Tree 45 crown"
+        },
+        "Transform": {
+          "position": [
+            6.3639464,
+            3.7860274,
+            -25.180454
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.434875,
+            3.0668526,
+            3.434875
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "20712eb306986b46",
+      "components": {
+        "Name": {
+          "name": "Tree 45 top"
+        },
+        "Transform": {
+          "position": [
+            6.3639464,
+            5.2581167,
+            -25.180454
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.330808,
+            2.330808,
+            2.330808
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "79d679c249306f49",
+      "components": {
+        "Name": {
+          "name": "Tree 46"
+        },
+        "Transform": {
+          "position": [
+            64.1084,
+            2.7138875,
+            -13.929718
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.4676992,
+            1.1054708,
+            0.4676992
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "81f2923932880ea0acb27abc0a562941",
+          "material": "dfabeb61f41fafe41c25a39fbcd4ec3f",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "Collider": {
+          "half_height": 0.5,
+          "local_offset": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "local_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 0.5,
+          "shape": "capsule"
+        }
+      }
+    },
+    {
+      "uuid": "9db10d15ec0579a5",
+      "components": {
+        "Name": {
+          "name": "Tree 46 crown"
+        },
+        "Transform": {
+          "position": [
+            64.1084,
+            4.499648,
+            -13.929718
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.381014,
+            2.1259055,
+            2.381014
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "uuid": "17ef3c4ef0a6e02b",
+      "components": {
+        "Name": {
+          "name": "Tree 46 top"
+        },
+        "Transform": {
+          "position": [
+            64.1084,
+            5.5200825,
+            -13.929718
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.6156881,
+            1.6156881,
+            1.6156881
+          ]
+        },
+        "Visibility": {
+          "visible": true
+        },
+        "MeshRenderer": {
+          "mesh": "8b42637f251c7ff8f22c6778a6c6d083",
+          "material": "ffb44cb1e32a861ef2fa73d8f2b9d847",
+          "cast_shadows": true,
+          "local_bounds": {
+            "min": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

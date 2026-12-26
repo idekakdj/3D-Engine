@@ -17,6 +17,9 @@ struct BuiltShape {
 // Builds the body shape for `collider` with the entity's world `scale` baked in.
 [[nodiscard]] BuiltShape build_collider_shape(const ColliderComponent& collider, const Vec3& scale);
 
+// Height field (heights in metres; the shape's origin is the entity origin).
+[[nodiscard]] BuiltShape build_height_field_shape(const HeightFieldColliderComponent& field);
+
 // Upright capsule whose bottom touches the local origin (character "feet" convention).
 [[nodiscard]] JPH::RefConst<JPH::Shape> build_character_shape(f32 half_height, f32 radius);
 

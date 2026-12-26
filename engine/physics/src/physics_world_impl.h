@@ -123,6 +123,7 @@ struct PhysicsWorld::Impl {
     void create_pending();
     void create_body(Entity e, std::vector<JPH::BodyID>& activate,
                      std::vector<JPH::BodyID>& dont_activate);
+    void create_height_field(Entity e, std::vector<JPH::BodyID>& dont_activate);
     void create_character(Entity e);
 
     // ---- constraints ----
