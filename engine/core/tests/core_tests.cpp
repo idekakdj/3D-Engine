@@ -533,3 +533,19 @@ TEST_CASE("profiler: smoothing keeps order, decays missing zones and formats as 
     for (u32 i = 0; i <= prof::ProfileSmoother::kForgetAfter; ++i) s.add(a, 0.5);
     CHECK(s.rows().size() == 2);
 }
+
+TEST_CASE("Input: a cursor capture / release never produces a delta jump") {
+    detail::input_reset();
+    detail::input_on_cursor(100.0, 100.0);
+    detail::input_on_cursor(110.0, 100.0);
+    detail::input_begin_resync(); // the mode changes: this frame's motion is dropped
+    CHECK(Input::state().cursor_delta == Vec2(0.0f));
+    Input::begin_frame();
+    detail::input_on_cursor(900.0, 500.0); // stale or warped positions
+    CHECK(Input::state().cursor_delta == Vec2(0.0f));
+    detail::input_end_resync(640.0, 360.0);
+    Input::begin_frame();
+    detail::input_on_cursor(643.0, 358.0);
+    CHECK(Input::state().cursor_delta == Vec2(3.0f, -2.0f));
+    detail::input_reset();
+}

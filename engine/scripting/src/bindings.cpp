@@ -1070,6 +1070,17 @@ void register_input(Impl& host) {
         const InputState* in = impl_of(s).input;
         return in != nullptr ? in->cursor_delta : Vec2(0.0f);
     });
+    input.set_function("set_mouse_captured", [](sol::this_state s, bool captured) {
+        auto& vm = impl_of(s);
+        vm.capture_wanted = captured;
+        if (vm.set_capture) {
+            vm.set_capture(captured);
+        }
+    });
+    input.set_function("mouse_captured", [](sol::this_state s) {
+        auto& vm = impl_of(s);
+        return vm.get_capture ? vm.get_capture() : vm.capture_wanted;
+    });
     input.set_function("scroll", [](sol::this_state s) {
         const InputState* in = impl_of(s).input;
         return in != nullptr ? in->scroll : Vec2(0.0f);

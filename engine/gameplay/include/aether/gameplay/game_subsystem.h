@@ -13,6 +13,7 @@
 #include "aether/core/math.h"
 #include "aether/core/subsystem.h"
 #include "aether/core/types.h"
+#include "aether/gameplay/mouse_capture.h"
 
 #include <filesystem>
 #include <functional>
@@ -65,6 +66,19 @@ public:
     // instead of the file. end_session() forgets queued requests, UI and time scale.
     void begin_session(const std::filesystem::path& scene, std::string snapshot);
     void end_session();
+
+    // ---- mouse capture (see mouse_capture.h) --------------------------------------------------------
+    [[nodiscard]] MouseCapture& mouse_capture() noexcept;
+    // Puts the window's cursor mode in line with mouse_capture(). Call after changing it.
+    void apply_mouse_capture();
+    // input.set_mouse_captured: request + apply.
+    void               request_mouse_capture(bool captured);
+    [[nodiscard]] bool mouse_captured() const; // the window has the mouse right now
+    // Start of a frame (the Application calls it): focus, re-capture click, and a release when a
+    // script failed since the last call (`script_errors`: the VM's running count).
+    void update_mouse_capture(u64 script_errors);
+    // The state at that point, before this frame's scripts ran (the player's Esc handling).
+    [[nodiscard]] bool mouse_was_captured() const noexcept;
 
     // ---- UI -----------------------------------------------------------------------------------------
     [[nodiscard]] GameUi& ui() noexcept;

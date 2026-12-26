@@ -329,6 +329,13 @@ void EditorApp::handle_shortcuts() {
     }
     const bool ctrl    = io.KeyCtrl;
     const bool editing = play_state_ == PlayState::Edit;
+    // The game has the mouse: its keys are not editor shortcuts, except Stop.
+    if (window().cursor_mode() == CursorMode::Captured) {
+        if (ctrl && ImGui::IsKeyPressed(ImGuiKey_P, false)) {
+            editing ? play() : stop();
+        }
+        return;
+    }
     // The visual script window has its own Ctrl+Z / C / V / D, Del and F; only play/stop is shared.
     if (show_graph_ && graph_editor_ && graph_editor_->has_focus()) {
         if (ctrl && ImGui::IsKeyPressed(ImGuiKey_P, false)) {

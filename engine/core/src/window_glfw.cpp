@@ -69,6 +69,7 @@ struct Window::Impl {
     u32                           fb_height = 0;
     std::function<void(u32, u32)> resize_callback;
     Span<const char* const>       instance_extensions;
+    CursorMode                    cursor_mode = CursorMode::Normal;
 
     static Impl* from(GLFWwindow* w) { return static_cast<Impl*>(glfwGetWindowUserPointer(w)); }
 
@@ -164,6 +165,12 @@ std::unique_ptr<Window> Window::create(const WindowDesc& desc) {
 void Window::poll_events() {
     Input::begin_frame(); // advance edges BEFORE this frame's events arrive
     glfwPollEvents();
+    if (detail::input_resyncing()) {
+        double x = 0.0;
+        double y = 0.0;
+        glfwGetCursorPos(impl_->window, &x, &y);
+        detail::input_end_resync(x, y);
+    }
     impl_->refresh_framebuffer_size();
 }
 
@@ -215,6 +222,33 @@ void Window::set_resize_callback(std::function<void(u32, u32)> cb) {
 
 void* Window::glfw_handle() const {
     return impl_->window;
+}
+
+void Window::set_cursor_mode(CursorMode mode) {
+    if (mode == impl_->cursor_mode) {
+        return;
+    }
+    const bool raw = glfwRawMouseMotionSupported() == GLFW_TRUE;
+    if (raw && impl_->cursor_mode == CursorMode::Captured) {
+        glfwSetInputMode(impl_->window, GLFW_RAW_MOUSE_MOTION, GLFW_FALSE);
+    }
+    const int value = mode == CursorMode::Captured ? GLFW_CURSOR_DISABLED
+                      : mode == CursorMode::Hidden ? GLFW_CURSOR_HIDDEN
+                                                   : GLFW_CURSOR_NORMAL;
+    glfwSetInputMode(impl_->window, GLFW_CURSOR, value);
+    if (raw && mode == CursorMode::Captured) {
+        glfwSetInputMode(impl_->window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+    }
+    impl_->cursor_mode = mode;
+    detail::input_begin_resync();
+}
+
+CursorMode Window::cursor_mode() const {
+    return impl_->cursor_mode;
+}
+
+bool Window::focused() const {
+    return glfwGetWindowAttrib(impl_->window, GLFW_FOCUSED) != 0;
 }
 
 } // namespace aether

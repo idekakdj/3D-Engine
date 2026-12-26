@@ -30,6 +30,7 @@
 #include "aether/scripting/components.h"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -91,6 +92,10 @@ public:
     void fixed_update(f32 fixed_dt);
     // Input snapshot read by the `input` API (null => no input). Must outlive its use.
     void set_input(const InputState* input) noexcept;
+
+    // Host side of input.set_mouse_captured / input.mouse_captured. Without hooks (tests, tools)
+    // the VM only remembers the value.
+    void set_mouse_capture_hooks(std::function<void(bool)> set, std::function<bool()> get);
 
     // ---- instances ---------------------------------------------------------------------------
     // Creates (or re-creates, if the script changed) the instance for `entity`'s

@@ -8,6 +8,7 @@
 #include "aether/scripting/components.h"
 #include "aether/scripting/script_vm.h"
 
+#include <functional>
 #include <sol/sol.hpp>
 
 #include <filesystem>
@@ -207,6 +208,9 @@ struct ScriptVM::Impl {
     std::filesystem::path root;
     TimeState             time;
     const InputState*     input = nullptr;
+    std::function<void(bool)> set_capture; // input.set_mouse_captured (empty: only remembered)
+    std::function<bool()>     get_capture;
+    bool                      capture_wanted = false;
     AllocState            alloc;
     sol::state            lua;
 

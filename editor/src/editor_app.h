@@ -235,6 +235,7 @@ private:
     void ensure_viewport_target(UVec2 size);
     void retire_viewport_targets(bool all);
     void update_editor_camera(f32 dt);
+    void update_mouse_capture();
     void apply_camera_override();
     void restore_snapshot(const std::string& snapshot);
     // History wrappers: edits made while playing are not recorded (they vanish on Stop).

@@ -394,6 +394,15 @@ int Application::run() {
         std::optional<profile::ScopedTimer> phase;
         phase.emplace("events");
         s.window->poll_events();
+        if (s.game_sys != nullptr) {
+            u64 script_errors = 0;
+#if AE_WITH_SCRIPTING
+            if (s.scripting_sys != nullptr && s.scripting_sys->vm() != nullptr) {
+                script_errors = s.scripting_sys->vm()->error_count();
+            }
+#endif
+            s.game_sys->update_mouse_capture(script_errors);
+        }
         if (s.window->should_close()) {
             break;
         }

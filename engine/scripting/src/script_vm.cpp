@@ -1387,6 +1387,10 @@ void ScriptVM::fixed_update(f32 fixed_dt) {
 }
 
 void ScriptVM::set_input(const InputState* input) noexcept { impl_->input = input; }
+void ScriptVM::set_mouse_capture_hooks(std::function<void(bool)> set, std::function<bool()> get) {
+    impl_->set_capture = std::move(set);
+    impl_->get_capture = std::move(get);
+}
 
 Result<void> ScriptVM::attach(Entity entity) {
     return guarded(*impl_, "attach", vm_disabled(), [&]() -> Result<void> {

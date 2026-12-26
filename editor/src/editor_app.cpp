@@ -104,6 +104,7 @@ Result<void> EditorApp::on_init() {
     if (auto* game = find_subsystem<gameplay::GameSubsystem>()) {
         // The game UI is drawn inside the Viewport only (draw_viewport), and game.quit() stops Play.
         game->set_overlay_enabled(false);
+        game->mouse_capture().set_manual(true); // only a click in the Viewport captures
         game->set_quit_handler([this] { stop(); });
         if (!options_.project_name.empty()) {
             game->set_name(options_.project_name);
@@ -169,6 +170,7 @@ void EditorApp::on_update(const FrameTime& time) {
     if (!options_.export_dir.empty()) {
         export_from_command_line();
     }
+    update_mouse_capture();
     update_editor_camera(std::min(time.unscaled_delta, 0.1f));
     apply_camera_override();
     retire_viewport_targets(false);
@@ -472,9 +474,29 @@ std::optional<PickHit> EditorApp::pick(const Vec2& uv) {
     return hit;
 }
 
+// Mouse capture in Play: a click in the Viewport hands the mouse to the game, Esc takes it back.
+void EditorApp::update_mouse_capture() {
+    auto* game = find_subsystem<gameplay::GameSubsystem>();
+    if (game == nullptr) {
+        return;
+    }
+    gameplay::MouseCapture& capture = game->mouse_capture();
+    if (play_state_ != PlayState::Playing || Input::state().key_pressed(Key::Escape)) {
+        capture.disengage();
+    }
+    game->apply_mouse_capture();
+    // While captured, the invisible cursor must not hover or click the editor.
+    ImGuiIO& io = ImGui::GetIO();
+    if (game->mouse_captured()) {
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+    } else {
+        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+    }
+}
+
 void EditorApp::update_editor_camera(f32 dt) {
     const InputState raw = Input::state();
-    const bool       rmb = raw.mouse_down(MouseButton::Right);
+    const bool       rmb = raw.mouse_down(MouseButton::Right) && window().cursor_mode() != CursorMode::Captured;
     looking_             = rmb && (looking_ || viewport_hovered_);
     if (looking_) {
         camera_input_.update(raw);
@@ -912,7 +934,7 @@ void EditorApp::stop() {
     set_effects_frozen(false);
     play_state_ = PlayState::Edit;
     if (auto* game = find_subsystem<gameplay::GameSubsystem>()) {
-        game->end_session();
+        game->end_session(); // also releases the mouse
     }
     restore_snapshot(play_snapshot_);
     play_snapshot_.clear();
