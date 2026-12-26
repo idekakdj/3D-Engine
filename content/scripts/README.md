@@ -150,6 +150,20 @@ entity raises an error. The only exceptions are `valid()` and `id()`.
 
 Engine modules can add more tables, for example `physics`. See `lua_integration.h`.
 
+**Collisions and triggers** arrive as the events `physics.contact_begin` and
+`physics.contact_end`, with `{ a, b, point, normal, speed, trigger }` (in a trigger event `a` is
+the sensor). Every script hears every pair, so compare `a` and `b` with `self.entity`. Character
+controllers raise them too, including for the floor they stand on.
+
+```lua
+function M.on_start(self)
+    events.subscribe("physics.contact_begin", function(p)
+        local other = p.a == self.entity and p.b or p.b == self.entity and p.a
+        if other and p.trigger then log.info("entered by or into " .. tostring(other)) end
+    end)
+end
+```
+
 ## Terrain
 
 World coordinates; both return `nil` where no terrain covers (x, z). With several terrains the

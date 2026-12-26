@@ -382,6 +382,133 @@ TEST_CASE("physics: character controller stands, climbs a step, is blocked by a 
     CHECK(jolt_assert_failure_count() == 0);
 }
 
+namespace {
+
+usize count_events(const std::vector<ContactEvent>& events, ContactEventType type, Entity a, Entity b) {
+    return static_cast<usize>(std::count_if(events.begin(), events.end(), [&](const ContactEvent& ev) {
+        return ev.type == type && ((ev.a == a && ev.b == b) || (ev.a == b && ev.b == a));
+    }));
+}
+
+Entity make_character(World& w, const Vec3& position) {
+    const Entity e = w.create("Character");
+    w.get<TransformComponent>(e).local.position = position;
+    w.add<CharacterControllerComponent>(e, CharacterControllerComponent{});
+    return e;
+}
+
+void collect(PhysicsWorld& pw, std::vector<ContactEvent>& events, int steps) {
+    for (int i = 0; i < steps; ++i) {
+        pw.step(kDt);
+        pw.drain_contact_events(events);
+    }
+}
+
+} // namespace
+
+TEST_CASE("physics: a character raises contact events for the ground, once, and on destruction") {
+    World        w;
+    PhysicsWorld pw(w);
+    const Entity ground = make_ground(w, 0.0f);
+    const Entity player = make_character(w, Vec3(0.0f, 1.0f, 0.0f));
+
+    std::vector<ContactEvent> events;
+    collect(pw, events, 90);
+    REQUIRE(count_events(events, ContactEventType::Begin, ground, player) == 1);
+    const auto begin = std::find_if(events.begin(), events.end(), [](const ContactEvent& ev) {
+        return ev.type == ContactEventType::Begin;
+    });
+    CHECK_FALSE(begin->is_trigger);
+    CHECK(begin->approach_speed > 1.0f); // it fell a metre
+    CHECK((begin->a == ground ? begin->normal.y : -begin->normal.y) > 0.9f);
+
+    // Standing and walking keep the one contact: no new Begin, no End.
+    w.get<CharacterControllerComponent>(player).desired_velocity = Vec3(2.0f, 0.0f, 0.0f);
+    events.clear();
+    collect(pw, events, 90);
+    CHECK(count_events(events, ContactEventType::Begin, ground, player) == 0);
+    CHECK(count_events(events, ContactEventType::End, ground, player) == 0);
+    CHECK(count_events(events, ContactEventType::Persist, ground, player) == 90);
+
+    // A jump ends it, landing begins it again.
+    w.get<CharacterControllerComponent>(player).jump_requested = true;
+    events.clear();
+    collect(pw, events, 90);
+    CHECK(count_events(events, ContactEventType::End, ground, player) == 1);
+    CHECK(count_events(events, ContactEventType::Begin, ground, player) == 1);
+
+    events.clear();
+    w.destroy(player);
+    collect(pw, events, 1);
+    CHECK(count_events(events, ContactEventType::End, ground, player) == 1);
+}
+
+TEST_CASE("physics: a character enters and leaves triggers") {
+    World        w;
+    PhysicsWorld pw(w);
+    make_ground(w, 0.0f);
+    RigidBodyComponent trigger;
+    trigger.motion_type = MotionType::Static;
+    trigger.is_sensor = true;
+    const Entity zone = make_body(w, Vec3(3.0f, 1.0f, 0.0f), ColliderComponent::box(Vec3(0.5f, 1.0f, 2.0f)), trigger);
+    const Entity player = make_character(w, Vec3(0.0f, 0.0f, 0.0f));
+
+    std::vector<ContactEvent> events;
+    collect(pw, events, 10);
+    CHECK(count_events(events, ContactEventType::Begin, zone, player) == 0);
+
+    w.get<CharacterControllerComponent>(player).desired_velocity = Vec3(3.0f, 0.0f, 0.0f);
+    collect(pw, events, 180); // 9 m: through the zone and well past it
+    CHECK(position_of(w, player).x > 7.0f); // not blocked by the sensor
+    CHECK(count_events(events, ContactEventType::Begin, zone, player) == 1);
+    CHECK(count_events(events, ContactEventType::End, zone, player) == 1);
+    for (const ContactEvent& ev : events) {
+        if (ev.a == zone || ev.b == zone) {
+            CHECK(ev.is_trigger);
+            CHECK(ev.a == zone); // the sensor is `a`
+            CHECK(ev.b == player);
+        }
+    }
+
+    // Standing still inside keeps it open (the player is teleported back in).
+    w.get<CharacterControllerComponent>(player).desired_velocity = Vec3(0.0f);
+    w.get<TransformComponent>(player).local.position = Vec3(3.0f, 0.0f, 0.0f);
+    events.clear();
+    collect(pw, events, 200);
+    CHECK(count_events(events, ContactEventType::Begin, zone, player) == 1);
+    CHECK(count_events(events, ContactEventType::End, zone, player) == 0);
+}
+
+TEST_CASE("physics: a character touching a dynamic body and another character") {
+    World        w;
+    PhysicsWorld pw(w);
+    make_ground(w, 0.0f);
+    const Entity crate = make_body(w, Vec3(2.0f, 0.5f, 0.0f), ColliderComponent::box(Vec3(0.5f)));
+    const Entity player = make_character(w, Vec3(0.0f, 0.0f, 0.0f));
+    const Entity other = make_character(w, Vec3(0.0f, 0.0f, 3.0f));
+
+    std::vector<ContactEvent> events;
+    collect(pw, events, 30); // the crate falls asleep later: the character's touch must not care
+    w.get<CharacterControllerComponent>(player).desired_velocity = Vec3(1.0f, 0.0f, 0.0f);
+    collect(pw, events, 180);
+    CHECK(count_events(events, ContactEventType::Begin, crate, player) == 1);
+    CHECK(count_events(events, ContactEventType::End, crate, player) == 0);
+
+    w.get<CharacterControllerComponent>(player).desired_velocity = Vec3(-3.0f, 0.0f, 0.0f);
+    events.clear();
+    collect(pw, events, 90);
+    CHECK(count_events(events, ContactEventType::End, crate, player) == 1);
+
+    // Into the other character: one Begin for the pair, although both of them see it.
+    w.get<CharacterControllerComponent>(player).desired_velocity = Vec3(0.0f);
+    w.get<TransformComponent>(player).local.position = Vec3(0.0f, 0.0f, 2.4f);
+    events.clear();
+    collect(pw, events, 30);
+    CHECK(count_events(events, ContactEventType::Begin, other, player) == 1);
+    CHECK(count_events(events, ContactEventType::Persist, other, player) <= 30);
+    CHECK(count_events(events, ContactEventType::End, other, player) == 0);
+}
+
 TEST_CASE("physics: character jumps") {
     World        w;
     PhysicsWorld pw(w);

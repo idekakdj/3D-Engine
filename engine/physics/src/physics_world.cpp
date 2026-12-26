@@ -853,6 +853,7 @@ void PhysicsWorld::Impl::update_characters(f32 dt) {
 
         rec.allow_sliding = wants_move || jumped || !ch.IsSupported();
         ch.SetLinearVelocity(new_velocity);
+        rec.approach_velocity = to_ae(new_velocity);
 
         JPH::CharacterVirtual::ExtendedUpdateSettings update;
         update.mStickToFloorStepDown = JPH::Vec3(0.0f, -std::max(cc->stick_to_floor_distance, 0.0f), 0.0f);
@@ -860,6 +861,91 @@ void PhysicsWorld::Impl::update_characters(f32 dt) {
         ch.ExtendedUpdate(dt, gravity, update, bp_filter, layer_filter, body_filter, shape_filter,
                           *temp_allocator);
     }
+}
+
+void PhysicsWorld::Impl::record_character_contacts(std::vector<RawContact>& raw) {
+    // Jolt's CharacterVirtual is not a body and raises no listener events, so ask what each
+    // capsule touches. Solids are held at the character padding (a little above the surface):
+    // contact begins within kTouch and ends beyond kRelease (no flicker over steps and seams).
+    // Sensors need a real overlap.
+    constexpr f32 kTouch = 0.05f;
+    constexpr f32 kRelease = 0.1f;
+
+    std::map<u64, RawContact>    now;
+    const JPH::BodyInterface&    bi = system->GetBodyInterfaceNoLock(); // no step running
+    const JPH::BodyLockInterface& locks = system->GetBodyLockInterfaceNoLock();
+    for (auto [e, rec] : characters_.each()) {
+        const auto* cc = reg.try_get<CharacterControllerComponent>(e);
+        if (cc == nullptr)
+            continue;
+        const JPH::CharacterVirtual& ch = *rec.character;
+        const JPH::BodyID            own = ch.GetInnerBodyID();
+        if (own.IsInvalid())
+            continue;
+        const JPH::ObjectLayer layer = make_object_layer(clamp_layer(cc->collision_layer, e), true);
+        JPH::CollideShapeSettings query;
+        query.mMaxSeparationDistance = kRelease;
+        JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+        const JPH::RMat44                  transform = ch.GetCenterOfMassTransform();
+        const JPH::IgnoreSingleBodyFilter  not_self(own);
+        system->GetNarrowPhaseQuery().CollideShape(
+            ch.GetShape(), JPH::Vec3::sOne(), transform, query, transform.GetTranslation(),
+            collector, system->GetDefaultBroadPhaseLayerFilter(layer),
+            system->GetDefaultLayerFilter(layer), not_self);
+
+        for (const JPH::CollideShapeResult& hit : collector.mHits) {
+            const JPH::BodyLockRead lock(locks, hit.mBodyID2);
+            if (!lock.Succeeded())
+                continue;
+            const JPH::Body& other = lock.GetBody();
+            const u32        a = own.GetIndexAndSequenceNumber();
+            const u32        b = hit.mBodyID2.GetIndexAndSequenceNumber();
+            const u64        key = (static_cast<u64>(std::min(a, b)) << 32) | std::max(a, b);
+            const f32        separation = -hit.mPenetrationDepth;
+            const f32        limit = other.IsSensor() ? 0.0f
+                                     : character_touches.contains(key) ? kRelease
+                                                                       : kTouch;
+            if (separation > limit)
+                continue;
+            const auto found = now.find(key);
+            if (found != now.end() && found->second.depth >= hit.mPenetrationDepth)
+                continue; // keep the deepest of a body's sub-shapes
+
+            RawContact rc;
+            rc.kind = character_touches.contains(key) ? RawContact::Kind::Persisted
+                                                      : RawContact::Kind::Added;
+            rc.character = true;
+            rc.sensor2 = other.IsSensor();
+            rc.body1 = a;
+            rc.body2 = b;
+            rc.user1 = bi.GetUserData(own);
+            rc.user2 = other.GetUserData();
+            const JPH::RVec3 point = transform.GetTranslation() + hit.mContactPointOn2;
+            const JPH::Vec3  normal = hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
+            rc.point = to_ae(point);
+            rc.normal = to_ae(normal);
+            rc.depth = hit.mPenetrationDepth;
+            rc.approach_speed =
+                (to_jolt(rec.approach_velocity) - other.GetPointVelocity(point)).Dot(normal);
+            now.insert_or_assign(key, rc);
+        }
+    }
+
+    // Touches come before Jolt's records and partings after them, so a pair that changes hands
+    // between the two within one step neither ends nor begins again.
+    std::vector<RawContact> touches;
+    touches.reserve(now.size());
+    for (const auto& [key, rc] : now)
+        touches.push_back(rc);
+    raw.insert(raw.begin(), touches.begin(), touches.end());
+    for (const auto& [key, rc] : character_touches) {
+        if (!now.contains(key)) {
+            RawContact gone = rc;
+            gone.kind = RawContact::Kind::Removed;
+            raw.push_back(gone);
+        }
+    }
+    character_touches = std::move(now);
 }
 
 void PhysicsWorld::Impl::pull_results() {
@@ -986,6 +1072,7 @@ void PhysicsWorld::step(f32 dt) {
 
     d.pull_results();
     d.recorder.take(d.raw_contacts);
+    d.record_character_contacts(d.raw_contacts);
     d.tracker.process(d.raw_contacts, d.step_count, d.settings.emit_persist_events, d.events,
                       d.settings.max_buffered_events, d.debug_contacts);
 }

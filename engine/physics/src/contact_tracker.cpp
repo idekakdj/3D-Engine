@@ -158,9 +158,11 @@ void ContactTracker::process(std::vector<RawContact>& raw, u64 step, bool emit_p
                 pair.sensor_a = rc.sensor1;
                 pair.sensor_b = rc.sensor2;
             }
-            const bool was_touching = !pair.sub_pairs.empty();
-            if (std::find(pair.sub_pairs.begin(), pair.sub_pairs.end(), sub_key) ==
-                pair.sub_pairs.end())
+            const bool was_touching = pair.touching();
+            if (rc.character)
+                pair.character = true;
+            else if (std::find(pair.sub_pairs.begin(), pair.sub_pairs.end(), sub_key) ==
+                     pair.sub_pairs.end())
                 pair.sub_pairs.push_back(sub_key);
 
             if (!was_touching) {
@@ -177,10 +179,13 @@ void ContactTracker::process(std::vector<RawContact>& raw, u64 step, bool emit_p
             if (it == pairs_.end())
                 break;
             PairState& pair = it->second;
-            auto sub = std::find(pair.sub_pairs.begin(), pair.sub_pairs.end(), sub_key);
-            if (sub != pair.sub_pairs.end())
+            if (rc.character) {
+                pair.character = false;
+            } else if (auto sub = std::find(pair.sub_pairs.begin(), pair.sub_pairs.end(), sub_key);
+                       sub != pair.sub_pairs.end()) {
                 pair.sub_pairs.erase(sub);
-            if (pair.sub_pairs.empty()) {
+            }
+            if (!pair.touching()) {
                 emit(events, max_events, ContactEventType::End, pair, nullptr);
                 pairs_.erase(it);
             }
