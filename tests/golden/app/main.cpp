@@ -236,6 +236,7 @@ struct GoldenCase {
     bool                                    needs_shadows = false;
     std::function<void(CaseContext&)>       build;
     f32                                     effects_step = 0.0f; // particle seconds per frame
+    u32                                     channel_tolerance = golden::CompareOptions{}.channel_tolerance;
 };
 
 void flat_environment(CaseContext& c, Vec3 ambient = Vec3(0.02f)) {
@@ -441,7 +442,8 @@ const std::vector<GoldenCase>& cases() {
               c.b.camera(Vec3(0.0f, 0.0f, 4.0f), 0.0f, 0.0f);
           } },
         { "terrain", "terrain layers blended per pixel, seen from head height (ADR-0024)", false,
-          [](CaseContext& c) { terrain_closeup(c.b); } },
+          [](CaseContext& c) { terrain_closeup(c.b); }, 0.0f,
+          10 }, // fine grain everywhere: Mesa 26.2 filters it up to 10 / 255 away from 25.2
         { "post_exposure", "auto exposure brightens a dimly lit stage (ADR-0024)", false,
           [](CaseContext& c) {
               post_stage(c).auto_exposure = true;
@@ -629,7 +631,9 @@ private:
             save_outputs(actual, nullptr);
             return kExitSkip;
         }
-        const golden::CompareResult r = golden::compare_images(actual, *reference);
+        golden::CompareOptions options;
+        options.channel_tolerance = case_.channel_tolerance;
+        const golden::CompareResult r = golden::compare_images(actual, *reference, options);
         if (r.passed) {
             AE_LOG_INFO("Golden", "{}: {}", case_.name, r.summary);
             return 0;
