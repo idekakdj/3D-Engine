@@ -38,6 +38,7 @@
 #include "audio_lua_bindings.h"
 #include "game_lua_bindings.h"
 #include "lua_bindings.h"
+#include "post_lua_bindings.h"
 #include "terrain_lua_bindings.h"
 #include "aether/gameplay/terrain_scene.h"
 
@@ -291,6 +292,7 @@ Result<void> Application::initialize() {
             register_gameplay_lua_bindings(vm, LuaBindingContext{ s.physics_sys, s.input_sys });
             register_game_lua_bindings(vm, s.game_sys);
             register_terrain_lua_bindings(vm);
+            register_post_lua_bindings(vm);
 #    if AE_WITH_AUDIO
             register_audio_lua_bindings(vm, s.audio_sys);
 #    endif

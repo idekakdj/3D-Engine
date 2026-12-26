@@ -404,6 +404,71 @@ void EditorApp::draw_inspector() {
             defer_commit("Remove Reflection Probe");
         }
     }
+    if (auto* pp = w.try_get<gameplay::PostProcessComponent>(e);
+        shown(pp, std::type_identity<gameplay::PostProcessComponent>{})) {
+        const gameplay::PostProcessComponent before = *pp;
+        bool                                 remove = false;
+        if (component_header("Post Processing", &remove)) {
+            renderer::PostProcessSettings& s = pp->settings;
+            auto toggle = [&](const char* label, bool& v) { with(label).toggle(ImGui::Checkbox(label, &v)); };
+            auto number = [&](const char* label, f32& v, f32 speed, f32 lo, f32 hi) {
+                with(label).drag(ImGui::DragFloat(label, &v, speed, lo, hi, "%.3f"));
+            };
+            auto colour = [&](const char* label, Vec3& v) { with(label).drag(ImGui::ColorEdit3(label, &v.x)); };
+            auto triple = [&](const char* label, Vec3& v, f32 lo, f32 hi) {
+                with(label).drag(ImGui::DragFloat3(label, &v.x, 0.005f, lo, hi, "%.3f"));
+            };
+            toggle("Enabled##post", pp->enabled);
+            toggle("Auto exposure", s.auto_exposure);
+            if (s.auto_exposure) {
+                number("Min EV", s.min_ev, 0.05f, -12.0f, 12.0f);
+                number("Max EV", s.max_ev, 0.05f, -12.0f, 12.0f);
+                number("Speed up", s.speed_up, 0.05f, 0.0f, 20.0f);
+                number("Speed down", s.speed_down, 0.05f, 0.0f, 20.0f);
+                number("Low percentile", s.low_percentile, 0.005f, 0.0f, 1.0f);
+                number("High percentile", s.high_percentile, 0.005f, 0.0f, 1.0f);
+            }
+            toggle("Height fog", s.fog);
+            if (s.fog) {
+                colour("Fog colour", s.fog_color);
+                number("Density", s.fog_density, 0.001f, 0.0f, 2.0f);
+                number("Base height", s.fog_height, 0.1f, -1000.0f, 1000.0f);
+                number("Height falloff", s.fog_height_falloff, 0.005f, 0.0f, 4.0f);
+                number("Start distance", s.fog_start, 0.2f, 0.0f, 10000.0f);
+                number("Max opacity", s.fog_max_opacity, 0.005f, 0.0f, 1.0f);
+                colour("Sun colour", s.fog_sun_color);
+                number("Sun amount", s.fog_sun_intensity, 0.01f, 0.0f, 8.0f);
+                number("Sun focus", s.fog_sun_exponent, 0.1f, 1.0f, 128.0f);
+            }
+            toggle("Colour grading", s.color_grading);
+            if (s.color_grading) {
+                number("Exposure (EV)", s.exposure_compensation, 0.02f, -10.0f, 10.0f);
+                number("Contrast", s.contrast, 0.005f, 0.25f, 4.0f);
+                number("Saturation", s.saturation, 0.005f, 0.0f, 4.0f);
+                number("Temperature", s.temperature, 0.005f, -1.0f, 1.0f);
+                number("Tint", s.tint, 0.005f, -1.0f, 1.0f);
+                triple("Lift", s.lift, -1.0f, 1.0f);
+                triple("Gamma", s.gamma, 0.1f, 10.0f);
+                triple("Gain", s.gain, 0.0f, 8.0f);
+                number("Vignette", s.vignette, 0.005f, 0.0f, 1.0f);
+            }
+            toggle("Depth of field", s.depth_of_field);
+            if (s.depth_of_field) {
+                number("Focus distance", s.focus_distance, 0.05f, 0.05f, 10000.0f);
+                number("Aperture", s.aperture, 0.02f, 0.0f, 10.0f);
+                number("Max blur", s.max_blur, 0.02f, 0.0f, 6.0f);
+            }
+            ImGui::TextDisabled("one per scene: the first visible one is used");
+        }
+        if (multi) {
+            propagate_fields(w, before, *pp, others, &gameplay::PostProcessComponent::enabled,
+                             &gameplay::PostProcessComponent::settings);
+        }
+        if (remove) {
+            remove_all<gameplay::PostProcessComponent>(w, sel);
+            defer_commit("Remove Post Processing");
+        }
+    }
     if (auto* pe = w.try_get<ParticleEmitterComponent>(e); shown(pe, std::type_identity<ParticleEmitterComponent>{})) {
         ParticleEmitterComponent before = *pe;
         bool                     remove = false;
@@ -917,6 +982,8 @@ void EditorApp::draw_inspector() {
              [&](Entity x) { w.add<gameplay::GIVolumeComponent>(x); });
         item("Reflection Probe", std::type_identity<gameplay::ReflectionProbeComponent>{},
              [&](Entity x) { w.add<gameplay::ReflectionProbeComponent>(x); });
+        item("Post Processing", std::type_identity<gameplay::PostProcessComponent>{},
+             [&](Entity x) { w.add<gameplay::PostProcessComponent>(x); });
         item("Particle Emitter", std::type_identity<ParticleEmitterComponent>{}, [&](Entity x) {
             ParticleEmitterComponent c;
             apply_particle_preset(c, ParticlePreset::Fire);

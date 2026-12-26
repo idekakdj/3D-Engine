@@ -155,6 +155,29 @@ TEST_CASE("camera and material override components round-trip") {
     CHECK_FALSE(mo.slot(7).is_valid());
 }
 
+TEST_CASE("post process component round-trips every setting (ADR-0023)") {
+    World world;
+    REQUIRE(register_default_codecs(world));
+    const Entity         e = world.create("Post");
+    PostProcessComponent c;
+    c.enabled = false;
+    renderer::PostProcessSettings& s = c.settings;
+    s.auto_exposure = s.fog = s.color_grading = s.depth_of_field = true;
+    s.min_ev = -2.0f;
+    s.fog_color = Vec3(0.1f, 0.2f, 0.3f);
+    s.fog_density = 0.5f;
+    s.gamma = Vec3(1.5f, 1.0f, 0.5f);
+    s.vignette = 0.25f;
+    s.focus_distance = 3.5f;
+    s.max_blur = 4.0f;
+    world.add<PostProcessComponent>(e, c);
+    World out;
+    roundtrip(world, out);
+    const auto& v = out.get<PostProcessComponent>(scene::find_by_name(out, "Post"));
+    CHECK_FALSE(v.enabled);
+    CHECK(v.settings == c.settings);
+}
+
 TEST_CASE("GI volume component round-trips (ADR-0016)") {
     World world;
     REQUIRE(register_default_codecs(world));

@@ -150,6 +150,55 @@ struct RenderParticleEmitter {
     f32            bounce = 0.4f;       // restitution; 0 = particles die on impact
 };
 
+// Post effects and fog (ADR-0023, additive). Every effect is off by default; with all of them off
+// the image and the render passes are exactly what they are without this struct.
+struct PostProcessSettings {
+    // Auto exposure: a luminance histogram of the lit image. The part between the two percentiles is
+    // averaged, its distance from middle grey (in EV, clamped to [min_ev, max_ev]) is compensated,
+    // adapting over time. Snaps on the first frame and after a camera cut.
+    bool auto_exposure = false;
+    f32  min_ev = -4.0f;
+    f32  max_ev = 4.0f;
+    f32  speed_up = 3.0f;        // 1/s, adapting to a brighter image
+    f32  speed_down = 1.5f;      // 1/s, adapting to a darker image
+    f32  low_percentile = 0.5f;  // darkest share of the pixels that is ignored
+    f32  high_percentile = 0.95f; // pixels above this share are ignored
+
+    // Exponential height fog over opaque and translucent geometry, sky and particles.
+    bool fog = false;
+    Vec3 fog_color{ 0.55f, 0.63f, 0.74f }; // linear
+    f32  fog_density = 0.02f;      // extinction per metre at fog_height
+    f32  fog_height = 0.0f;        // world Y of that density
+    f32  fog_height_falloff = 0.15f; // per metre upwards (0 = uniform)
+    f32  fog_start = 0.0f;         // metres from the camera without fog
+    f32  fog_max_opacity = 1.0f;
+    Vec3 fog_sun_color{ 1.0f, 0.82f, 0.55f }; // towards the first directional light
+    f32  fog_sun_intensity = 1.0f;
+    f32  fog_sun_exponent = 8.0f;
+
+    // Colour grading (and vignette).
+    bool color_grading = false;
+    f32  exposure_compensation = 0.0f; // EV
+    f32  contrast = 1.0f;              // around middle grey
+    f32  saturation = 1.0f;
+    f32  temperature = 0.0f;           // -1 cold .. 1 warm
+    f32  tint = 0.0f;                  // -1 green .. 1 magenta
+    Vec3 lift{ 0.0f };                 // shadows (display linear)
+    Vec3 gamma{ 1.0f };                // midtones
+    Vec3 gain{ 1.0f };                 // highlights
+    f32  vignette = 0.0f;              // 0 .. 1
+
+    // Depth of field (half resolution).
+    bool depth_of_field = false;
+    f32  focus_distance = 10.0f; // metres
+    f32  aperture = 1.5f;        // blur radius of an infinitely far point, % of the image height
+    f32  max_blur = 2.5f;        // largest blur radius, % of the image height
+
+    f32  delta_time = 1.0f / 60.0f; // seconds since the previous frame (exposure adaptation)
+
+    bool operator==(const PostProcessSettings&) const = default;
+};
+
 // The frame's complete render input. Rebuilt (or double-buffered) each frame.
 struct RenderScene {
     RenderView                      view{};
@@ -162,6 +211,7 @@ struct RenderScene {
     std::vector<Mat4>               joint_matrices; // global skinning palette pool
     std::vector<RenderParticleEmitter> particle_emitters;
     f64                             particle_time = 0.0; // simulation clock of the particles (s)
+    PostProcessSettings             post{};              // ADR-0023
 
     void clear() {
         instances.clear();
@@ -170,6 +220,7 @@ struct RenderScene {
         joint_matrices.clear();
         reflection_probes.clear();
         particle_emitters.clear(); // particle_time is kept
+        post = {};
     }
 };
 

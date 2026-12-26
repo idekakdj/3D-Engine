@@ -82,6 +82,13 @@ enum class PipelineId : u32 {
     ParticleAlpha,     // weighted blended (order-independent) billboards: accum + weight
     ParticleComposite, // scene colour + resolved alpha particles
     TerrainForward, // ADR-0023: forward.frag with AE_TERRAIN (static, opaque)
+    ExposureHistogram, // ADR-0023: auto exposure
+    ExposureAdapt,
+    DofPrepare,        // ADR-0023: depth of field
+    DofTiles,
+    DofGather,
+    DofComposite,
+    TonemapPost, // per target format: tonemap with auto exposure / colour grading
     Tonemap,    // per target format
     DebugLines, // per target format
     Count

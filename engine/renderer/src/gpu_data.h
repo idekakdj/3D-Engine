@@ -211,6 +211,17 @@ struct GpuFrame {
     u32  reflection_pad = 0;                 // 1100
     u64  draw_instances = 0;                 // 1104 u32[]: instance indices of the instanced draws
     u64  terrains = 0;                       // 1112 GpuTerrain[] (ADR-0023)
+    // ADR-0023: height fog (fog_on = 0: none).
+    Vec3 fog_color{ 0.0f };                  // 1120
+    f32  fog_density = 0.0f;                 // 1132
+    Vec3 fog_sun_color{ 0.0f };              // 1136
+    f32  fog_sun_exponent = 8.0f;            // 1148
+    Vec3 fog_sun_dir{ 0.0f, 1.0f, 0.0f };    // 1152 towards the sun
+    f32  fog_height_falloff = 0.0f;          // 1164
+    f32  fog_height = 0.0f;                  // 1168
+    f32  fog_start = 0.0f;                   // 1172
+    f32  fog_max_opacity = 1.0f;             // 1176
+    u32  fog_on = 0;                         // 1180
 };
 static_assert(offsetof(GpuFrame, view) == 48);
 static_assert(offsetof(GpuFrame, cascade_view_proj) == 560);
@@ -228,7 +239,8 @@ static_assert(offsetof(GpuFrame, spot_shadow_count) == 1028);
 static_assert(offsetof(GpuFrame, gi_probes) == 1032);
 static_assert(offsetof(GpuFrame, gi_counts) == 1072);
 static_assert(offsetof(GpuFrame, reflection_probes) == 1088);
-static_assert(sizeof(GpuFrame) == 1120);
+static_assert(offsetof(GpuFrame, fog_color) == 1120);
+static_assert(sizeof(GpuFrame) == 1184);
 static_assert(offsetof(GpuFrame, draw_instances) == 1104);
 
 // ADR-0017: one reflection capture probe (a prefiltered cube captured at `position`, box-projected
@@ -567,6 +579,60 @@ struct TonemapPush {
     u32  pad = 0;
 };
 static_assert(sizeof(TonemapPush) == 40);
+
+// ADR-0023: tonemap.frag with AE_POST_FX.
+struct TonemapPostPush {
+    TonemapPush base{};            // 0
+    u64  exposure_state = 0;       // 40 ExposureState (always valid memory)
+    u32  flags = 0;                // 48 kPostFlag*
+    f32  contrast = 1.0f;          // 52
+    f32  saturation = 1.0f;        // 56
+    f32  vignette = 0.0f;          // 60
+    Vec3 white_balance{ 1.0f };    // 64
+    Vec3 lift{ 0.0f };             // 76
+    Vec3 inv_gamma{ 1.0f };        // 88
+    Vec3 gain{ 1.0f };             // 100
+};
+static_assert(sizeof(TonemapPostPush) == 112);
+inline constexpr u32 kPostFlagAutoExposure = 1u << 0;
+inline constexpr u32 kPostFlagGrading = 1u << 1;
+
+// ADR-0023: exposure_histogram.comp / exposure_adapt.comp. The state buffer is
+// { f32 scale; f32 ev; u32 pad[2]; u32 bins[kExposureBins] }.
+inline constexpr u32 kExposureBins = 256;
+inline constexpr u64 kExposureStateHeader = 16;
+struct ExposurePush {
+    u64  state = 0;          // 0
+    u32  color_tex = 0;      // 8
+    u32  reset = 0;          // 12
+    UVec2 size{ 0 };         // 16 sample grid of the histogram
+    f32  low = 0.5f;         // 24
+    f32  high = 0.95f;       // 28
+    f32  min_ev = -4.0f;     // 32
+    f32  max_ev = 4.0f;      // 36
+    f32  blend_up = 1.0f;    // 40 1 - exp(-dt * speed)
+    f32  blend_down = 1.0f;  // 44
+};
+static_assert(sizeof(ExposurePush) == 48);
+
+// ADR-0023: depth of field (dof_*.comp share this block).
+struct DofPush {
+    u64   frame = 0;         // 0
+    u32   color_tex = 0;     // 8
+    u32   depth_tex = 0;     // 12
+    u32   half_tex = 0;      // 16 half-res colour + signed CoC
+    u32   tile_tex = 0;      // 20
+    u32   far_tex = 0;       // 24
+    u32   near_tex = 0;      // 28
+    u32   out_img = 0;       // 32
+    u32   out_img2 = 0;      // 36
+    UVec2 size{ 0 };         // 40 output extent
+    f32   focus = 10.0f;     // 48 metres
+    f32   aperture_px = 0.0f; // 52 half-res pixels
+    f32   max_px = 0.0f;     // 56
+    u32   mode = 0;          // 60
+};
+static_assert(sizeof(DofPush) == 64);
 
 struct LinePush {
     u64  frame = 0;           // 0

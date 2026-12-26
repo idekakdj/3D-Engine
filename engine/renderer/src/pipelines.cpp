@@ -334,6 +334,20 @@ std::vector<PipelineSpec> build_pipeline_specs(const rhi::DeviceFeatures& featur
         s.per_target_format = true;
         specs[pipeline_index(PipelineId::Tonemap)] = std::move(s);
     }
+    { // ADR-0023
+        PipelineSpec s = specs[pipeline_index(PipelineId::Tonemap)];
+        s.name = "Tonemap.PostFx";
+        s.fs.defines.push_back(def("AE_POST_FX"));
+        s.graphics.debug_name = s.name;
+        specs[pipeline_index(PipelineId::TonemapPost)] = std::move(s);
+        specs[pipeline_index(PipelineId::ExposureHistogram)] =
+            compute_spec("Exposure.Histogram", "renderer/exposure_histogram.comp");
+        specs[pipeline_index(PipelineId::ExposureAdapt)] = compute_spec("Exposure.Adapt", "renderer/exposure_adapt.comp");
+        specs[pipeline_index(PipelineId::DofPrepare)] = compute_spec("Dof.Prepare", "renderer/dof_prepare.comp");
+        specs[pipeline_index(PipelineId::DofTiles)] = compute_spec("Dof.Tiles", "renderer/dof_tiles.comp");
+        specs[pipeline_index(PipelineId::DofGather)] = compute_spec("Dof.Gather", "renderer/dof_gather.comp");
+        specs[pipeline_index(PipelineId::DofComposite)] = compute_spec("Dof.Composite", "renderer/dof_composite.comp");
+    }
     {
         PipelineSpec s;
         s.name = "DebugLines";

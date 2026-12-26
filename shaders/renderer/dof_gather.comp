@@ -1,0 +1,51 @@
+// shaders/renderer/dof_gather.comp — the two blurred layers, on a golden-angle disc (ADR-0023).
+//   far:  a sample counts only if its own blur reaches this pixel, and never more than the centre's,
+//         so sharp foreground does not bleed into the blurred background. a = 1 where the centre is far.
+//   near: samples in front of the focus spread over their surroundings, sharp or not; premultiplied,
+//         a = coverage.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common/bindless.glsl"
+#include "dof_common.glsl"
+
+#define AE_DOF_SAMPLES 64
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(uvec2(p), pc.size))) {
+        return;
+    }
+    ivec2 last = ivec2(pc.size) - 1;
+    vec4  centre = texelFetch(AE_TEX2D(pc.half_tex), p, 0);
+    float centre_far = max(centre.a, 0.0);
+    float near_reach = texelFetch(AE_TEX2D(pc.tile_tex), p / 8, 0).r;
+    float radius = max(centre_far, near_reach) + 0.5; // the soft rims below reach half a pixel out
+    vec3  far = centre.rgb;
+    float far_weight = 1.0;
+    vec3  near = vec3(0.0);
+    float near_weight = 0.0;
+    if (radius > 1.0) {
+        for (int i = 0; i < AE_DOF_SAMPLES; ++i) {
+            float r = sqrt((float(i) + 0.5) / float(AE_DOF_SAMPLES)) * radius;
+            float a = float(i) * 2.39996323;
+            ivec2 q = clamp(ivec2(floor(vec2(p) + 0.5 + r * vec2(cos(a), sin(a)))), ivec2(0), last);
+            vec4  s = texelFetch(AE_TEX2D(pc.half_tex), q, 0);
+            if (centre_far > 0.5) {
+                float w = clamp(min(max(s.a, 0.0), centre_far) - r + 1.0, 0.0, 1.0);
+                far += s.rgb * w;
+                far_weight += w;
+            }
+            float c = max(-s.a, 0.0);
+            if (c > 0.5) {
+                // This sample stands for pi R^2 / N pixels; its energy covers pi c^2.
+                float w = clamp(c - r + 0.5, 0.0, 1.0) * radius * radius / (float(AE_DOF_SAMPLES) * c * c);
+                near += s.rgb * w;
+                near_weight += w;
+            }
+        }
+    }
+    imageStore(ae_img2d_rgba16f[pc.out_img], p, vec4(far / far_weight, centre_far > 0.5 ? 1.0 : 0.0));
+    float alpha = clamp(near_weight, 0.0, 1.0);
+    vec3  near_color = near_weight > 0.0 ? near / near_weight : vec3(0.0);
+    imageStore(ae_img2d_rgba16f[pc.out_img2], p, vec4(near_color * alpha, alpha));
+}

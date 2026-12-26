@@ -1,0 +1,37 @@
+// shaders/renderer/exposure_adapt.comp — percentile-clipped average of the histogram, then one
+// adaptation step of the exposure (ADR-0023; post_math.h histogram_average_log / adapt_ev).
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common/bindless.glsl"
+#include "exposure_common.glsl"
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+void main() {
+    ExposureState s = pc.state;
+    float total = 0.0;
+    for (uint i = 0u; i < 256u; ++i) {
+        total += float(s.bins[i]);
+    }
+    float lo = total * pc.low;
+    float hi = total * pc.high;
+    float seen = 0.0;
+    float sum = 0.0;
+    float weight = 0.0;
+    for (uint i = 0u; i < 256u; ++i) {
+        float n = float(s.bins[i]);
+        float take = max(0.0, min(seen + n, hi) - max(seen, lo));
+        float t = i == 0u ? 0.0 : float(i - 1u) / 254.0;
+        sum += take * mix(AE_EXPOSURE_MIN_LOG, AE_EXPOSURE_MAX_LOG, t);
+        weight += take;
+        seen += n;
+    }
+    float average = weight > 0.0 ? sum / weight : log2(0.18);
+    float target = clamp(average - log2(0.18), pc.min_ev, pc.max_ev);
+    float ev = target;
+    if (pc.reset == 0u) {
+        ev = s.ev + (target - s.ev) * (target > s.ev ? pc.blend_up : pc.blend_down);
+    }
+    s.ev = ev;
+    s.scale = exp2(-ev);
+}

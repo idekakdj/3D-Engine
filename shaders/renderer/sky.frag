@@ -3,6 +3,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "common/bindless.glsl"
 #include "frame_data.glsl"
+#include "fog.glsl"
 
 layout(push_constant, scalar) uniform SkyPush {
     FrameData frame;
@@ -20,6 +21,8 @@ void main() {
                  : frame.ambient;
     if (frame.debug_view != AE_DEBUG_NONE) {
         c = vec3(0.0);
+    } else if (frame.fog_on != 0u) {
+        c = ae_apply_fog(frame, c, frame.camera_pos + dir * 1.0e5);
     }
     out_color = vec4(c, 1.0);
 }

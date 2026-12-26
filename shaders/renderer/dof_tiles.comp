@@ -1,0 +1,30 @@
+// shaders/renderer/dof_tiles.comp — mode 0: the largest near-field blur of each 8x8 tile; mode 1:
+// spread it over the tiles it reaches, so a blurred foreground can cover its sharp surroundings.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common/bindless.glsl"
+#include "dof_common.glsl"
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(uvec2(p), pc.size))) {
+        return;
+    }
+    ivec2 last = textureSize(AE_TEX2D(pc.half_tex), 0) - 1;
+    float near = 0.0;
+    if (pc.mode == 0u) {
+        for (int y = 0; y < 8; ++y) {
+            for (int x = 0; x < 8; ++x) {
+                near = max(near, -texelFetch(AE_TEX2D(pc.half_tex), min(p * 8 + ivec2(x, y), last), 0).a);
+            }
+        }
+    } else {
+        int r = int(ceil(pc.max_px / 8.0));
+        for (int y = -r; y <= r; ++y) {
+            for (int x = -r; x <= r; ++x) {
+                near = max(near, texelFetch(AE_TEX2D(pc.half_tex), clamp(p + ivec2(x, y), ivec2(0), last), 0).r);
+            }
+        }
+    }
+    imageStore(ae_img2d_rgba16f[pc.out_img], p, vec4(near, 0.0, 0.0, 0.0));
+}

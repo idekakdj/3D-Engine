@@ -246,6 +246,30 @@ void flat_environment(CaseContext& c, Vec3 ambient = Vec3(0.02f)) {
     c.settings.ibl = false;
 }
 
+// ADR-0023: a long stage for the post effects - posts receding into the distance, two near objects.
+renderer::PostProcessSettings& post_stage(CaseContext& c) {
+    SceneBuilder& b     = c.b;
+    const AssetId floor = b.material("post_floor", Vec3(0.35f, 0.33f, 0.3f), 0.0f, 0.8f);
+    const AssetId red   = b.material("post_red", Vec3(0.75f, 0.1f, 0.07f), 0.0f, 0.5f);
+    const AssetId blue  = b.material("post_blue", Vec3(0.08f, 0.2f, 0.75f), 0.0f, 0.5f);
+    const AssetId white = b.material("post_white", Vec3(0.85f), 0.0f, 0.6f);
+    const AssetId glow  = b.material("post_glow", Vec3(0.05f), 0.0f, 0.5f, Vec3(6.0f, 4.0f, 1.0f));
+    b.mesh("Floor", BuiltinMesh::Cube, floor, Vec3(0.0f, -0.25f, -28.0f), Vec3(30.0f, 0.5f, 72.0f));
+    for (int i = 0; i < 9; ++i) {
+        const f32 z = 1.0f - 4.0f * f32(i);
+        b.mesh("Left", BuiltinMesh::Cube, i % 2 == 0 ? white : red, Vec3(-2.2f, 1.0f, z), Vec3(0.6f, 2.0f, 0.6f));
+        b.mesh("Right", BuiltinMesh::Cube, i % 2 == 0 ? blue : white, Vec3(2.2f, 1.0f, z), Vec3(0.6f, 2.0f, 0.6f));
+    }
+    b.mesh("Near", BuiltinMesh::Sphere, red, Vec3(-0.9f, 1.0f, 3.4f), Vec3(0.6f));
+    b.mesh("Focus", BuiltinMesh::Sphere, white, Vec3(0.5f, 0.7f, -1.0f), Vec3(1.4f));
+    b.mesh("Lamp", BuiltinMesh::Sphere, glow, Vec3(0.3f, 2.2f, -11.0f), Vec3(0.5f));
+    b.camera(Vec3(0.0f, 1.6f, 6.0f), 0.0f, -6.0f, 55.0f);
+    b.sun();
+    const Entity e = b.w.create("Post");
+    b.w.add<gameplay::PostProcessComponent>(e);
+    return b.w.try_get<gameplay::PostProcessComponent>(e)->settings;
+}
+
 // A 6 x 3 x 6 m room open towards the camera: white floor, ceiling and back wall, red left and
 // green right wall, two white blocks, and a shadow-casting lamp under the ceiling (ADR-0016).
 void room_with_lamp(CaseContext& c, bool mirror_floor = false) {
@@ -418,6 +442,39 @@ const std::vector<GoldenCase>& cases() {
           } },
         { "terrain", "terrain layers blended per pixel, seen from head height (ADR-0023)", false,
           [](CaseContext& c) { terrain_closeup(c.b); } },
+        { "post_exposure", "auto exposure brightens a dimly lit stage (ADR-0023)", false,
+          [](CaseContext& c) {
+              post_stage(c).auto_exposure = true;
+              flat_environment(c, Vec3(0.01f));
+              c.b.w.registry().view<LightComponent>().each([](LightComponent& l) { l.intensity = 0.25f; });
+          } },
+        { "post_fog", "exponential height fog with sun in-scattering over geometry and sky (ADR-0023)", false,
+          [](CaseContext& c) {
+              renderer::PostProcessSettings& p = post_stage(c);
+              p.fog                = true;
+              p.fog_density        = 0.06f;
+              p.fog_height_falloff = 0.35f;
+          } },
+        { "post_grading", "colour grading and vignette (ADR-0023)", false,
+          [](CaseContext& c) {
+              renderer::PostProcessSettings& p = post_stage(c);
+              p.color_grading         = true;
+              p.exposure_compensation = 0.3f;
+              p.contrast              = 1.25f;
+              p.saturation            = 1.3f;
+              p.temperature           = 0.45f;
+              p.lift                  = Vec3(0.0f, 0.01f, 0.04f);
+              p.gamma                 = Vec3(1.05f, 1.0f, 0.95f);
+              p.vignette              = 0.55f;
+          } },
+        { "post_dof", "depth of field focused on the middle sphere (ADR-0023)", false,
+          [](CaseContext& c) {
+              renderer::PostProcessSettings& p = post_stage(c);
+              p.depth_of_field = true;
+              p.focus_distance = 7.0f;
+              p.aperture       = 3.0f;
+              p.max_blur       = 3.0f;
+          } },
         { "shadows", "cascaded sun shadows from a column of cubes", true,
           [](CaseContext& c) {
               const AssetId floor = c.b.material("floor", Vec3(0.8f), 0.0f, 0.7f);
@@ -524,6 +581,7 @@ protected:
             t.initial_state = rendered_ == 0 ? rhi::ResourceState::Undefined : rhi::ResourceState::TransferSrc;
             t.final_state   = rhi::ResourceState::TransferSrc;
             scene.particle_time = static_cast<f64>(case_.effects_step) * static_cast<f64>(rendered_);
+            scene.post.delta_time = 1.0f / 60.0f; // exposure adaptation independent of the machine
             renderer().render(scene, cmd, t);
             ++rendered_;
         }

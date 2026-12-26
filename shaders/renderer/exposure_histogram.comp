@@ -1,0 +1,24 @@
+// shaders/renderer/exposure_histogram.comp — log-luminance histogram of the HDR image, one sample
+// per 2x2 block (ADR-0023).
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common/bindless.glsl"
+#include "color.glsl"
+#include "exposure_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+void main() {
+    uvec2 p = gl_GlobalInvocationID.xy;
+    if (any(greaterThanEqual(p, pc.size))) {
+        return;
+    }
+    vec3  c = textureLod(AE_TEX2D(pc.color_tex), (vec2(p) + 0.5) / vec2(pc.size), 0.0).rgb;
+    float lum = ae_luminance(c);
+    uint  bin = 0u;
+    if (lum > 1e-4) {
+        float t = (log2(lum) - AE_EXPOSURE_MIN_LOG) / (AE_EXPOSURE_MAX_LOG - AE_EXPOSURE_MIN_LOG);
+        bin = 1u + uint(clamp(t, 0.0, 1.0) * 254.0 + 0.5);
+    }
+    atomicAdd(pc.state.bins[bin], 1u);
+}

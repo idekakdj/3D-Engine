@@ -186,6 +186,10 @@ void EditorApp::draw_menu_bar() {
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip("Reflections for shiny surfaces inside a box, captured at its centre; scale it to fit the room");
         }
+        if (ImGui::MenuItem("Post Processing")) create_entity(CreateKind::PostProcess, parent);
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Auto exposure, fog, colour grading and depth of field for the scene");
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Camera")) create_entity(CreateKind::Camera, parent);
         if (ImGui::MenuItem("Particle Effect")) create_entity(CreateKind::ParticleEffect, parent);

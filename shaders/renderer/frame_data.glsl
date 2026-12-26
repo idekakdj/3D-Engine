@@ -238,6 +238,16 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Fr
     uint  reflection_pad;
     DrawInstanceBuffer draw_instances; // instance indices of instanced draws (AE_PASS_INSTANCE_LIST)
     TerrainBuffer terrains; // ADR-0023
+    vec3  fog_color;        // ADR-0023: height fog
+    float fog_density;
+    vec3  fog_sun_color;
+    float fog_sun_exponent;
+    vec3  fog_sun_dir;
+    float fog_height_falloff;
+    float fog_height;
+    float fog_start;
+    float fog_max_opacity;
+    uint  fog_on;
 };
 
 vec3 ae_safe_normalize(vec3 v) { return v * inversesqrt(max(dot(v, v), 1e-12)); }

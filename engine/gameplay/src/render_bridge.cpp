@@ -710,6 +710,14 @@ SceneExtractStats extract_render_scene(const World& world, RenderResourceCache& 
             reflection_probe_from(world_matrix(e), rp, static_cast<u32>(entt::to_entity(e)) + 1u));
     }
 
+    // ---- post effects (ADR-0023): the first visible, enabled component --------------------
+    for (const auto [e, pp] : reg.view<const gameplay::PostProcessComponent>().each()) {
+        if (pp.enabled && scene::is_visible_in_hierarchy(world, e)) {
+            out.post = pp.settings;
+            break;
+        }
+    }
+
     // ---- particle emitters --------------------------------------------------------------------
     for (const auto [e, pe] : reg.view<const ParticleEmitterComponent>().each()) {
         if (!scene::is_visible_in_hierarchy(world, e)) {
@@ -858,6 +866,9 @@ void RenderBridgeSubsystem::on_render(RenderContext& ctx) {
     }
     stats_                  = extract_render_scene(*engine->world, *cache_, options_, *ctx.scene);
     ctx.scene->environment  = environment_;
+    if (ctx.time.unscaled_delta > 0.0f) {
+        ctx.scene->post.delta_time = ctx.time.unscaled_delta; // exposure adaptation
+    }
     ctx.scene->particle_time = effects_time_;
     if (post_) {
         post_(*ctx.scene);

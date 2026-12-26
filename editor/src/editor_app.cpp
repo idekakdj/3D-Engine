@@ -724,6 +724,7 @@ Entity EditorApp::create_entity(CreateKind kind, Entity parent) {
     case CreateKind::ReflectionProbe: name = "Reflection Probe"; break;
     case CreateKind::ParticleEffect: name = "Particle Effect"; break;
     case CreateKind::Terrain: name = "Terrain"; break;
+    case CreateKind::PostProcess: name = "Post Processing"; break;
     }
     const bool   has_parent = parent != kNullEntity && w.valid(parent);
     const Entity e          = has_parent ? w.create_child(parent, name) : w.create(name);
@@ -782,6 +783,7 @@ Entity EditorApp::create_entity(CreateKind kind, Entity parent) {
         w.add<gameplay::ReflectionProbeComponent>(e);
         scene::set_local_scale(w, e, Vec3(10.0f, 4.0f, 10.0f));
         break;
+    case CreateKind::PostProcess: w.add<gameplay::PostProcessComponent>(e); break;
     case CreateKind::ParticleEffect: {
         ParticleEmitterComponent c;
         apply_particle_preset(c, ParticlePreset::Fire);

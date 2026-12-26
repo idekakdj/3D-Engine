@@ -1,6 +1,7 @@
 // Terrain: file format (round trip, damage), height queries, brushes and undo records, chunk
 // meshes / LOD (no cracks), texture bake, and agreement with physics, scripts' queries and codecs.
 #include "aether/gameplay/component_codecs.h"
+#include "aether/gameplay/components.h"
 #include "aether/gameplay/terrain.h"
 #include "aether/gameplay/terrain_edit.h"
 #include "aether/gameplay/terrain_mesh.h"
@@ -13,6 +14,7 @@
 #include "aether/scene/world.h"
 #if AE_WITH_SCRIPTING
 #include "aether/scripting/script_vm.h"
+#include "post_lua_bindings.h"
 #include "terrain_lua_bindings.h"
 #endif
 
@@ -442,3 +444,19 @@ TEST_CASE("terrain: heights agree between the mesh, physics and the height query
     CHECK_FALSE(pw.has_body(e));
     terrain_library().clear();
 }
+
+#if AE_WITH_SCRIPTING
+TEST_CASE("post: the script table reads and writes the active component") {
+    World w;
+    scripting::ScriptVM vm(w);
+    register_post_lua_bindings(vm);
+    CHECK(vm.run_string("assert(post.get('fog') == nil and post.set('fog', true) == false)").has_value());
+    const Entity e = w.create("Post");
+    w.add<PostProcessComponent>(e);
+    CHECK(vm.run_string("assert(post.set('fog', true) and post.set('fog_density', 0.5))").has_value());
+    CHECK(vm.run_string("assert(post.get('fog') == true and post.get('fog_density') == 0.5)").has_value());
+    CHECK(vm.run_string("assert(not post.set('fog', 1) and not post.set('nope', 1) and not post.set('contrast', 0/0))")
+              .has_value());
+    CHECK(w.try_get<PostProcessComponent>(e)->settings.fog_density == 0.5f);
+}
+#endif

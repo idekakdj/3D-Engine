@@ -9,6 +9,8 @@ aether_add_module(renderer
         src/ibl.cpp
         src/meshlets.cpp
         src/particles.cpp
+        src/post_math.cpp
+        src/post_process.cpp
         src/pipelines.cpp
         src/range_allocator.cpp
         src/render_graph.cpp
@@ -37,7 +39,8 @@ aether_add_test(renderer
     tests/shader_cache_tests.cpp
     tests/caching_tests.cpp
     tests/particle_tests.cpp
-    tests/lod_tests.cpp)
+    tests/lod_tests.cpp
+    tests/post_tests.cpp)
 
 if(TARGET test.renderer)
     # Tests exercise private implementation headers (render graph, culling, ...).

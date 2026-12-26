@@ -282,6 +282,13 @@ private:
     void release_refl_slot(ReflSlot& slot, bool deferred);
     bool ensure_refl_capture(u32 size);
     void ensure_history();
+    // ADR-0023 (post_process.cpp).
+    void write_fog(const RenderScene& scene, GpuFrame& f) const;
+    // Depth of field on the resolved HDR image; returns the input when off.
+    [[nodiscard]] RGTexture add_depth_of_field(RenderGraph& g, const RenderScene& scene, RGTexture color, RGTexture depth,
+                                               UVec2 size);
+    // Histogram + adaptation of `color`; returns the state buffer (invalid when off).
+    [[nodiscard]] RGBuffer add_auto_exposure(RenderGraph& g, const RenderScene& scene, RGTexture color, UVec2 size);
     // With `instances` set the items are ViewList batches: instanced through the uploaded list, or
     // (upload failed) one draw per listed instance.
     void draw_items(rhi::CommandList& cmd, std::span<const DrawItem> items, MeshPush push,
@@ -409,6 +416,12 @@ private:
     std::array<PersistentTexture, 2> history_{};
     u32                              history_index_ = 0;
     bool                             history_valid_ = false;
+    // ADR-0023: auto exposure state (scale, EV, histogram bins), persistent.
+    rhi::BufferHandle                exposure_buffer_;
+    rhi::ResourceState               exposure_state_ = rhi::ResourceState::Undefined;
+    bool                             exposure_valid_ = false; // holds an adapted value
+    Vec3                             exposure_camera_pos_{ 0.0f };
+    Vec3                             exposure_camera_dir_{ 0.0f };
     Mat4                             prev_view_proj_{ 1.0f };
     bool                             has_prev_view_ = false;
 

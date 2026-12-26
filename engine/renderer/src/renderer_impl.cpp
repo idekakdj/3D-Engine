@@ -117,7 +117,7 @@ RendererImpl::~RendererImpl() {
     }
     destroy_persistent(history_[0]);
     destroy_persistent(history_[1]);
-    for (rhi::BufferHandle* b : { &visibility_buffer_, &readback_buffer_ }) {
+    for (rhi::BufferHandle* b : { &visibility_buffer_, &readback_buffer_, &exposure_buffer_ }) {
         if (b->is_valid()) {
             device_.destroy(*b);
         }

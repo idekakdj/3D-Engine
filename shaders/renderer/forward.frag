@@ -18,6 +18,7 @@
 #include "gi.glsl"
 #include "reflections.glsl"
 #include "terrain.glsl"
+#include "fog.glsl"
 
 layout(location = 0) in vec3 v_world_pos;
 layout(location = 1) in vec3 v_normal;
@@ -205,6 +206,10 @@ void main() {
         }
         out_color = vec4(d, base.a);
         return;
+    }
+
+    if (frame.fog_on != 0u) {
+        color = ae_apply_fog(frame, color, v_world_pos);
     }
 
 #ifdef AE_TRANSLUCENT

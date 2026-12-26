@@ -221,6 +221,8 @@ struct RendererStats {
     u32 particle_slots = 0;
     // LOD (additive): `triangles` had every mesh been drawn at LOD 0.
     u32 triangles_full = 0;
+    // ADR-0023 (additive): render-graph passes of the frame.
+    u32 render_passes = 0;
 };
 
 struct RendererDesc {
