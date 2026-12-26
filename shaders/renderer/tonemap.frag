@@ -9,6 +9,12 @@
 #include "frame_data.glsl"
 #include "color.glsl"
 
+#ifdef AE_POST_FX
+layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer ExposureState { float scale; };
+#define AE_POST_AUTO_EXPOSURE 1u
+#define AE_POST_GRADING       2u
+#endif
+
 layout(push_constant, scalar) uniform TonemapPush {
     uint  color_tex;
     uint  bloom_tex;
@@ -19,6 +25,17 @@ layout(push_constant, scalar) uniform TonemapPush {
     vec2  inv_target_size;
     float bloom_norm;
     uint  pad;
+#ifdef AE_POST_FX
+    ExposureState exposure_state;
+    uint  post_flags;
+    float contrast;
+    float saturation;
+    float vignette;
+    vec3  white_balance;
+    vec3  lift;
+    vec3  inv_gamma;
+    vec3  gain;
+#endif
 } pc;
 
 layout(location = 0) in vec2 v_uv;
@@ -36,7 +53,28 @@ void main() {
             vec3 bloom = textureLod(AE_TEX2D(pc.bloom_tex), uv, 0.0).rgb * pc.bloom_norm;
             c = mix(c, bloom, pc.bloom_intensity);
         }
+#ifdef AE_POST_FX
+        float exposure = pc.exposure;
+        if ((pc.post_flags & AE_POST_AUTO_EXPOSURE) != 0u) {
+            exposure *= pc.exposure_state.scale;
+        }
+        c = max(c, vec3(0.0)) * exposure;
+        bool grading = (pc.post_flags & AE_POST_GRADING) != 0u;
+        if (grading) { // scene-referred: white balance, contrast around middle grey, saturation
+            c *= pc.white_balance;
+            c = 0.18 * pow(c / 0.18, vec3(pc.contrast));
+            c = max(mix(vec3(ae_luminance(c)), c, pc.saturation), vec3(0.0));
+        }
+        c = ae_aces_fitted(c);
+        if (grading) { // display-referred: lift / gamma / gain, then the vignette
+            c = max(c + pc.lift * (1.0 - c), vec3(0.0)) * pc.gain;
+            c = clamp(pow(c, pc.inv_gamma), 0.0, 1.0);
+            vec2 d = (uv - 0.5) * 2.0;
+            c *= 1.0 - pc.vignette * smoothstep(0.35, 1.45, length(d));
+        }
+#else
         c = ae_aces_fitted(max(c, vec3(0.0)) * pc.exposure);
+#endif
     }
     if (pc.apply_oetf != 0u) {
         c = ae_linear_to_srgb(c);

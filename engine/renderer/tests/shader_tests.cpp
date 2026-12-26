@@ -98,6 +98,7 @@ TEST_CASE("every renderer pipeline permutation compiles") {
             mi.insert(meshlet_pipeline_index(MeshPass::Pick, false, ds));
         }
     }
+    mi.insert(kMeshletTerrainForward); // ADR-0023
     CHECK(mi.size() == kMeshletPipelineCount);
     CHECK(*mi.begin() == kPipelineCount);
     CHECK(*mi.rbegin() == kPipelineTableSize - 1);

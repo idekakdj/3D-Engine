@@ -1,5 +1,6 @@
 // component_codecs.cpp — JSON codecs for physics and gameplay components (see
 // component_codecs.h). Values missing from a document keep the component's defaults.
+#include "post_fields.h"
 #include "aether/gameplay/component_codecs.h"
 #include "aether/gameplay/terrain_scene.h"
 
@@ -533,6 +534,31 @@ bool register_gameplay_codecs(World& world) {
         [](const World&, const json& j, ReflectionProbeComponent& c) {
             return read(j, "intensity", c.intensity) && read(j, "blend_distance", c.blend_distance) &&
                    read(j, "enabled", c.enabled);
+        });
+
+    ok &= add_codec<PostProcessComponent>( // ADR-0023
+        world, "PostProcess",
+        [](const World&, const PostProcessComponent& c) {
+            json j{ { "enabled", c.enabled } };
+            for (const PostField& f : post_fields()) {
+                if (f.flag != nullptr) {
+                    j[f.name] = c.settings.*f.flag;
+                } else if (f.number != nullptr) {
+                    j[f.name] = c.settings.*f.number;
+                } else {
+                    j[f.name] = to_json(c.settings.*f.vector);
+                }
+            }
+            return j;
+        },
+        [](const World&, const json& j, PostProcessComponent& c) {
+            bool good = read(j, "enabled", c.enabled);
+            for (const PostField& f : post_fields()) {
+                good = good && (f.flag != nullptr     ? read(j, f.name, c.settings.*f.flag)
+                                : f.number != nullptr ? read(j, f.name, c.settings.*f.number)
+                                                      : read(j, f.name, c.settings.*f.vector));
+            }
+            return good;
         });
 
     ok &= add_codec<ParticleEmitterComponent>(

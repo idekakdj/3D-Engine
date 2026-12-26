@@ -80,6 +80,7 @@ enum class CreateKind : u8 {
     ReflectionProbe, // ADR-0017
     ParticleEffect,  // a Fire preset emitter; the inspector offers the others
     Terrain,         // a 256 m terrain with its data file (content/terrain/)
+    PostProcess,     // ADR-0023
 };
 
 enum class PlayState : u8 { Edit = 0, Playing, Paused };

@@ -30,6 +30,7 @@
 #define AE_MATERIAL_MASKED       1u
 #define AE_MATERIAL_TRANSLUCENT  2u
 #define AE_MATERIAL_DOUBLE_SIDED 4u
+#define AE_MATERIAL_TERRAIN      8u
 
 #define AE_FRAME_SHADOWS 1u
 #define AE_FRAME_IBL     2u
@@ -79,8 +80,22 @@ struct GpuMaterial {
     uint  occlusion_tex;
     uint  emissive_tex;
     uint  flags;
+    uint  terrain; // index into FrameData::terrains (AE_MATERIAL_TERRAIN)
+    uint  pad1;
+};
+
+// ADR-0023: terrain layer parameters (gpu_data.h GpuTerrain).
+struct GpuTerrain {
+    vec4  tint[4];    // rgb = linear factor of the layer texture, a = roughness
+    vec4  average[4]; // linear albedo (captures)
+    vec4  inv_tiling;
+    vec2  weight_uv;  // scale, bias
+    uint  weights_tex;
+    uint  layers_tex;
+    uint  noise_tex;
     uint  pad0;
     uint  pad1;
+    uint  pad2;
 };
 
 struct GpuLight {
@@ -110,6 +125,7 @@ struct GpuSkinVertex {
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer InstanceBuffer { GpuInstance items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer DrawInstanceBuffer { uint items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer MaterialBuffer { GpuMaterial items[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer TerrainBuffer { GpuTerrain items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer LightBuffer { GpuLight items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer JointBuffer { mat4 items[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer LineBuffer { GpuLineVertex items[]; };
@@ -221,7 +237,17 @@ layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer Fr
     uint  reflection_probe_count;
     uint  reflection_pad;
     DrawInstanceBuffer draw_instances; // instance indices of instanced draws (AE_PASS_INSTANCE_LIST)
-    uvec2 draw_pad;
+    TerrainBuffer terrains; // ADR-0023
+    vec3  fog_color;        // ADR-0023: height fog
+    float fog_density;
+    vec3  fog_sun_color;
+    float fog_sun_exponent;
+    vec3  fog_sun_dir;
+    float fog_height_falloff;
+    float fog_height;
+    float fog_start;
+    float fog_max_opacity;
+    uint  fog_on;
 };
 
 vec3 ae_safe_normalize(vec3 v) { return v * inversesqrt(max(dot(v, v), 1e-12)); }

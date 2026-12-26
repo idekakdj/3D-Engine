@@ -7,6 +7,7 @@
 #include "common/bindless.glsl"
 #include "frame_data.glsl"
 #include "particle_common.glsl"
+#include "fog.glsl"
 
 layout(push_constant, scalar) uniform ParticleDrawPush {
     FrameData       frame;
@@ -98,6 +99,20 @@ void main() {
         vec3  n = vec3(v_uv, sqrt(max(1.0 - dot(v_uv, v_uv), 0.0)));
         float wrap = clamp((dot(n, v_sun_dir) + 0.6) / 1.6, 0.0, 1.0);
         color.rgb *= v_ambient + v_sun * wrap;
+    }
+
+    if (frame.fog_on != 0u) {
+        // The sprite's position from its view depth and this pixel.
+        vec2  ndc = gl_FragCoord.xy * frame.inv_viewport * 2.0 - 1.0;
+        vec4  q = frame.inv_proj * vec4(ndc, 1.0, 1.0);
+        vec3  ray = q.xyz / q.w;
+        vec3  world = (frame.inv_view * vec4(ray * (z / max(-ray.z, 1e-6)), 1.0)).xyz;
+        vec4  fog = ae_fog(frame, world); // rgb = in-scattered colour, a = opacity
+#ifdef AE_PARTICLE_OIT
+        color.rgb = mix(color.rgb, fog.rgb, fog.a);
+#else
+        color.rgb *= 1.0 - fog.a; // additive light is only absorbed
+#endif
     }
 
 #ifdef AE_PARTICLE_OIT

@@ -1,0 +1,38 @@
+// shaders/renderer/dof_composite.comp — full resolution: sharp image, the far layer where this
+// pixel is behind the focus (upsampled from far texels only), the near layer over everything.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common/bindless.glsl"
+#include "dof_common.glsl"
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(uvec2(p), pc.size))) {
+        return;
+    }
+    vec2  uv = (vec2(p) + 0.5) / vec2(pc.size);
+    vec3  color = texelFetch(AE_TEX2D(pc.color_tex), p, 0).rgb;
+    float coc = ae_coc(texelFetch(AE_TEX2D(pc.depth_tex), p, 0).r, uv);
+    float amount = smoothstep(0.5, 2.0, coc);
+    if (amount > 0.0) {
+        ivec2 last = textureSize(AE_TEX2D(pc.far_tex), 0) - 1;
+        vec2  h = (vec2(p) + 0.5) * 0.5 - 0.5;
+        ivec2 base = ivec2(floor(h));
+        vec2  f = h - vec2(base);
+        vec3  sum = vec3(0.0);
+        float weight = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            ivec2 o = ivec2(i & 1, i >> 1);
+            vec4  s = texelFetch(AE_TEX2D(pc.far_tex), clamp(base + o, ivec2(0), last), 0);
+            float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y) * s.a;
+            sum += s.rgb * w;
+            weight += w;
+        }
+        if (weight > 1e-4) {
+            color = mix(color, sum / weight, amount);
+        }
+    }
+    vec4 near = textureLod(AE_TEX2D(pc.near_tex), uv, 0.0);
+    color = color * (1.0 - near.a) + near.rgb;
+    imageStore(ae_img2d_rgba16f[pc.out_img], p, vec4(color, 1.0));
+}

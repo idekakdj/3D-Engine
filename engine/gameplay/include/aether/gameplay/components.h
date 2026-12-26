@@ -15,12 +15,17 @@
 // world scale, axis-aligned). Up to 8 visible, enabled probes are used; the smallest box wins where
 // they overlap. Serialized as "ReflectionProbe".
 //
+// PostProcessComponent (ADR-0023) holds the scene's post effects (auto exposure, fog, colour grading,
+// depth of field; all off by default). The entity's position does not matter; the first visible,
+// enabled one is used. Serialized as "PostProcess".
+//
 // Thread-affinity: plain data; follow the World's rules (main thread for mutation).
 #pragma once
 
 #include "aether/core/handle.h"
 #include "aether/core/reflect.h"
 #include "aether/core/types.h"
+#include "aether/renderer/render_scene.h"
 
 #include <vector>
 
@@ -50,6 +55,13 @@ struct ReflectionProbeComponent {
     bool enabled = true;
 
     AE_REFLECT(ReflectionProbeComponent, AE_FIELD(intensity), AE_FIELD(blend_distance), AE_FIELD(enabled))
+};
+
+struct PostProcessComponent {
+    renderer::PostProcessSettings settings; // delta_time is set by the bridge, not saved
+    bool enabled = true;
+
+    AE_REFLECT(PostProcessComponent, AE_FIELD(enabled))
 };
 
 } // namespace aether::gameplay

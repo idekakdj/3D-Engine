@@ -1,6 +1,7 @@
 // Terrain: file format (round trip, damage), height queries, brushes and undo records, chunk
 // meshes / LOD (no cracks), texture bake, and agreement with physics, scripts' queries and codecs.
 #include "aether/gameplay/component_codecs.h"
+#include "aether/gameplay/components.h"
 #include "aether/gameplay/terrain.h"
 #include "aether/gameplay/terrain_edit.h"
 #include "aether/gameplay/terrain_mesh.h"
@@ -13,6 +14,7 @@
 #include "aether/scene/world.h"
 #if AE_WITH_SCRIPTING
 #include "aether/scripting/script_vm.h"
+#include "post_lua_bindings.h"
 #include "terrain_lua_bindings.h"
 #endif
 
@@ -273,29 +275,58 @@ TEST_CASE("terrain: chunk edges match at equal LOD and skirts cover every LOD mi
     CHECK(worst_gap > 0.1f); // the test terrain really does produce mismatches
 }
 
-TEST_CASE("terrain: texture bake paints layers and rock on slopes") {
+TEST_CASE("terrain: weight map follows the paint and puts rock on slopes") {
     TerrainComponent c;
     c.size       = 64.0f;
     c.max_height = 128.0f;
     TerrainData         d(65);
-    const TerrainLayout l    = terrain_layout(65, 64.0f);
-    auto                mean = [&] {
-        const TerrainChunkTextures t = bake_terrain_chunk(d, c, l, 0, 0, l.texture_size, l.gutter);
-        Vec3                       sum(0.0f);
-        for (usize i = 0; i < t.albedo.size(); i += 4) {
-            sum += Vec3(t.albedo[i], t.albedo[i + 1], t.albedo[i + 2]);
-        }
-        return sum / static_cast<f32>(t.albedo.size() / 4);
-    };
-    const Vec3 grass = mean();
-    CHECK(grass.g > grass.r);
+    const TerrainLayout l   = terrain_layout(65, 64.0f);
+    const u32           row = l.quads + 1;
+    d.set_weights(static_cast<u32>(terrain_chunk_rect(l, 1, 0).x0) + 2, 3, { 0, 0, 255, 0 });
+    auto map = bake_terrain_weights(d, c, l, 1, 0);
+    REQUIRE(map.size() == static_cast<usize>(row) * row * 4);
+    CHECK(map[0] == 255); // flat ground: layer 0
+    CHECK(map[1] == 0);
+    CHECK(map[(3 * row + 2) * 4 + 2] == 255); // the painted sample
     for (u32 z = 0; z < 65; ++z) { // a 60 degree ramp
         for (u32 x = 0; x < 65; ++x) {
             d.set_height(x, z, static_cast<u16>(kTerrainZeroHeight + x * 700));
         }
     }
-    const Vec3 rock = mean();
-    CHECK(rock.r > rock.g);
+    map = bake_terrain_weights(d, c, l, 0, 0);
+    CHECK(map[(row + 5) * 4 + 1] == 255);
+    c.auto_rock = false;
+    CHECK(bake_terrain_weights(d, c, l, 0, 0)[(row + 5) * 4 + 1] == 0);
+}
+
+TEST_CASE("terrain: layer textures hold the images or the tiling grain") {
+    std::array<TerrainImage, kTerrainLayers> images;
+    const TerrainLayerArray                  grain = build_terrain_layers(images);
+    REQUIRE(grain.size == kTerrainGrainSize);
+    REQUIRE(grain.pixels.size() == static_cast<usize>(grain.size) * grain.size * 4 * kTerrainLayers);
+    for (u32 k = 0; k < kTerrainLayers; ++k) { // the average stays near a multiplier of 1
+        CHECK(grain.mean[k].g > 0.7f);
+        CHECK(grain.mean[k].g < 1.35f);
+    }
+    // It tiles: the first and last column differ no more than neighbouring columns do on average.
+    auto column_step = [&](u32 a, u32 b) {
+        f32 sum = 0.0f;
+        for (u32 y = 0; y < grain.size; ++y) {
+            sum += std::abs(static_cast<f32>(grain.pixels[(static_cast<usize>(y) * grain.size + a) * 4]) -
+                            static_cast<f32>(grain.pixels[(static_cast<usize>(y) * grain.size + b) * 4]));
+        }
+        return sum / static_cast<f32>(grain.size);
+    };
+    CHECK(column_step(grain.size - 1, 0) < 1.5f * column_step(100, 101) + 1.0f);
+
+    for (TerrainImage& i : images) {
+        i.assign(static_cast<usize>(kTerrainImageSize) * kTerrainImageSize * 3, 255);
+    }
+    const TerrainLayerArray white = build_terrain_layers(images);
+    CHECK(white.size == kTerrainImageSize);
+    CHECK(white.scale[0] == 1.0f);
+    CHECK(white.mean[3].r == doctest::Approx(1.0f));
+    CHECK(build_terrain_noise().size() == static_cast<usize>(kTerrainNoiseSize) * kTerrainNoiseSize * 4);
 }
 
 TEST_CASE("terrain: heights agree between the mesh, physics and the height query; rays hit") {
@@ -413,3 +444,19 @@ TEST_CASE("terrain: heights agree between the mesh, physics and the height query
     CHECK_FALSE(pw.has_body(e));
     terrain_library().clear();
 }
+
+#if AE_WITH_SCRIPTING
+TEST_CASE("post: the script table reads and writes the active component") {
+    World w;
+    scripting::ScriptVM vm(w);
+    register_post_lua_bindings(vm);
+    CHECK(vm.run_string("assert(post.get('fog') == nil and post.set('fog', true) == false)").has_value());
+    const Entity e = w.create("Post");
+    w.add<PostProcessComponent>(e);
+    CHECK(vm.run_string("assert(post.set('fog', true) and post.set('fog_density', 0.5))").has_value());
+    CHECK(vm.run_string("assert(post.get('fog') == true and post.get('fog_density') == 0.5)").has_value());
+    CHECK(vm.run_string("assert(not post.set('fog', 1) and not post.set('nope', 1) and not post.set('contrast', 0/0))")
+              .has_value());
+    CHECK(w.try_get<PostProcessComponent>(e)->settings.fog_density == 0.5f);
+}
+#endif

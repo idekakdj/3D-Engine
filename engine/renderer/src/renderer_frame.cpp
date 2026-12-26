@@ -2,6 +2,7 @@
 // render-graph pass setup (shadows -> prepass -> SSAO -> light culling -> forward+ ->
 // TAA -> bloom -> tonemap -> debug lines).
 #include "renderer_impl.h"
+#include "post_math.h"
 
 #include "format_utils.h"
 
@@ -204,6 +205,8 @@ void RendererImpl::resolve_instances(const RenderScene& scene, GpuInstance* gpu,
                 r.material = in.material.index() + 1;
                 r.blend = static_cast<u8>(mat->desc.blend);
                 r.double_sided = mat->desc.double_sided;
+                r.terrain = (material_table_[r.material].flags & kMaterialFlagTerrain) != 0 && !r.skinned && !r.skin_arena && !r.double_sided &&
+                            r.blend == static_cast<u8>(BlendMode::Opaque);
             }
             gi.material = r.material;
             gi.flags = in.flags & instance_flags::kKnownMask;
@@ -566,6 +569,9 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
             // ADR-0010: static meshes with meshlets go through the task + mesh shaders.
             const bool meshlet = gpu_.meshlets && !r.skin_arena && !r.skinned && r.meshlet_count > 0;
             c.batch = draw_batch_index(r.skinned, masked, r.double_sided, r.skin_arena, meshlet);
+            if (r.terrain) {
+                c.batch = kBatchTerrain | (meshlet ? kBatchMeshlet : 0u);
+            }
             c.first_index = r.first_index;
             c.index_count = r.index_count;
             c.vertex_offset = r.vertex_offset;
@@ -591,7 +597,8 @@ void RendererImpl::build_draw_lists(const RenderScene& scene) {
                 d.pipeline = mesh_pipeline_index(MeshPass::Depth, r.skinned, masked, r.double_sided);
                 d.key = (static_cast<u64>(d.pipeline) << 40) | depth_key(r.view_depth); // front-to-back
                 prepass_draws_.push_back(d);
-                d.pipeline = mesh_pipeline_index(MeshPass::Forward, r.skinned, false, r.double_sided);
+                d.pipeline = r.terrain ? pipeline_index(PipelineId::TerrainForward)
+                                       : mesh_pipeline_index(MeshPass::Forward, r.skinned, false, r.double_sided);
                 d.key = (static_cast<u64>(d.pipeline) << 40) | (static_cast<u64>(d.skin_arena) << 32) |
                         r.material;
                 opaque_draws_.push_back(d);
@@ -739,13 +746,16 @@ void RendererImpl::draw_gpu_batches(rhi::CommandList& cmd, MeshPass pass, rhi::B
             continue;
         }
         const bool meshlet = (b & kBatchMeshlet) != 0;
-        const bool skinned = (b & 8u) != 0;
+        const bool terrain = (b & ~kBatchMeshlet) == kBatchTerrain; // ADR-0023
+        const bool skinned = !terrain && (b & 8u) != 0;
         const bool masked = (b & 4u) != 0;
         const bool double_sided = (b & 2u) != 0;
         const bool skin_arena = (b & 1u) != 0;
         if (meshlet) {
             // ADR-0010: task + mesh shaders; the command array holds GpuMeshTaskCommands.
-            const u32                 mp = meshlet_pipeline_index(pass, depth_like && masked, double_sided);
+            const u32 mp = terrain && pass == MeshPass::Forward
+                               ? kMeshletTerrainForward
+                               : meshlet_pipeline_index(pass, depth_like && masked, double_sided);
             const rhi::PipelineHandle p = pipelines_->get(mp);
             if (!p.is_valid()) {
                 continue;
@@ -780,7 +790,9 @@ void RendererImpl::draw_gpu_batches(rhi::CommandList& cmd, MeshPass pass, rhi::B
             }
             continue;
         }
-        const u32  pipeline = mesh_pipeline_index(pass, skinned, depth_like && masked, double_sided);
+        const u32  pipeline = terrain && pass == MeshPass::Forward
+                                  ? pipeline_index(PipelineId::TerrainForward)
+                                  : mesh_pipeline_index(pass, skinned, depth_like && masked, double_sided);
         const rhi::PipelineHandle p = pipelines_->get(pipeline);
         if (!p.is_valid()) {
             continue;
@@ -1602,6 +1614,7 @@ void RendererImpl::write_frame_constants(const RenderScene& scene, GpuFrame& f, 
     f.shadow_fade_start = shadow_dist * 0.9f;
     f.shadow_normal_bias = 1.5f;
     f.cascade_blend = 0.1f;
+    write_fog(scene, f);
 }
 
 // ===========================================================================
@@ -1670,6 +1683,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     const u64 bytes = FrameArena::padded(sizeof(GpuFrame)) +
                       FrameArena::padded(std::max<usize>(n_inst, 1) * sizeof(GpuInstance)) +
                       FrameArena::padded(material_table_.size() * sizeof(GpuMaterial)) +
+                      FrameArena::padded(std::max<usize>(terrain_table_.size(), 1) * sizeof(GpuTerrain)) +
                       FrameArena::padded(std::max<usize>(gpu_lights_.size(), 1) * sizeof(GpuLight)) +
                       FrameArena::padded(std::max<usize>(n_joints, 1) * sizeof(Mat4)) +
                       FrameArena::padded(std::max<u32>(line_vertex_count_, 1) * sizeof(GpuLineVertex)) +
@@ -1704,6 +1718,15 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
         !a_gi_slots.valid() || !a_refl.valid() || !a_part.valid()) {
         cmd.pop_debug_group();
         return;
+    }
+
+    const auto a_terrain = frame_arena_.allocate_array<GpuTerrain>(std::max<usize>(terrain_table_.size(), 1));
+    if (!a_terrain.valid()) {
+        cmd.pop_debug_group();
+        return;
+    }
+    if (!terrain_table_.empty()) {
+        std::memcpy(a_terrain.cpu, terrain_table_.data(), terrain_table_.size() * sizeof(GpuTerrain));
     }
 
     const auto a_no_lod = frame_arena_.allocate(sizeof(LodTable));
@@ -1778,6 +1801,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     GpuFrame frame;
     write_frame_constants(scene, frame, a_inst.gpu, a_mat.gpu, a_light.gpu, a_joint.gpu, a_line.gpu);
     frame.user_ids = a_uid.gpu;
+    frame.terrains = a_terrain.gpu;
     // Always valid memory, also when the list could not be allocated (and is then not read).
     frame.draw_instances = instance_list_gpu_ != 0 ? instance_list_gpu_ : a_inst.gpu;
     if (!spot_shadows_.empty()) { // ADR-0012
@@ -2633,6 +2657,16 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                                                   stats_.draw_calls);
     }
 
+    // ---- post effects (ADR-0023): no passes unless the scene turns them on ----
+    RGBuffer exposure;
+    if (!debug) {
+        scene_color = add_depth_of_field(g, scene, scene_color, depth, size);
+        exposure = add_auto_exposure(g, scene, scene_color, size);
+    }
+    if (!exposure.valid()) {
+        exposure_valid_ = false;
+    }
+
     // ---- bloom: dual-filter chain, one texture per level ----
     RGTexture bloom;
     u32       bloom_levels = 0;
@@ -2701,20 +2735,34 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
     }
 
     // ---- tonemap (+ debug views) into the caller's target ----
-    const rhi::PipelineHandle tonemap = pipelines_->get_for_format(PipelineId::Tonemap, target.format);
+    const PostProcessSettings& post = scene.post;
+    const bool post_fx = !debug && (exposure.valid() || post.color_grading) &&
+                         pipelines_->get_for_format(PipelineId::TonemapPost, target.format).is_valid();
+    const rhi::PipelineHandle tonemap = pipelines_->get_for_format(
+        post_fx ? PipelineId::TonemapPost : PipelineId::Tonemap, target.format);
     const UVec2               out_size = target.extent;
     if (tonemap.is_valid()) {
         const f32 bloom_intensity = bloom_levels > 0 ? std::clamp(settings_.bloom_intensity, 0.0f, 1.0f) : 0.0f;
         const f32 bloom_norm = bloom_levels > 0 ? 1.0f / static_cast<f32>(bloom_levels) : 1.0f;
-        const f32  exposure = scene.view.exposure;
+        const f32  camera_exposure =
+            scene.view.exposure * (scene.post.color_grading && !debug ? std::exp2(scene.post.exposure_compensation) : 1.0f);
         const u32  debug_view = static_cast<u32>(settings_.debug_view);
         const bool oetf = is_unorm_color_format(target.format);
-        g.add_pass("Tonemap")
-            .read(scene_color, rhi::ResourceState::ShaderRead)
+        TonemapPostPush fx;
+        if (post_fx) {
+            fx = make_tonemap_post(post);
+            fx.exposure_state = frame_addr; // valid memory when auto exposure is off (not read)
+        }
+        const bool auto_on = post_fx && exposure.valid();
+        RGPassBuilder tone = g.add_pass("Tonemap");
+        tone.read(scene_color, rhi::ResourceState::ShaderRead)
             .read(bloom, rhi::ResourceState::ShaderRead)
-            .write(out, rhi::ResourceState::ColorAttachment)
-            .execute([this, scene_color, bloom, out, out_size, tonemap, bloom_intensity, bloom_norm, exposure,
-                      debug_view, oetf](RGContext& ctx) {
+            .write(out, rhi::ResourceState::ColorAttachment);
+        if (auto_on) {
+            tone.read(exposure, rhi::ResourceState::ShaderRead);
+        }
+        tone.execute([this, scene_color, bloom, out, out_size, tonemap, bloom_intensity, bloom_norm,
+                      camera_exposure, debug_view, oetf, fx, post_fx, auto_on, exposure](RGContext& ctx) {
                 rhi::RenderingInfo ri;
                 ri.render_area = out_size;
                 ri.color.push_back(rhi::ColorAttachment{ ctx.texture(out), 0, 0, rhi::LoadOp::DontCare,
@@ -2726,13 +2774,22 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                 TonemapPush p;
                 p.color_tex = ctx.sampled(scene_color);
                 p.bloom_tex = ctx.sampled(bloom);
-                p.exposure = exposure;
+                p.exposure = camera_exposure;
                 p.bloom_intensity = bloom_intensity;
                 p.bloom_norm = bloom_norm;
                 p.debug_view = debug_view;
                 p.apply_oetf = oetf ? 1u : 0u;
                 p.inv_target_size = Vec2(1.0f) / Vec2(out_size);
-                ctx.cmd.push_constants(rhi::ShaderStage::AllGraphics, 0, sizeof(p), &p);
+                if (post_fx) {
+                    TonemapPostPush q = fx;
+                    q.base = p;
+                    if (auto_on) {
+                        q.exposure_state = ctx.address(exposure);
+                    }
+                    ctx.cmd.push_constants(rhi::ShaderStage::AllGraphics, 0, sizeof(q), &q);
+                } else {
+                    ctx.cmd.push_constants(rhi::ShaderStage::AllGraphics, 0, sizeof(p), &p);
+                }
                 ctx.cmd.draw(3);
                 ++stats_.draw_calls;
                 ctx.cmd.end_rendering();
@@ -2804,6 +2861,9 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
     }
 
     g.compile();
+    for (const auto& p : g.pass_infos()) {
+        stats_.render_passes += p.culled ? 0u : 1u;
+    }
     if (shadow.valid()) {
         shadow_map_.state = g.final_state(shadow);
     }

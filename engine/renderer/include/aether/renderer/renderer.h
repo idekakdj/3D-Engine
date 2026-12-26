@@ -15,6 +15,7 @@
 #include "aether/renderer/render_scene.h"
 #include "aether/rhi/device.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -54,6 +55,18 @@ struct TextureUpload {
 
 enum class BlendMode : u8 { Opaque = 0, Masked, Translucent };
 
+// ADR-0023 (additive): a terrain surface. The forward pass blends four tiling layers per pixel
+// instead of reading base_color_tex; GI / reflection captures use the layers' average colours.
+struct TerrainSurface {
+    TextureHandle weights; // RGBA8Unorm: weight of layer 0..3, one texel per height sample
+    TextureHandle layers;  // RGBA8Srgb, 4 array layers: the tiling layer textures (with mips)
+    TextureHandle noise;   // RGBA8Unorm tiling noise: ragged layer borders and macro variation
+    std::array<Vec4, 4> tint{};    // rgb = linear factor of the layer texture, a = roughness
+    std::array<Vec3, 4> average{}; // linear albedo of each tinted layer (captures)
+    Vec4 inv_tiling{ 1.0f };       // repeats per metre of each layer (terrain-local X/Z)
+    Vec2 weight_uv{ 1.0f, 0.0f };  // scale and bias from the mesh's uv0 to the weight map
+};
+
 struct MaterialDesc {
     Vec4          base_color{ 1.0f };
     Vec3          emissive{ 0.0f };
@@ -70,6 +83,8 @@ struct MaterialDesc {
     TextureHandle occlusion_tex;
     TextureHandle emissive_tex;
     std::string   debug_name;
+    // Set = terrain shading (opaque, single-sided, unskinned meshes; instance translation = origin).
+    std::optional<TerrainSurface> terrain;
 };
 
 // Equirectangular HDR environment. The renderer derives the skybox cubemap, diffuse
@@ -206,6 +221,8 @@ struct RendererStats {
     u32 particle_slots = 0;
     // LOD (additive): `triangles` had every mesh been drawn at LOD 0.
     u32 triangles_full = 0;
+    // ADR-0023 (additive): render-graph passes of the frame.
+    u32 render_passes = 0;
 };
 
 struct RendererDesc {

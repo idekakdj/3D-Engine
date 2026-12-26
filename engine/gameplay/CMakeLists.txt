@@ -62,6 +62,7 @@ aether_add_module(gameplay
         src/terrain_render.cpp
         src/terrain_scene.cpp
         src/terrain_lua_bindings.cpp
+        src/post_lua_bindings.cpp
     PUBLIC_DEPS
         aether::core
         aether::scene

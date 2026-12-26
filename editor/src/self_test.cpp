@@ -609,8 +609,25 @@ void EditorApp::self_test_tick() {
             return;
         }
         const Entity fx = ent(0);
-        check(fx != kNullEntity && w.has<ParticleEmitterComponent>(fx), "particle effect entity created");
-        check(renderer().stats().particle_emitters == 1, "particles preview in edit mode");
+        if (self_test_frame_ == 30) {
+            check(fx != kNullEntity && w.has<ParticleEmitterComponent>(fx), "particle effect entity created");
+            check(renderer().stats().particle_emitters == 1, "particles preview in edit mode");
+            if (fx != kNullEntity) {
+                w.destroy(fx);
+            }
+            // Create > Post Processing with every effect on; the inspector is open on it (ADR-0023).
+            const Entity post = create_entity(CreateKind::PostProcess);
+            if (auto* c = w.try_get<gameplay::PostProcessComponent>(post)) {
+                c->settings.auto_exposure = c->settings.fog = c->settings.color_grading =
+                    c->settings.depth_of_field = true;
+            }
+            self_test_uuids_ = { scene::uuid_of(w, post) };
+            return;
+        }
+        if (self_test_frame_ < 40) {
+            return;
+        }
+        check(fx != kNullEntity && w.has<gameplay::PostProcessComponent>(fx), "post processing entity created");
         if (fx != kNullEntity) {
             w.destroy(fx);
         }
