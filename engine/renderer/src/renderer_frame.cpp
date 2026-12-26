@@ -314,6 +314,14 @@ void RendererImpl::hash_frame_content(const RenderScene& scene) {
     h.add_value(scene.gi.probe_counts);
     h.add_value(scene.gi.intensity);
     h.add(scene.gi.enabled ? 1u : 0u);
+    h.add(scene.extra_gi_volumes.size());
+    for (const GiVolume& v : scene.extra_gi_volumes) {
+        h.add_value(v.min);
+        h.add_value(v.max);
+        h.add_value(v.probe_counts);
+        h.add_value(v.intensity);
+        h.add(v.enabled ? 1u : 0u);
+    }
     for (const ReflectionProbe& p : scene.reflection_probes) {
         h.add(p.id);
         h.add_value(p.position);
@@ -324,7 +332,7 @@ void RendererImpl::hash_frame_content(const RenderScene& scene) {
     }
     const RendererSettings& s = settings_;
     h.add((s.shadows ? 1u : 0u) | (s.spot_shadows ? 2u : 0u) | (s.point_shadows ? 4u : 0u) | (s.ibl ? 8u : 0u) |
-          (s.gi ? 16u : 0u));
+          (s.gi ? 16u : 0u) | (s.gi_visibility ? 32u : 0u));
     for (const u32 v : { s.shadow_map_size, s.shadow_cascades, s.spot_shadow_map_size, s.max_spot_shadows,
                          s.point_shadow_map_size, s.max_point_shadows, s.gi_capture_size, s.reflection_probe_size }) {
         h.add(v);
@@ -339,7 +347,9 @@ void RendererImpl::hash_frame_content(const RenderScene& scene) {
 void RendererImpl::invalidate_cached_work() {
     spot_cache_ = {};
     point_cache_ = {};
-    gi_.stable_captures = 0;
+    for (GiVolumeState& v : gi_.volumes) {
+        v.stable_captures = 0;
+    }
     refl_stable_ = 0;
 }
 
@@ -769,6 +779,7 @@ void RendererImpl::draw_gpu_batches(rhi::CommandList& cmd, MeshPass pass, rhi::B
             mpush.view_index = push.view_index;
             mpush.pass_flags = push.pass_flags;
             mpush.ssao_tex = push.ssao_tex;
+            mpush.ssr_tex = push.ssr_tex;
             mpush.candidates = gpu_.candidates_gpu;
             mpush.vertices = device_.buffer_device_address(geometry_.static_vertex_buffer());
             mpush.cone_culling = double_sided ? 0u : 1u;
@@ -1131,76 +1142,174 @@ void RendererImpl::ensure_point_shadow_map() {
 // GI probe volume (ADR-0016)
 // ===========================================================================
 void RendererImpl::setup_gi(const RenderScene& scene) {
-    gi_.active = false;
+    gi_.count = 0;
     gi_.slots.clear();
     gi_.views.clear();
+    for (GiVolumeState& s : gi_.volumes) {
+        s.active = false;
+        s.slot_count = 0;
+    }
+    stats_.gi_volumes = 0;
     stats_.gi_probes = 0;
     stats_.gi_probes_updated = 0;
-    const GiVolume& v = scene.gi;
-    if (!settings_.gi || !v.enabled || !pipelines_->valid(PipelineId::GiProject) ||
+    if (!settings_.gi || !pipelines_->valid(PipelineId::GiProject) ||
         !pipelines_->get(mesh_pipeline_index(MeshPass::GiCapture, false, false, false)).is_valid()) {
         return;
     }
-    const Vec3 lo = glm::min(v.min, v.max);
-    const Vec3 hi = glm::max(v.min, v.max);
-    if (!(hi.x - lo.x > 1e-3f && hi.y - lo.y > 1e-3f && hi.z - lo.z > 1e-3f)) {
-        return;
-    }
-    UVec3 counts = glm::clamp(v.probe_counts, UVec3(2u), UVec3(kMaxGiProbeAxis));
-    while (u64(counts.x) * counts.y * counts.z > kMaxGiProbes) { // shrink the densest axis
-        u32& axis = counts.x >= counts.y && counts.x >= counts.z ? counts.x : (counts.y >= counts.z ? counts.y : counts.z);
-        axis = std::max(2u, axis - 1u);
-    }
-    const u32 total = counts.x * counts.y * counts.z;
-    if (lo != gi_.min || hi != gi_.max || counts != gi_.counts) {
-        gi_.min = lo;
-        gi_.max = hi;
-        gi_.counts = counts;
-        gi_.cursor = 0;
-        gi_.clear = true; // stale probes of another volume must not light this one
-    }
-    u32 slots = std::min({ std::clamp(settings_.gi_probes_per_frame, 1u, kMaxGiProbesPerFrame), total });
-    if (!ensure_gi_resources(total)) {
-        return;
-    }
-    // Converged and nothing changed: drop to a trickle.
-    if (gi_.clear || gi_.content != content_hash_) {
-        gi_.content = content_hash_;
-        gi_.stable_captures = 0;
-    }
-    const u64 settled = static_cast<u64>(total) * settings_.gi_converge_refreshes;
-    if (settled != 0 && gi_.stable_captures >= settled) {
-        slots = std::min(slots, settings_.gi_idle_probes_per_frame);
-    } else {
-        gi_.stable_captures += slots;
-    }
-    gi_.active = true;
-    stats_.gi_probes = total;
 
-    const Vec3 spacing = (hi - lo) / Vec3(counts - UVec3(1u));
-    const f32  near_z = 0.02f;
-    const f32  far_z = glm::length(hi - lo) + 2.0f * std::max({ spacing.x, spacing.y, spacing.z }) + 1.0f;
-    const Mat4 proj = to_reverse_z(perspective(90.0f * kDeg2Rad, 1.0f, near_z, far_z), near_z);
-    gi_.cursor %= total;
-    for (u32 s = 0; s < slots; ++s) {
-        const u32   probe = (gi_.cursor + s) % total;
-        const UVec3 c(probe % counts.x, (probe / counts.x) % counts.y, probe / (counts.x * counts.y));
-        const Vec3  pos = lo + Vec3(c) * spacing;
-        gi_.slots.push_back(probe);
-        for (u32 f = 0; f < kPointShadowFaces; ++f) {
-            const PointShadowFace face = point_shadow_face(f);
-            SpotShadowSetup       vs;
-            vs.view_proj = proj * look_at(pos, pos + face.forward, face.up);
-            vs.frustum = extract_frustum(vs.view_proj, true, false);
-            vs.layer = s * kPointShadowFaces + f;
-            // 90 degree faces: half the capture size is one unit at distance 1.
-            vs.lod = make_lod_view(pos, 0.5f * static_cast<f32>(std::clamp(settings_.gi_capture_size, 8u, 64u)),
-                                   lod_threshold(kLodGiScale), near_z, false);
-            gi_.views.push_back(vs);
+    // ---- the usable volumes, smallest box first (the order the shader layers them in) ----
+    struct Box {
+        Vec3  lo, hi;
+        UVec3 counts;
+        f32   intensity;
+    };
+    std::vector<Box> boxes;
+    auto add = [&boxes](const GiVolume& v) {
+        const Vec3 lo = glm::min(v.min, v.max);
+        const Vec3 hi = glm::max(v.min, v.max);
+        if (!v.enabled || !(hi.x - lo.x > 1e-3f && hi.y - lo.y > 1e-3f && hi.z - lo.z > 1e-3f)) {
+            return;
+        }
+        UVec3 counts = glm::clamp(v.probe_counts, UVec3(2u), UVec3(kMaxGiProbeAxis));
+        while (u64(counts.x) * counts.y * counts.z > kMaxGiProbes) { // shrink the densest axis
+            u32& axis = counts.x >= counts.y && counts.x >= counts.z ? counts.x
+                                                                     : (counts.y >= counts.z ? counts.y : counts.z);
+            axis = std::max(2u, axis - 1u);
+        }
+        boxes.push_back(Box{ lo, hi, counts, std::max(v.intensity, 0.0f) });
+    };
+    add(scene.gi);
+    for (const GiVolume& v : scene.extra_gi_volumes) {
+        add(v);
+    }
+    std::stable_sort(boxes.begin(), boxes.end(), [](const Box& a, const Box& b) {
+        const Vec3 x = a.hi - a.lo, y = b.hi - b.lo;
+        return x.x * x.y * x.z < y.x * y.y * y.z;
+    });
+    if (boxes.size() > kMaxGiVolumes) {
+        if (!gi_.too_many_logged) {
+            gi_.too_many_logged = true;
+            AE_LOG_WARN("Renderer", "{} GI volumes, only the {} smallest are used", boxes.size(), kMaxGiVolumes);
+        }
+        boxes.resize(kMaxGiVolumes);
+    } else {
+        gi_.too_many_logged = false;
+    }
+    if (boxes.empty()) {
+        return;
+    }
+
+    // ---- match them to the persistent states (same box and grid keeps its probes) ----
+    std::array<i32, kMaxGiVolumes>  state_of{};
+    std::array<bool, kMaxGiVolumes> claimed{};
+    for (std::size_t b = 0; b < boxes.size(); ++b) {
+        state_of[b] = -1;
+        for (u32 s = 0; s < kMaxGiVolumes; ++s) {
+            const GiVolumeState& v = gi_.volumes[s];
+            if (!claimed[s] && v.buffer.is_valid() && v.min == boxes[b].lo && v.max == boxes[b].hi &&
+                v.counts == boxes[b].counts) {
+                state_of[b] = static_cast<i32>(s);
+                claimed[s] = true;
+                break;
+            }
         }
     }
-    gi_.cursor = (gi_.cursor + slots) % total;
-    stats_.gi_probes_updated = slots;
+    for (std::size_t b = 0; b < boxes.size(); ++b) {
+        for (u32 s = 0; s < kMaxGiVolumes && state_of[b] < 0; ++s) {
+            if (!claimed[s]) {
+                state_of[b] = static_cast<i32>(s);
+                claimed[s] = true;
+            }
+        }
+    }
+    for (u32 s = 0; s < kMaxGiVolumes; ++s) { // free what belonged to volumes that are gone
+        if (!claimed[s] && gi_.volumes[s].buffer.is_valid()) {
+            device_.destroy(gi_.volumes[s].buffer);
+            gi_.volumes[s] = GiVolumeState{};
+        }
+    }
+    if (!ensure_gi_capture()) {
+        return;
+    }
+
+    std::array<u32, kMaxGiVolumes> want{};
+    std::array<u32, kMaxGiVolumes> all{};
+    bool                           unsettled = false;
+    for (std::size_t b = 0; b < boxes.size(); ++b) {
+        const u32      s = static_cast<u32>(state_of[b]);
+        GiVolumeState& v = gi_.volumes[s];
+        const Box&     box = boxes[b];
+        const u32      total = box.counts.x * box.counts.y * box.counts.z;
+        if (box.lo != v.min || box.hi != v.max || box.counts != v.counts || v.visibility != settings_.gi_visibility) {
+            v.min = box.lo;
+            v.max = box.hi;
+            v.counts = box.counts;
+            v.visibility = settings_.gi_visibility;
+            v.cursor = 0;
+            v.clear = true; // stale probes of another volume must not light this one
+        }
+        if (!ensure_gi_buffer(v, total)) {
+            continue;
+        }
+        v.intensity = box.intensity;
+        v.probes = total;
+        v.active = true;
+        gi_.order[gi_.count++] = s;
+        stats_.gi_probes += total;
+        // Converged and nothing changed: the volume only takes part in the idle trickle.
+        if (v.clear || v.content != content_hash_) {
+            v.content = content_hash_;
+            v.stable_captures = 0;
+        }
+        const u64 settled = static_cast<u64>(total) * settings_.gi_converge_refreshes;
+        all[s] = total;
+        if (settled == 0 || v.stable_captures < settled) {
+            want[s] = total;
+            unsettled = true;
+        }
+    }
+    stats_.gi_volumes = gi_.count;
+    u32 budget = std::clamp(settings_.gi_probes_per_frame, 1u, kMaxGiProbesPerFrame);
+    if (!unsettled) {
+        want = all;
+        budget = std::min(budget, settings_.gi_idle_probes_per_frame);
+    }
+    const auto share = gi_split_budget(budget, want, gi_.rotation++);
+
+    const f32 near_z = 0.02f;
+    for (u32 k = 0; k < gi_.count; ++k) {
+        GiVolumeState& v = gi_.volumes[gi_.order[k]];
+        v.slot_base = static_cast<u32>(gi_.slots.size());
+        v.slot_count = share[gi_.order[k]];
+        if (unsettled) {
+            v.stable_captures += v.slot_count;
+        }
+        const Vec3 spacing = (v.max - v.min) / Vec3(v.counts - UVec3(1u));
+        const f32  far_z =
+            glm::length(v.max - v.min) + 2.0f * std::max({ spacing.x, spacing.y, spacing.z }) + 1.0f;
+        const Mat4 proj = to_reverse_z(perspective(90.0f * kDeg2Rad, 1.0f, near_z, far_z), near_z);
+        v.cursor %= v.probes;
+        for (u32 n = 0; n < v.slot_count; ++n) {
+            const u32   probe = (v.cursor + n) % v.probes;
+            const UVec3 c(probe % v.counts.x, (probe / v.counts.x) % v.counts.y, probe / (v.counts.x * v.counts.y));
+            const Vec3  pos = v.min + Vec3(c) * spacing;
+            const u32   slot = static_cast<u32>(gi_.slots.size());
+            gi_.slots.push_back(probe);
+            for (u32 f = 0; f < kPointShadowFaces; ++f) {
+                const PointShadowFace face = point_shadow_face(f);
+                SpotShadowSetup       vs;
+                vs.view_proj = proj * look_at(pos, pos + face.forward, face.up);
+                vs.frustum = extract_frustum(vs.view_proj, true, false);
+                vs.layer = slot * kPointShadowFaces + f;
+                // 90 degree faces: half the capture size is one unit at distance 1.
+                vs.lod = make_lod_view(pos, 0.5f * static_cast<f32>(std::clamp(settings_.gi_capture_size, 8u, 64u)),
+                                       lod_threshold(kLodGiScale), near_z, false);
+                gi_.views.push_back(vs);
+            }
+        }
+        v.cursor = (v.cursor + v.slot_count) % v.probes;
+    }
+    stats_.gi_probes_updated = static_cast<u32>(gi_.slots.size());
 }
 
 void RendererImpl::cull_gi(const RenderScene& scene) {
@@ -1212,24 +1321,28 @@ void RendererImpl::cull_gi(const RenderScene& scene) {
     }
 }
 
-bool RendererImpl::ensure_gi_resources(u32 probes) {
-    if (!gi_.buffer.is_valid() || gi_.capacity < probes) {
-        if (gi_.buffer.is_valid()) {
-            device_.destroy(gi_.buffer); // deferred past in-flight frames by the device
-        }
-        rhi::BufferDesc d;
-        d.size = static_cast<u64>(probes) * sizeof(GpuGiProbe);
-        d.usage = rhi::BufferUsage::Storage | rhi::BufferUsage::TransferDst;
-        d.debug_name = "GI.Probes";
-        gi_.buffer = device_.create_buffer(d);
-        gi_.capacity = gi_.buffer.is_valid() ? probes : 0u;
-        gi_.state = rhi::ResourceState::Undefined;
-        gi_.clear = true;
-        if (!gi_.buffer.is_valid()) {
-            AE_LOG_ERROR("Renderer", "GI probe buffer creation failed ({} probes)", probes);
-            return false;
-        }
+bool RendererImpl::ensure_gi_buffer(GiVolumeState& v, u32 probes) {
+    if (v.buffer.is_valid() && v.capacity >= probes) {
+        return true;
     }
+    if (v.buffer.is_valid()) {
+        device_.destroy(v.buffer); // deferred past in-flight frames by the device
+    }
+    rhi::BufferDesc d;
+    d.size = static_cast<u64>(probes) * sizeof(GpuGiProbe);
+    d.usage = rhi::BufferUsage::Storage | rhi::BufferUsage::TransferDst;
+    d.debug_name = "GI.Probes";
+    v.buffer = device_.create_buffer(d);
+    v.capacity = v.buffer.is_valid() ? probes : 0u;
+    v.state = rhi::ResourceState::Undefined;
+    v.clear = true;
+    if (!v.buffer.is_valid()) {
+        AE_LOG_ERROR("Renderer", "GI probe buffer creation failed ({} probes)", probes);
+    }
+    return v.buffer.is_valid();
+}
+
+bool RendererImpl::ensure_gi_capture() {
     const u32 size = std::clamp(settings_.gi_capture_size, 8u, 64u);
     const u32 layers = std::clamp(settings_.gi_probes_per_frame, 1u, kMaxGiProbesPerFrame) * kPointShadowFaces;
     if (gi_capture_color_.texture.is_valid() && gi_capture_color_.size.x == size && gi_capture_color_.layers == layers) {
@@ -1458,8 +1571,11 @@ void RendererImpl::setup_reflections(const RenderScene& scene) {
     }
     // Realtime re-captures slow down once every probe saw the unchanged scene often enough. Captures
     // see the GI volume, so it has to settle first.
-    const bool gi_settling = gi_.active && settings_.gi_converge_refreshes != 0 &&
-                             gi_.stable_captures < static_cast<u64>(stats_.gi_probes) * settings_.gi_converge_refreshes;
+    bool gi_settling = false;
+    for (const GiVolumeState& v : gi_.volumes) {
+        gi_settling |= v.active && settings_.gi_converge_refreshes != 0 &&
+                       v.stable_captures < static_cast<u64>(v.probes) * settings_.gi_converge_refreshes;
+    }
     if (refl_content_ != content_hash_ || gi_settling || refl_update_ >= 0) {
         refl_content_ = content_hash_;
         refl_stable_ = 0;
@@ -1548,11 +1664,35 @@ void RendererImpl::ensure_history() {
     history_valid_ = false;
 }
 
+bool RendererImpl::ensure_ssr_history(UVec2 half) {
+    if (ssr_history_.texture.is_valid() && ssr_history_.size == half) {
+        return true;
+    }
+    destroy_persistent(ssr_history_);
+    ssr_history_valid_ = false;
+    rhi::TextureDesc d;
+    d.format = kHdrFormat;
+    d.width = half.x;
+    d.height = half.y;
+    d.usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::Storage;
+    d.debug_name = "SSR.History";
+    ssr_history_.texture = device_.create_texture(d);
+    if (!ssr_history_.texture.is_valid()) {
+        return false;
+    }
+    ssr_history_.sampled = device_.register_texture(ssr_history_.texture, linear_clamp_);
+    ssr_history_.storage = device_.register_storage_texture(ssr_history_.texture, 0);
+    ssr_history_.size = half;
+    ssr_history_.state = rhi::ResourceState::Undefined;
+    return true;
+}
+
 // ===========================================================================
 // Frame constants
 // ===========================================================================
 void RendererImpl::write_frame_constants(const RenderScene& scene, GpuFrame& f, u64 instances,
                                          u64 materials, u64 lights, u64 joints, u64 lines) {
+    f.ssr_max_roughness = std::max(settings_.ssr_max_roughness, 0.0f);
     f.instances = instances;
     f.materials = materials;
     f.lights = lights;
@@ -1692,6 +1832,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
                       FrameArena::padded(std::max<usize>(n_inst, 1) * sizeof(u32)) +
                       FrameArena::padded(kMaxViewTableEntries * sizeof(GpuSpotShadow)) +
                       FrameArena::padded(kMaxGiProbesPerFrame * sizeof(u32)) +
+                      FrameArena::padded(kMaxGiVolumes * sizeof(GpuGiVolume)) +
                       FrameArena::padded(kMaxReflectionProbes * sizeof(GpuReflectionProbe)) +
                       FrameArena::padded(ParticleSystem::upload_bytes(scene)) +
                       FrameArena::padded(sizeof(LodTable)) +
@@ -1711,11 +1852,12 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
     const auto a_uid = frame_arena_.allocate_array<u32>(std::max<usize>(n_inst, 1));
     const auto a_spot = frame_arena_.allocate_array<GpuSpotShadow>(kMaxViewTableEntries);
     const auto a_gi_slots = frame_arena_.allocate_array<u32>(kMaxGiProbesPerFrame);
+    const auto a_gi_volumes = frame_arena_.allocate_array<GpuGiVolume>(kMaxGiVolumes);
     const auto a_refl = frame_arena_.allocate_array<GpuReflectionProbe>(kMaxReflectionProbes);
     const auto a_part = frame_arena_.allocate(std::max<u64>(ParticleSystem::upload_bytes(scene), 4));
     if (!a_frame.valid() || !a_inst.valid() || !a_mat.valid() || !a_light.valid() || !a_joint.valid() ||
         !a_line.valid() || !a_cull.valid() || !a_cull_view.valid() || !a_uid.valid() || !a_spot.valid() ||
-        !a_gi_slots.valid() || !a_refl.valid() || !a_part.valid()) {
+        !a_gi_slots.valid() || !a_gi_volumes.valid() || !a_refl.valid() || !a_part.valid()) {
         cmd.pop_debug_group();
         return;
     }
@@ -1818,7 +1960,7 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
         frame.spot_shadow_map = stats_.spot_shadow_maps > 0 ? didx(spot_shadow_map_.sampled) : kGpuInvalidIndex;
         frame.spot_shadow_count = static_cast<u32>(spot_shadows_.size());
     }
-    if (gi_.active) { // ADR-0016: capture views follow the shadow views in the same table
+    if (gi_.count > 0) { // ADR-0016: capture views follow the shadow views in the same table
         auto* dst = static_cast<GpuSpotShadow*>(a_spot.cpu) + kMaxLocalShadowViews;
         for (u32 i = 0; i < gi_.views.size(); ++i) {
             GpuSpotShadow g;
@@ -1829,14 +1971,22 @@ void RendererImpl::render(const RenderScene& scene, rhi::CommandList& cmd, const
             std::memcpy(a_gi_slots.cpu, gi_.slots.data(), gi_.slots.size() * sizeof(u32));
         }
         gi_.slots_gpu = a_gi_slots.gpu;
-        const Vec3 spacing = (gi_.max - gi_.min) / Vec3(gi_.counts - UVec3(1u));
+        for (u32 k = 0; k < gi_.count; ++k) {
+            const GiVolumeState& v = gi_.volumes[gi_.order[k]];
+            const Vec3           spacing = (v.max - v.min) / Vec3(v.counts - UVec3(1u));
+            GpuGiVolume          gv;
+            gv.probes = device_.buffer_device_address(v.buffer);
+            gv.min = v.min;
+            gv.intensity = v.intensity;
+            gv.inv_spacing = Vec3(1.0f) / spacing;
+            gv.normal_bias = 0.25f * std::min({ spacing.x, spacing.y, spacing.z });
+            gv.counts = v.counts;
+            gv.visibility = v.visibility ? 1u : 0u;
+            std::memcpy(static_cast<GpuGiVolume*>(a_gi_volumes.cpu) + k, &gv, sizeof(gv));
+        }
         frame.spot_shadows = a_spot.gpu;
-        frame.gi_probes = device_.buffer_device_address(gi_.buffer);
-        frame.gi_min = gi_.min;
-        frame.gi_intensity = std::max(scene.gi.intensity, 0.0f);
-        frame.gi_inv_spacing = Vec3(1.0f) / spacing;
-        frame.gi_normal_bias = 0.25f * std::min({ spacing.x, spacing.y, spacing.z });
-        frame.gi_counts = gi_.counts;
+        frame.gi_volumes = a_gi_volumes.gpu;
+        frame.gi_volume_count = gi_.count;
     }
     if (!refl_views_.empty()) { // ADR-0017: this frame's capture views follow the GI views
         auto* dst = static_cast<GpuSpotShadow*>(a_spot.cpu) + kReflViewBase;
@@ -2061,16 +2211,25 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
     }
 
     // ---- GI probe capture + projection (ADR-0016) ----
-    RGBuffer gi_probes;
-    if (gi_.active) {
-        gi_probes = g.import_buffer(gi_.buffer, static_cast<u64>(gi_.capacity) * sizeof(GpuGiProbe), gi_.state,
-                                    rhi::ResourceState::ShaderRead, "GI.Probes");
-        gi_.state = rhi::ResourceState::ShaderRead;
-        if (gi_.clear) {
-            gi_.clear = false;
-            g.add_pass("GI.Clear")
-                .write(gi_probes, rhi::ResourceState::TransferDst)
-                .execute([gi_probes](RGContext& ctx) { ctx.cmd.fill_buffer(ctx.buffer(gi_probes), 0, ~0ull, 0u); });
+    std::array<RGBuffer, kMaxGiVolumes> gi_probes{}; // parallel to gi_.order
+    const auto read_gi = [&gi_probes](RGPassBuilder& pass) {
+        for (const RGBuffer& b : gi_probes) {
+            pass.read(b, rhi::ResourceState::ShaderRead);
+        }
+    };
+    if (gi_.count > 0) {
+        for (u32 k = 0; k < gi_.count; ++k) {
+            GiVolumeState& v = gi_.volumes[gi_.order[k]];
+            gi_probes[k] = g.import_buffer(v.buffer, static_cast<u64>(v.capacity) * sizeof(GpuGiProbe), v.state,
+                                           rhi::ResourceState::ShaderRead, "GI.Probes");
+            v.state = rhi::ResourceState::ShaderRead;
+            if (v.clear) {
+                v.clear = false;
+                const RGBuffer b = gi_probes[k];
+                g.add_pass("GI.Clear")
+                    .write(b, rhi::ResourceState::TransferDst)
+                    .execute([b](RGContext& ctx) { ctx.cmd.fill_buffer(ctx.buffer(b), 0, ~0ull, 0u); });
+            }
         }
         if (!gi_.slots.empty()) { // converged volumes may capture nothing
             RGTextureDesc cd;
@@ -2086,10 +2245,10 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             const RGTexture capture_depth = g.import_texture(gi_capture_depth_.texture, cd, gi_capture_depth_.state,
                                                              rhi::ResourceState::DepthStencilAttachment, "GI.CaptureDepth");
             gi_capture_depth_.state = rhi::ResourceState::DepthStencilAttachment;
-            g.add_pass("GI.Capture")
-                .write(capture, rhi::ResourceState::ColorAttachment)
+            RGPassBuilder capture_pass = g.add_pass("GI.Capture");
+            read_gi(capture_pass);
+            capture_pass.write(capture, rhi::ResourceState::ColorAttachment)
                 .write(capture_depth, rhi::ResourceState::DepthStencilAttachment)
-                .read(gi_probes, rhi::ResourceState::ShaderRead)
                 .read(shadow, rhi::ResourceState::ShaderRead)
                 .read(spot_shadow, rhi::ResourceState::ShaderRead)
                 .read(point_shadow, rhi::ResourceState::ShaderRead)
@@ -2123,21 +2282,33 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
                     }
                 });
             const u64 slots_addr = gi_.slots_gpu;
-            g.add_pass("GI.Project")
-                .read(capture, rhi::ResourceState::ShaderRead)
-                .write(gi_probes, rhi::ResourceState::ShaderWrite)
-                .execute([this, frame_addr, gi_probes, capture, slots_addr](RGContext& ctx) {
-                    ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::GiProject));
-                    GiProjectPush p;
-                    p.frame = frame_addr;
-                    p.probes = ctx.address(gi_probes);
-                    p.slots = slots_addr;
-                    p.capture_tex = ctx.sampled(capture);
-                    p.size = gi_capture_color_.size.x;
-                    p.view_base = kMaxLocalShadowViews;
-                    ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
-                    ctx.cmd.dispatch(static_cast<u32>(gi_.slots.size()), 1, 1);
-                });
+            for (u32 k = 0; k < gi_.count; ++k) {
+                const u32            state = gi_.order[k];
+                const GiVolumeState& v = gi_.volumes[state];
+                if (v.slot_count == 0) {
+                    continue;
+                }
+                const RGBuffer probes = gi_probes[k];
+                g.add_pass("GI.Project")
+                    .read(capture, rhi::ResourceState::ShaderRead)
+                    .write(probes, rhi::ResourceState::ShaderWrite)
+                    .execute([this, frame_addr, probes, capture, slots_addr, state](RGContext& ctx) {
+                        const GiVolumeState& vs = gi_.volumes[state];
+                        ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::GiProject));
+                        GiProjectPush p;
+                        p.frame = frame_addr;
+                        p.probes = ctx.address(probes);
+                        p.slots = slots_addr;
+                        p.capture_tex = ctx.sampled(capture);
+                        p.size = gi_capture_color_.size.x;
+                        p.view_base = kMaxLocalShadowViews;
+                        p.slot_base = vs.slot_base;
+                        p.max_distance = 1.5f * glm::length((vs.max - vs.min) / Vec3(vs.counts - UVec3(1u)));
+                        p.visibility = vs.visibility ? 1u : 0u;
+                        ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
+                        ctx.cmd.dispatch(vs.slot_count, 1, 1);
+                    });
+            }
         }
     }
 
@@ -2145,9 +2316,9 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
     // The probe textures are persistent and fully transitioned inside this one pass (captured probe:
     // ShaderRead again at the end), so the graph only orders it before the lighting.
     if (refl_update_ >= 0) {
-        g.add_pass("Refl.Update")
-            .read(gi_probes, rhi::ResourceState::ShaderRead)
-            .read(shadow, rhi::ResourceState::ShaderRead)
+        RGPassBuilder refl_pass = g.add_pass("Refl.Update");
+        read_gi(refl_pass);
+        refl_pass.read(shadow, rhi::ResourceState::ShaderRead)
             .read(spot_shadow, rhi::ResourceState::ShaderRead)
             .read(point_shadow, rhi::ResourceState::ShaderRead)
             .side_effect()
@@ -2494,6 +2665,43 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
         }
     }
 
+    // ---- screen-space reflections: trace (half resolution) against the previous frame ----
+    const UVec2 ssr_size = glm::max((size + UVec2(1)) / 2u, UVec2(1));
+    ssr_on_ = (settings_.ssr || scene.post.screen_space_reflections) && !debug && pipelines_->valid(PipelineId::Ssr) &&
+              ensure_ssr_history(ssr_size);
+    RGTexture ssr;
+    RGTexture ssr_history;
+    if (ssr_on_) {
+        RGTextureDesc sd;
+        sd.format = kHdrFormat;
+        sd.width = ssr_size.x;
+        sd.height = ssr_size.y;
+        ssr_history = g.import_texture(ssr_history_.texture, sd, ssr_history_.state, rhi::ResourceState::ShaderRead,
+                                       "SSR.History", didx(ssr_history_.sampled), didx(ssr_history_.storage));
+        ssr_history_.state = rhi::ResourceState::ShaderRead;
+        if (ssr_history_valid_ && has_prev_view_) {
+            ssr = g.create_texture(sd, "SSR");
+            const RGTexture trace_out = ssr;
+            g.add_pass("SSR.Trace")
+                .read(depth, rhi::ResourceState::ShaderRead)
+                .read(ssr_history, rhi::ResourceState::ShaderRead)
+                .write(trace_out, rhi::ResourceState::ShaderWrite)
+                .execute([this, depth, ssr_history, trace_out, ssr_size, frame_addr](RGContext& ctx) {
+                    ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::Ssr));
+                    SsrPush p;
+                    p.frame = frame_addr;
+                    p.depth_tex = ctx.sampled(depth);
+                    p.color_tex = ctx.sampled(ssr_history);
+                    p.out_img = ctx.storage(trace_out);
+                    p.out_size = ssr_size;
+                    ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
+                    ctx.cmd.dispatch(groups(ssr_size.x), groups(ssr_size.y), 1);
+                });
+        }
+    } else {
+        ssr_history_valid_ = false;
+    }
+
     // ---- particles: simulate (needs the finished depth for collision) ----
     particles_->add_simulate_passes(g, *pipelines_, frame_addr, depth);
 
@@ -2539,9 +2747,12 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             .read(shadow, rhi::ResourceState::ShaderRead)
             .read(spot_shadow, rhi::ResourceState::ShaderRead)
             .read(point_shadow, rhi::ResourceState::ShaderRead)
-            .read(gi_probes, rhi::ResourceState::ShaderRead)
             .read(ao, rhi::ResourceState::ShaderRead)
             .read(light_grid, rhi::ResourceState::ShaderRead);
+        read_gi(fwd);
+        if (ssr.valid()) {
+            fwd.read(ssr, rhi::ResourceState::ShaderRead);
+        }
         if (pipelines_->valid(PipelineId::LightCull)) {
             fwd.read(light_indices, rhi::ResourceState::ShaderRead);
         }
@@ -2549,7 +2760,7 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             fwd.read(draws, rhi::ResourceState::IndirectArgument).read(counters, rhi::ResourceState::IndirectArgument);
         }
         fwd.execute([this, hdr, depth, ao, light_grid, light_indices, size, frame_addr, overdraw, gpu, draws,
-                     counters](RGContext& ctx) {
+                     counters, ssr](RGContext& ctx) {
             rhi::RenderingInfo ri;
             ri.render_area = size;
             ri.color.push_back(rhi::ColorAttachment{ ctx.texture(hdr), 0, 0, rhi::LoadOp::Clear,
@@ -2567,6 +2778,9 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             push.light_grid = ctx.address(light_grid);
             push.light_indices = ctx.address(light_indices);
             push.ssao_tex = ctx.sampled(ao);
+            if (ssr.valid()) {
+                push.ssr_tex = ctx.sampled(ssr);
+            }
 
             if (overdraw) {
                 std::vector<DrawItem> all;
@@ -2649,6 +2863,26 @@ void RendererImpl::build_graph(const RenderScene& scene, const RenderTarget& tar
             history_index_ ^= 1u;
             history_valid_ = true;
         }
+    }
+
+    // ---- screen-space reflections: keep the resolved scene colour for the next frame ----
+    if (ssr_on_) {
+        const RGTexture src = scene_color;
+        g.add_pass("SSR.History")
+            .read(src, rhi::ResourceState::ShaderRead)
+            .write(ssr_history, rhi::ResourceState::ShaderWrite)
+            .execute([this, src, ssr_history, ssr_size, frame_addr](RGContext& ctx) {
+                ctx.cmd.bind_pipeline(pipelines_->get(PipelineId::Ssr));
+                SsrPush p;
+                p.frame = frame_addr;
+                p.color_tex = ctx.sampled(src);
+                p.out_img = ctx.storage(ssr_history);
+                p.mode = 1;
+                p.out_size = ssr_size;
+                ctx.cmd.push_constants(rhi::ShaderStage::Compute, 0, sizeof(p), &p);
+                ctx.cmd.dispatch(groups(ssr_size.x), groups(ssr_size.y), 1);
+            });
+        ssr_history_valid_ = true;
     }
 
     // ---- particles: composited over the resolved scene, before bloom ----

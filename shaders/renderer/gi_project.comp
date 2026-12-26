@@ -1,11 +1,13 @@
 // shaders/renderer/gi_project.comp — projects a probe's 6 captured faces into L1 spherical
 // harmonics of irradiance / pi and stores them (ADR-0016). One workgroup per capture slot.
+// It also filters the captured distances into the probe's octahedral (mean, mean^2) depth map.
 // Texels that saw nothing take the sky (environment) radiance of their direction; the fraction of
 // texels that saw back faces is kept so the shading can ignore probes stuck inside geometry.
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "common/bindless.glsl"
 #include "frame_data.glsl"
+#include "gi.glsl"
 
 #ifndef AE_GI_PROJECT_THREADS
 #define AE_GI_PROJECT_THREADS 64
@@ -22,16 +24,26 @@ layout(push_constant, scalar) uniform GiProjectPush {
     uint          capture_tex;
     uint          size;
     uint          view_base;
-    uint          pad;
+    uint          slot_base;
+    float         max_distance;
+    uint          visibility;
 } pc;
 
 shared mat4 s_inv_view_proj[6];
 shared vec4 s_sum[AE_GI_PROJECT_THREADS][4]; // xyz = rgb of SH coefficient k (Y00, Y1x, Y1y, Y1z)
 shared vec2 s_count[AE_GI_PROJECT_THREADS];  // x = back-face weight, y = total weight
 
+// Face views are exactly 90 degrees: NDC doubles as the tangent-plane coordinate. Two points of
+// the texel's ray (reverse-Z: depth 1 = near plane) give its direction.
+vec3 ae_texel_direction(uint face, vec2 ndc) {
+    vec4 far_h = s_inv_view_proj[face] * vec4(ndc, 0.5, 1.0);
+    vec4 near_h = s_inv_view_proj[face] * vec4(ndc, 1.0, 1.0);
+    return ae_safe_normalize(far_h.xyz / far_h.w - near_h.xyz / near_h.w);
+}
+
 void main() {
     FrameData frame = pc.frame;
-    uint      slot = gl_WorkGroupID.x;
+    uint      slot = pc.slot_base + gl_WorkGroupID.x;
     uint      lid = gl_LocalInvocationIndex;
     if (lid < 6u) {
         s_inv_view_proj[lid] = inverse(frame.spot_shadows.items[pc.view_base + slot * 6u + lid].view_proj);
@@ -49,20 +61,16 @@ void main() {
         uint texel = t - face * per_face;
         uint x = texel % pc.size;
         uint y = texel / pc.size;
-        // Face views are exactly 90 degrees: NDC doubles as the tangent-plane coordinate.
         vec2  ndc = (vec2(x, y) + 0.5) * inv_size * 2.0 - 1.0;
-        // Two points of the texel's ray (reverse-Z: depth 1 = near plane) give its direction.
-        vec4  far_h = s_inv_view_proj[face] * vec4(ndc, 0.5, 1.0);
-        vec4  near_h = s_inv_view_proj[face] * vec4(ndc, 1.0, 1.0);
-        vec3  dir = ae_safe_normalize(far_h.xyz / far_h.w - near_h.xyz / near_h.w);
+        vec3  dir = ae_texel_direction(face, ndc);
         float d2 = 1.0 + dot(ndc, ndc);
         float w = 4.0 * inv_size * inv_size / (d2 * sqrt(d2)); // solid angle of the texel
         vec4  c = texelFetch(AE_TEX2DARRAY(pc.capture_tex), ivec3(x, y, slot * 6u + face), 0);
         vec3  radiance;
-        if (c.a < -0.5) {
+        if (c.a < 0.0) {
             radiance = vec3(0.0);
             back += w;
-        } else if (c.a > 0.5) {
+        } else if (c.a > 0.0) {
             radiance = c.rgb;
         } else if (ibl) {
             radiance = textureLod(AE_TEXCUBE(frame.prefiltered_map), dir, sky_lod).rgb * frame.ibl_intensity;
@@ -102,6 +110,49 @@ void main() {
         p.g = vec4(e0.g, ex.g, ey.g, ez.g);
         p.b = vec4(e0.b, ex.b, ey.b, ez.b);
         p.meta = vec4(s_count[0].x / max(s_count[0].y, 1e-6), 1.0, 0.0, 0.0);
-        pc.probes.items[pc.slots.probe[slot]] = p;
+        uint probe = pc.slots.probe[slot];
+        pc.probes.items[probe].r = p.r;
+        pc.probes.items[probe].g = p.g;
+        pc.probes.items[probe].b = p.b;
+        pc.probes.items[probe].meta = p.meta;
+    }
+    if (pc.visibility == 0u) {
+        return;
+    }
+    // Depth moments for the visibility test: each invocation filters the distances around the
+    // directions of its own texels of the octahedral map.
+    for (uint v = lid; v < AE_GI_VIS_SIZE * AE_GI_VIS_SIZE; v += AE_GI_PROJECT_THREADS) {
+        vec2 o = (vec2(v % AE_GI_VIS_SIZE, v / AE_GI_VIS_SIZE) + 0.5) * (2.0 / float(AE_GI_VIS_SIZE)) - 1.0;
+        vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y));
+        if (n.z < 0.0) {
+            n.xy = (1.0 - abs(o.yx)) * vec2(o.x >= 0.0 ? 1.0 : -1.0, o.y >= 0.0 ? 1.0 : -1.0);
+        }
+        n = ae_safe_normalize(n);
+        vec2  moments = vec2(0.0);
+        float wsum = 0.0;
+        for (uint t = 0u; t < per_face * 6u; ++t) {
+            uint  face = t / per_face;
+            uint  texel = t - face * per_face;
+            uvec2 xy = uvec2(texel % pc.size, texel / pc.size);
+            vec2  ndc = (vec2(xy) + 0.5) * inv_size * 2.0 - 1.0;
+            float d2 = 1.0 + dot(ndc, ndc);
+            float w = dot(ae_texel_direction(face, ndc), n);
+            if (w <= 0.0) {
+                continue;
+            }
+            w = pow(w, 32.0) / (d2 * sqrt(d2));
+            if (w <= 1e-6) {
+                continue;
+            }
+            float a = texelFetch(AE_TEX2DARRAY(pc.capture_tex), ivec3(xy, slot * 6u + face), 0).a;
+            float dist = a == 0.0 ? pc.max_distance : abs(a) * sqrt(d2);
+            if (a < 0.0) {
+                dist *= 0.2; // back face: the probe is inside geometry, occlude strongly
+            }
+            dist = min(dist, pc.max_distance);
+            moments += vec2(dist, dist * dist) * w;
+            wsum += w;
+        }
+        pc.probes.items[pc.slots.probe[slot]].vis[v] = wsum > 0.0 ? moments / wsum : vec2(pc.max_distance, 0.0);
     }
 }

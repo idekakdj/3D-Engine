@@ -58,9 +58,9 @@ void main() {
     ivec2 texel = clamp(ivec2(uv * float(pc.size)), ivec2(0), ivec2(int(pc.size) - 1));
     vec4 c = texelFetch(AE_TEX2DARRAY(pc.capture_tex), ivec3(texel, int(f)), 0);
     vec3 radiance;
-    if (c.a < -0.5) {
+    if (c.a < 0.0) {
         radiance = vec3(0.0);
-    } else if (c.a > 0.5) {
+    } else if (c.a > 0.0) {
         radiance = c.rgb;
     } else if (frame.skybox_map != AE_INVALID_INDEX) {
         radiance = textureLod(AE_TEXCUBE(frame.skybox_map), dir, 0.0).rgb * frame.ibl_intensity;

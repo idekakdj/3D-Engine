@@ -162,7 +162,7 @@ TEST_CASE("post process component round-trips every setting (ADR-0024)") {
     PostProcessComponent c;
     c.enabled = false;
     renderer::PostProcessSettings& s = c.settings;
-    s.auto_exposure = s.fog = s.color_grading = s.depth_of_field = true;
+    s.auto_exposure = s.fog = s.color_grading = s.depth_of_field = s.screen_space_reflections = true;
     s.min_ev = -2.0f;
     s.fog_color = Vec3(0.1f, 0.2f, 0.3f);
     s.fog_density = 0.5f;

@@ -94,4 +94,16 @@ TEST_CASE("post: a frame has no extra passes unless an effect is on") {
     post.depth_of_field = true;
     CHECK(passes(post) == base + 3 + 5);
     CHECK(passes({}) == base);
+    // Screen-space reflections: nothing to reflect from on the first frame, so only the colour is
+    // kept; the trace joins from the second. Off again: no passes.
+    PostProcessSettings reflections;
+    reflections.screen_space_reflections = true;
+    CHECK(passes(reflections) == base + 1);
+    CHECK(passes(reflections) == base + 2);
+    CHECK(passes({}) == base);
+    CHECK(passes(reflections) == base + 1); // the old history is not used
+    CHECK(passes({}) == base);
+    r.settings().ssr = true; // the renderer-wide switch
+    passes({});
+    CHECK(passes({}) == base + 2);
 }

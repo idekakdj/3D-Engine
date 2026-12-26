@@ -111,12 +111,15 @@ RendererImpl::~RendererImpl() {
     for (ReflSlot& s : refl_) {
         release_refl_slot(s, false);
     }
-    if (gi_.buffer.is_valid()) {
-        device_.destroy(gi_.buffer);
-        gi_.buffer = {};
+    for (GiVolumeState& v : gi_.volumes) {
+        if (v.buffer.is_valid()) {
+            device_.destroy(v.buffer);
+            v.buffer = {};
+        }
     }
     destroy_persistent(history_[0]);
     destroy_persistent(history_[1]);
+    destroy_persistent(ssr_history_);
     for (rhi::BufferHandle* b : { &visibility_buffer_, &readback_buffer_, &exposure_buffer_ }) {
         if (b->is_valid()) {
             device_.destroy(*b);

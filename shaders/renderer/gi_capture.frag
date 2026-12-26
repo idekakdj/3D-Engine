@@ -1,8 +1,9 @@
 // shaders/renderer/gi_capture.frag — one cube face of a GI probe capture (ADR-0016).
 // Outgoing diffuse radiance of the visible surface: Lambert albedo x (direct light from every
 // light with its shadow maps + the current GI volume = the previous bounces) + emissive. Alpha
-// marks what the texel saw for gi_project.comp: 1 = front face, -1 = back face of single-sided
-// geometry (the probe is inside something), cleared 0 = nothing (sky / ambient).
+// tells gi_project.comp what the texel saw: +d = front face, -d = back face of single-sided
+// geometry (the probe is inside something), d = view depth along the face axis; cleared 0 = nothing
+// (sky / ambient).
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "common/bindless.glsl"
@@ -38,7 +39,7 @@ void main() {
     }
     bool double_sided = (m.flags & AE_MATERIAL_DOUBLE_SIDED) != 0u;
     if (!gl_FrontFacing && !double_sided) {
-        out_color = vec4(0.0, 0.0, 0.0, -1.0);
+        out_color = vec4(0.0, 0.0, 0.0, -1.0 / gl_FragCoord.w);
         return;
     }
     float metallic = m.metallic;
@@ -87,11 +88,11 @@ void main() {
 
     // Previous bounces: the GI volume itself (the environment where it has no data).
     float gi_w;
-    vec3  gi = ae_gi_irradiance(frame, v_world_pos, Ng, Ng, gi_w);
+    vec3  gi = ae_gi_irradiance(frame, v_world_pos, Ng, Ng, Ng, gi_w);
     vec3  env = (frame.flags & AE_FRAME_IBL) != 0u
                     ? texture(AE_TEXCUBE(frame.irradiance_map), Ng).rgb * frame.ibl_intensity
                     : frame.ambient;
     radiance += albedo * mix(env, gi, gi_w);
     radiance += emissive;
-    out_color = vec4(radiance, 1.0);
+    out_color = vec4(radiance, 1.0 / gl_FragCoord.w);
 }

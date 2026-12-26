@@ -611,3 +611,38 @@ TEST_CASE("reflection probes: slots, one capture per frame, realtime, removal (A
         MESSAGE(e);
     }
 }
+
+TEST_CASE("several GI volumes share one capture budget, at most four are used") {
+    Fixture     f(true);
+    RenderScene s = f.scene(10);
+    auto        volume = [](f32 x, f32 size) {
+        GiVolume v;
+        v.enabled = true;
+        v.min = Vec3(x, -2.0f, -2.0f);
+        v.max = Vec3(x + size, 2.0f, 2.0f);
+        v.probe_counts = UVec3(3);
+        return v;
+    };
+    s.gi = volume(-10.0f, 4.0f);
+    s.extra_gi_volumes = { volume(-4.0f, 4.0f), GiVolume{} }; // a disabled one is skipped
+    f.frame(s);
+    CHECK(f.r->stats().gi_volumes == 2);
+    CHECK(f.r->stats().gi_probes == 54);
+    CHECK(f.r->stats().gi_probes_updated == 8);
+
+    for (u32 i = 0; i < 4; ++i) {
+        s.extra_gi_volumes.push_back(volume(2.0f + 6.0f * f32(i), 5.0f + f32(i)));
+    }
+    f.device.state.log.clear();
+    f.frame(s);
+    CHECK(f.r->stats().gi_volumes == kMaxGiVolumes);
+    CHECK(f.r->stats().gi_probes == kMaxGiVolumes * 27);
+    CHECK(f.r->stats().gi_probes_updated == 8); // not more than with one volume
+
+    s.gi = {};
+    s.extra_gi_volumes.clear();
+    f.frame(s);
+    CHECK(f.r->stats().gi_volumes == 0);
+    CHECK(f.r->stats().gi_probes_updated == 0);
+    CHECK(f.device.state.errors.empty());
+}

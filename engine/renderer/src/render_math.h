@@ -9,6 +9,8 @@
 
 #include "gpu_data.h"
 
+#include "aether/renderer/render_scene.h"
+
 #include "aether/core/math.h"
 #include "aether/core/types.h"
 
@@ -146,5 +148,23 @@ struct HiZPyramid {
 // Physically based punctual-light distance attenuation (inverse square with a smooth
 // window reaching zero at `range`). Mirrors brdf.glsl::distance_attenuation.
 [[nodiscard]] f32 distance_attenuation(f32 distance, f32 range);
+
+// GI probe visibility: CPU mirror of shaders/renderer/gi.glsl.
+Vec2 gi_oct_encode(const Vec3& unit_dir);         // -> [-1, 1]^2
+Vec3 gi_oct_decode(const Vec2& p);                // -> unit vector
+u32  gi_oct_texel(i32 x, i32 y);                  // index; one step outside wraps across the edges
+f32  gi_chebyshev(const Vec2& moments, f32 distance, f32 min_variance); // 0..1 visibility
+
+// Several GI volumes. Shares `budget` captures among volumes that want want[i] probes, one at a
+// time round-robin from `rotation`, so the total never exceeds the budget however many there are.
+std::array<u32, kMaxGiVolumes> gi_split_budget(u32 budget, const std::array<u32, kMaxGiVolumes>& want, u32 rotation);
+// 1 inside the volume's probe grid, falling to 0 one probe cell outside (gi.glsl).
+f32 gi_volume_fade(const Vec3& pos, const Vec3& min, const Vec3& max, const UVec3& counts);
+// Weight of each volume (given smallest first) from its fade: each covers what the earlier left.
+std::array<f32, kMaxGiVolumes> gi_layer_weights(std::span<const f32> fades);
+
+// Screen-space reflections: CPU mirrors of the fades in ssr.comp and forward.frag.
+f32 ssr_edge_fade(const Vec2& uv);                        // 0 at / outside the border, 1 inside 10 %
+f32 ssr_roughness_fade(f32 roughness, f32 max_roughness); // 1 glossy, 0 from max_roughness on
 
 } // namespace aether::renderer

@@ -162,7 +162,7 @@ void main() {
     // environment reflection is dimmed where the probes see less light than the open sky would
     // give (indoors, under overhangs) - a cheap specular occlusion from the same data.
     float gi_w;
-    vec3  gi_irradiance = ae_gi_irradiance(frame, v_world_pos, N, Ng, gi_w);
+    vec3  gi_irradiance = ae_gi_irradiance(frame, v_world_pos, N, Ng, V, gi_w);
     vec3  irradiance = mix(env_irradiance, gi_irradiance, gi_w);
     if (gi_w > 0.0) {
         float ratio = clamp(ae_luminance(gi_irradiance) / max(ae_luminance(env_irradiance), 1e-4), 0.0, 1.0);
@@ -172,6 +172,17 @@ void main() {
     float sky_weight;
     vec3  probe_reflection = ae_probe_reflection(frame, v_world_pos, reflect(-V, N), perceptual_roughness, sky_weight);
     indirect_specular = probe_reflection + indirect_specular * sky_weight;
+#ifndef AE_TRANSLUCENT
+    // Screen-space reflections replace probe / sky where the ray hit something on screen.
+    if (pc.ssr_tex != AE_INVALID_INDEX) {
+        // CPU mirror of the fade: ssr_roughness_fade (render_math.cpp).
+        float fade = 1.0 - smoothstep(0.6 * frame.ssr_max_roughness, frame.ssr_max_roughness, perceptual_roughness);
+        if (fade > 0.0) {
+            vec4 ssr = textureLod(AE_TEX2D(pc.ssr_tex), gl_FragCoord.xy * frame.inv_viewport, 0.0);
+            indirect_specular = indirect_specular * (1.0 - ssr.a * fade) + ssr.rgb * fade;
+        }
+    }
+#endif
     vec3 reflection = indirect_specular; // for the debug view
     vec3 indirect_diffuse = diffuse_color * irradiance;
     indirect_diffuse *= (1.0 - spec_weight);

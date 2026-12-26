@@ -143,7 +143,11 @@ void draw_engine_stats(Application& app, bool* open) {
                 settings.gi_probes_per_frame = static_cast<u32>(per_frame);
             }
             ImGui::SameLine();
-            ImGui::TextDisabled("%u probes", rs.gi_probes);
+            ImGui::TextDisabled("%u probes, %u volumes", rs.gi_probes, rs.gi_volumes);
+            ImGui::Checkbox("probe visibility", &settings.gi_visibility);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Probes hidden behind a wall no longer light a surface (less light leaking)");
+            }
         }
         // ADR-0017: reflection probes (Create > Reflection Probe).
         ImGui::Checkbox("Reflection probes", &settings.reflection_probes);
@@ -155,6 +159,14 @@ void draw_engine_stats(Application& app, bool* open) {
             }
             ImGui::SameLine();
             ImGui::TextDisabled("%u probes", rs.reflection_probes);
+        }
+        ImGui::Checkbox("Screen-space reflections", &settings.ssr);
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Glossy surfaces reflect what is on screen; probe / sky where a ray misses");
+        }
+        if (settings.ssr) {
+            ImGui::SetNextItemWidth(120.0f);
+            ImGui::SliderFloat("max roughness", &settings.ssr_max_roughness, 0.05f, 1.0f, "%.2f");
         }
         static const char* kViews[] = { "Lit",      "Albedo",           "Normals",         "Roughness",
                                         "Metallic", "Ambient occlusion", "Emissive",        "Light complexity",

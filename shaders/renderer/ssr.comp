@@ -1,0 +1,166 @@
+// shaders/renderer/ssr.comp — half-resolution screen-space reflections.
+// Mode 0 traces the mirror ray of every half-res pixel against the depth prepass and takes the hit's
+// colour from the previous frame (reprojected). Normals come from depth, so normal maps do not bend
+// these reflections. Output: rgb = colour * confidence, a = confidence; forward.frag mixes it over
+// the probe / sky reflection, so a miss falls back to those. Mode 1 keeps this frame's scene colour
+// (half resolution) for the next frame.
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common/bindless.glsl"
+#include "frame_data.glsl"
+#include "color.glsl"
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(push_constant, scalar) uniform SsrPush {
+    FrameData frame;
+    uint      depth_tex;
+    uint      color_tex; // mode 0: previous frame (half res); mode 1: this frame's scene colour
+    uint      out_img;
+    uint      mode;
+    uvec2     out_size;
+} pc;
+
+#define AE_SSR_STEPS        48u
+#define AE_SSR_REFINE       5u
+#define AE_SSR_MAX_DISTANCE 30.0 // metres
+#define AE_SSR_EDGE         0.1  // fraction of the screen over which hits fade out at the border
+
+vec3 view_pos(vec2 uv, float depth) {
+    vec4 p = pc.frame.inv_proj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+    return p.xyz / p.w;
+}
+
+float fetch_depth(ivec2 p, ivec2 size) {
+    return texelFetch(AE_TEX2D(pc.depth_tex), clamp(p, ivec2(0), size - 1), 0).r;
+}
+
+// CPU mirror: ssr_edge_fade (render_math.cpp).
+float edge_fade(vec2 uv) {
+    vec2 d = min(uv, 1.0 - uv) / AE_SSR_EDGE;
+    return clamp(min(d.x, d.y), 0.0, 1.0);
+}
+
+// Linear depth of the ray and of the scene at parameter t of the screen-space segment.
+vec2 ray_and_scene(vec2 uv0, vec2 uv1, float inv_z0, float inv_z1, float t, out vec2 uv) {
+    uv = mix(uv0, uv1, t);
+    float ray = 1.0 / mix(inv_z0, inv_z1, t);
+    float d = textureLod(AE_TEX2D(pc.depth_tex), uv, 0.0).r;
+    float scene = d > 0.0 ? -view_pos(uv, d).z : 1e9;
+    return vec2(ray, scene);
+}
+
+vec4 trace(ivec2 p) {
+    FrameData frame = pc.frame;
+    ivec2 full = textureSize(AE_TEX2D(pc.depth_tex), 0);
+    ivec2 q = min(p * 2, full - 1);
+    float d = fetch_depth(q, full);
+    if (d <= 0.0) {
+        return vec4(0.0);
+    }
+    vec2 inv_full = 1.0 / vec2(full);
+    vec3 P = view_pos((vec2(q) + 0.5) * inv_full, d);
+    vec3 pl = view_pos((vec2(q + ivec2(-1, 0)) + 0.5) * inv_full, fetch_depth(q + ivec2(-1, 0), full));
+    vec3 pr = view_pos((vec2(q + ivec2(1, 0)) + 0.5) * inv_full, fetch_depth(q + ivec2(1, 0), full));
+    vec3 pu = view_pos((vec2(q + ivec2(0, -1)) + 0.5) * inv_full, fetch_depth(q + ivec2(0, -1), full));
+    vec3 pd = view_pos((vec2(q + ivec2(0, 1)) + 0.5) * inv_full, fetch_depth(q + ivec2(0, 1), full));
+    vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl;
+    vec3 dy = abs(pd.z - P.z) < abs(P.z - pu.z) ? pd - P : P - pu;
+    vec3 N = ae_safe_normalize(cross(dy, dx));
+    if (dot(N, -P) < 0.0) {
+        N = -N;
+    }
+    vec3 V = ae_safe_normalize(-P);
+    vec3 R = reflect(-V, N);
+
+    // The segment from just off the surface to max distance, cut before it passes the camera.
+    vec3  origin = P + N * (0.01 + 0.002 * -P.z);
+    float len = AE_SSR_MAX_DISTANCE;
+    if (R.z > 1e-4) {
+        len = min(len, 0.9 * -origin.z / R.z);
+    }
+    vec3 end = origin + R * len;
+    vec4 h0 = frame.proj * vec4(origin, 1.0);
+    vec4 h1 = frame.proj * vec4(end, 1.0);
+    if (h0.w <= 0.0 || h1.w <= 0.0) {
+        return vec4(0.0);
+    }
+    vec2  uv0 = h0.xy / h0.w * 0.5 + 0.5;
+    vec2  uv1 = h1.xy / h1.w * 0.5 + 0.5;
+    float inv_z0 = 1.0 / -origin.z;
+    float inv_z1 = 1.0 / -end.z;
+    // Shorten to the screen border so the steps are spent on screen.
+    vec2  delta = uv1 - uv0;
+    float t_max = 1.0;
+    for (int a = 0; a < 2; ++a) {
+        if (abs(delta[a]) > 1e-6) {
+            t_max = min(t_max, ((delta[a] > 0.0 ? 1.0 : 0.0) - uv0[a]) / delta[a]);
+        }
+    }
+    if (t_max <= 0.0) {
+        return vec4(0.0);
+    }
+    float jitter = ae_ign(vec2(p) + float(frame.frame_index % 8u) * 5.588238);
+    float t_prev = 0.0;
+    float ray_prev = -origin.z;
+    for (uint i = 0u; i < AE_SSR_STEPS; ++i) {
+        // Quadratic spacing: fine near the surface (contacts), coarse far away.
+        float s = (float(i) + 0.5 + jitter * 0.5) / float(AE_SSR_STEPS);
+        float t = t_max * s * (0.25 + 0.75 * s);
+        vec2  uv;
+        vec2  z = ray_and_scene(uv0, uv1, inv_z0, inv_z1, t, uv);
+        // Behind the surface, and not by more than the depth this step covered plus a thickness.
+        float thickness = abs(z.x - ray_prev) + 0.15 + 0.01 * z.y;
+        if (z.x > z.y && z.x - z.y < thickness) {
+            float lo = t_prev, hi = t;
+            for (uint k = 0u; k < AE_SSR_REFINE; ++k) {
+                float mid = 0.5 * (lo + hi);
+                vec2  zm = ray_and_scene(uv0, uv1, inv_z0, inv_z1, mid, uv);
+                if (zm.x > zm.y) {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            uv = mix(uv0, uv1, hi);
+            // Where the hit was on the previous frame's screen.
+            float hd = textureLod(AE_TEX2D(pc.depth_tex), uv, 0.0).r;
+            if (hd <= 0.0) {
+                return vec4(0.0);
+            }
+            vec4 world = frame.inv_view * vec4(view_pos(uv, hd), 1.0);
+            vec4 prev = frame.prev_view_proj * world;
+            if (prev.w <= 0.0) {
+                return vec4(0.0);
+            }
+            vec2  prev_uv = prev.xy / prev.w * 0.5 + 0.5;
+            float confidence = edge_fade(uv) * edge_fade(prev_uv) * (1.0 - smoothstep(0.7, 1.0, s)) *
+                               (1.0 - smoothstep(0.25, 0.7, dot(R, V))); // towards the camera
+            if (confidence <= 0.0) {
+                return vec4(0.0);
+            }
+            vec3 c = textureLod(AE_TEX2D(pc.color_tex), prev_uv, 0.0).rgb;
+            if (any(isnan(c)) || any(isinf(c))) {
+                return vec4(0.0);
+            }
+            return vec4(max(c, vec3(0.0)) * confidence, confidence);
+        }
+        t_prev = t;
+        ray_prev = z.x;
+    }
+    return vec4(0.0);
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(uvec2(p), pc.out_size))) {
+        return;
+    }
+    vec4 result;
+    if (pc.mode == 0u) {
+        result = trace(p);
+    } else {
+        result = textureLod(AE_TEX2D(pc.color_tex), (vec2(p) + 0.5) / vec2(pc.out_size), 0.0);
+    }
+    imageStore(ae_img2d_rgba16f[pc.out_img], p, result);
+}

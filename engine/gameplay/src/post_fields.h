@@ -36,6 +36,7 @@ struct PostField {
             f("vignette", &P::vignette),
             b("depth_of_field", &P::depth_of_field), f("focus_distance", &P::focus_distance),
             f("aperture", &P::aperture), f("max_blur", &P::max_blur),
+            b("screen_space_reflections", &P::screen_space_reflections),
         };
     }();
     return fields;

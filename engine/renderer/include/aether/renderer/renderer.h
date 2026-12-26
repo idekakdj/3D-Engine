@@ -157,6 +157,16 @@ struct RendererSettings {
     bool      gi = true;
     u32       gi_probes_per_frame = 8;
     u32       gi_capture_size = 16;
+    // Each probe also keeps the mean and mean squared distance it sees per direction (octahedral
+    // map); a Chebyshev test then weighs out probes hidden from the shaded point, so light no longer
+    // passes thin walls. false = the plain ADR-0016 weighting.
+    bool      gi_visibility = true;
+    // Screen-space reflections (also switched on by PostProcessSettings::screen_space_reflections):
+    // half-resolution march against the depth buffer, colour from the previous frame, on opaque
+    // surfaces rougher than ssr_max_roughness not at all. Misses and the screen border fall back to
+    // the reflection probe / sky. Normal maps do not bend these reflections.
+    bool      ssr = false;
+    f32       ssr_max_roughness = 0.4f;
     // ADR-0017 (additive): reflection capture probes from RenderScene::reflection_probes. A probe is
     // captured (6 faces of reflection_probe_size^2, 32..512, + prefiltering) when it is new or moved;
     // with reflection_realtime one probe per frame is also re-captured round-robin, so moving objects
@@ -207,7 +217,9 @@ struct RendererStats {
     u32 spot_shadow_maps = 0;
     // ADR-0015: point lights with a (6-face) shadow map this frame.
     u32 point_shadow_maps = 0;
-    // ADR-0016: probes in the active GI volume, and probes re-captured this frame.
+    // ADR-0016: GI volumes in use, their probes, and probes re-captured this frame (the per-frame
+    // budget is shared by the volumes).
+    u32 gi_volumes = 0;
     u32 gi_probes = 0;
     u32 gi_probes_updated = 0;
     // ADR-0017: reflection probes in use / captured this frame.

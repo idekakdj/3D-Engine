@@ -245,3 +245,73 @@ TEST_CASE("point shadow faces: major-axis selection keeps the PCF footprint insi
         CHECK(uv.y <= 1.0f - inner);
     }
 }
+
+TEST_CASE("GI visibility: octahedral map and Chebyshev test") {
+    using namespace aether;
+    using namespace aether::renderer;
+    for (const Vec3 d : { Vec3(1, 0, 0), Vec3(0, -1, 0), Vec3(0, 0, -1), glm::normalize(Vec3(0.3f, -0.5f, -0.8f)),
+                          glm::normalize(Vec3(-0.7f, 0.2f, 0.4f)) }) {
+        const Vec2 p = gi_oct_encode(d);
+        CHECK(std::abs(p.x) <= 1.0f);
+        CHECK(std::abs(p.y) <= 1.0f);
+        CHECK(glm::length(gi_oct_decode(p) - d) < 1e-5f);
+    }
+    // A texel one step outside is the one next to it on the sphere: the same edge, mirrored.
+    const i32 n = static_cast<i32>(kGiVisTexels);
+    CHECK(gi_oct_texel(2, 3) == 3u * kGiVisTexels + 2u);
+    CHECK(gi_oct_texel(-1, 2) == gi_oct_texel(0, n - 3));
+    CHECK(gi_oct_texel(n, 2) == gi_oct_texel(n - 1, n - 3));
+    CHECK(gi_oct_texel(2, -1) == gi_oct_texel(n - 3, 0));
+    CHECK(gi_oct_texel(-1, -1) == gi_oct_texel(n - 1, n - 1));
+    // Nearer than the mean: visible. A sharp wall occludes what lies behind it.
+    CHECK(gi_chebyshev(Vec2(2.0f, 4.0f), 1.5f, 1e-3f) == 1.0f);
+    CHECK(gi_chebyshev(Vec2(1.0f, 1.0f), 1.4f, 1e-3f) < 0.001f);
+    // A wide spread of distances is uncertain, and further is never more visible.
+    const Vec2 wide(2.0f, 5.0f);
+    CHECK(gi_chebyshev(wide, 2.5f, 1e-3f) > 0.4f);
+    CHECK(gi_chebyshev(wide, 3.0f, 1e-3f) < gi_chebyshev(wide, 2.5f, 1e-3f));
+}
+
+TEST_CASE("several GI volumes: shared budget and layering") {
+    using namespace aether;
+    using namespace aether::renderer;
+    using Share = std::array<u32, kMaxGiVolumes>;
+    CHECK(gi_split_budget(8, Share{ 196, 0, 0, 0 }, 3) == Share{ 8, 0, 0, 0 });
+    CHECK(gi_split_budget(8, Share{ 196, 196, 196, 196 }, 0) == Share{ 2, 2, 2, 2 });
+    CHECK(gi_split_budget(8, Share{ 2, 196, 0, 0 }, 0) == Share{ 2, 6, 0, 0 });
+    CHECK(gi_split_budget(64, Share{ 4, 4, 0, 0 }, 0) == Share{ 4, 4, 0, 0 });
+    // Fewer captures than volumes: the rotation gives each its turn, never more than the budget.
+    Share total{};
+    for (u32 frame = 0; frame < 4; ++frame) {
+        const Share got = gi_split_budget(1, Share{ 8, 8, 8, 8 }, frame);
+        for (u32 i = 0; i < kMaxGiVolumes; ++i) {
+            total[i] += got[i];
+        }
+    }
+    CHECK(total == Share{ 1, 1, 1, 1 });
+
+    // 3 x 3 x 3 probes one metre apart: full weight inside, gone one cell outside.
+    const Vec3 lo(0.0f), hi(2.0f);
+    CHECK(gi_volume_fade(Vec3(1.0f), lo, hi, UVec3(3)) == 1.0f);
+    CHECK(gi_volume_fade(Vec3(2.5f, 1.0f, 1.0f), lo, hi, UVec3(3)) == doctest::Approx(0.5f));
+    CHECK(gi_volume_fade(Vec3(-1.5f, 1.0f, 1.0f), lo, hi, UVec3(3)) == 0.0f);
+    const f32 fades[] = { 0.25f, 0.5f, 1.0f };
+    const auto w = gi_layer_weights(fades);
+    CHECK(w[0] == doctest::Approx(0.25f));
+    CHECK(w[1] == doctest::Approx(0.375f));
+    CHECK(w[2] == doctest::Approx(0.375f));
+    CHECK(w[3] == 0.0f);
+}
+
+TEST_CASE("screen-space reflections: edge and roughness fades") {
+    using namespace aether;
+    using namespace aether::renderer;
+    CHECK(ssr_edge_fade(Vec2(0.5f)) == 1.0f);
+    CHECK(ssr_edge_fade(Vec2(0.05f, 0.5f)) == doctest::Approx(0.5f));
+    CHECK(ssr_edge_fade(Vec2(0.5f, 1.0f)) == 0.0f);
+    CHECK(ssr_edge_fade(Vec2(-0.2f, 0.5f)) == 0.0f);
+    CHECK(ssr_roughness_fade(0.1f, 0.4f) == 1.0f);
+    CHECK(ssr_roughness_fade(0.4f, 0.4f) == 0.0f);
+    CHECK(ssr_roughness_fade(0.32f, 0.4f) == doctest::Approx(0.5f));
+    CHECK(ssr_roughness_fade(0.0f, 0.0f) <= 1.0f);
+}

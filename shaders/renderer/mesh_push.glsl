@@ -9,7 +9,7 @@ layout(push_constant, scalar) uniform MeshPush {
     uint           view_index;    // 0 = camera, 1 + i = shadow cascade i
     uint           pass_flags;
     uint           ssao_tex;
-    uint           pad;
+    uint           ssr_tex;
 } pc;
 
 #endif

@@ -270,6 +270,7 @@ std::vector<PipelineSpec> build_pipeline_specs(const rhi::DeviceFeatures& featur
     specs[pipeline_index(PipelineId::LightCull)] = compute_spec("LightCull", "renderer/light_cull.comp");
     specs[pipeline_index(PipelineId::Ssao)] = compute_spec("SSAO", "renderer/ssao.comp");
     specs[pipeline_index(PipelineId::SsaoBlur)] = compute_spec("SSAO.Blur", "renderer/ssao_blur.comp");
+    specs[pipeline_index(PipelineId::Ssr)] = compute_spec("SSR", "renderer/ssr.comp");
     specs[pipeline_index(PipelineId::Taa)] = compute_spec("TAA", "renderer/taa.comp");
     specs[pipeline_index(PipelineId::BloomDown)] = compute_spec("Bloom.Down", "renderer/bloom_down.comp");
     specs[pipeline_index(PipelineId::BloomUp)] = compute_spec("Bloom.Up", "renderer/bloom_up.comp");

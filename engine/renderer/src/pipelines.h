@@ -64,6 +64,7 @@ enum class PipelineId : u32 {
     LightCull,
     Ssao,
     SsaoBlur,
+    Ssr,         // screen-space reflections (trace + history)
     Taa,
     BloomDown,
     BloomUp,
