@@ -9,7 +9,9 @@ Controls: **WASD** walk, **Shift** run, **mouse** look (arrow keys work too), **
 ## Play it
 
 * **In the editor:** open `scenes/lantern_hill/title.aescene` in the Assets panel, press
-  **Play**, then click once inside the Viewport so the game gets the mouse.
+  **Play**, then **Start**. The game gets the mouse with that click; **Esc** gives it back and pauses.
+  (The editor's own view may start inside the hill: hold the right mouse button and fly out with
+  **E**, or select an entity and press **F**.)
 * **In the player:** `aether-player --scene scenes/lantern_hill/title.aescene`
 * **As a game of its own:** *File > Export Game*, pick `scenes/lantern_hill/title.aescene` as the
   start scene. From a terminal:
