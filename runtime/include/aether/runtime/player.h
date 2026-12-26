@@ -56,6 +56,7 @@ private:
     bool                     check_passed_ = true;
     std::vector<std::string> failures_;
     u64                      frames_ = 0;
+    u64                      escape_queries_ = 0; // scripts that ask about Esc keep it
     u32                      max_instances_ = 0;
 };
 

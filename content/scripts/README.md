@@ -122,7 +122,9 @@ entity raises an error. The only exceptions are `valid()` and `id()`.
     whether the game has the mouse *right now*. In the editor it takes effect after a click in the
     Viewport while playing, and Esc always releases it. In the player it takes effect at once;
     losing window focus releases it and a click takes it back. Releasing on Esc is up to the game:
-    while the mouse is captured, Esc does not quit the player. Stop, a scene change, Restart and a
+    while the mouse is captured, Esc does not quit the player. Nor does it in a game whose scripts
+    ask about Esc (`input.key_pressed("escape")`, *On Key Pressed* escape): a pause menu can close
+    itself with Esc, and such a game offers its own Quit. Stop, a scene change, Restart and a
     script error release it. Visual script nodes: **Capture Mouse**, **Is Mouse Captured**,
     **Mouse Delta**.
 

@@ -151,6 +151,9 @@ public:
     // ---- diagnostics -------------------------------------------------------------------------
     [[nodiscard]] usize memory_used() const noexcept;  // bytes on the Lua heap
     [[nodiscard]] u64   error_count() const noexcept;  // script errors reported so far
+    // How often scripts have asked about the Escape key (input.key_down/pressed/released).
+    // A host that binds Esc to "quit" leaves the key to a game that asks about it.
+    [[nodiscard]] u64   escape_queries() const noexcept;
     [[nodiscard]] f64   script_time() const noexcept;  // accumulated update dt (time.time)
     [[nodiscard]] u64   frame_count() const noexcept;  // update() calls (time.frame)
 

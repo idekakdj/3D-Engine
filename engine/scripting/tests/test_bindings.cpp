@@ -288,6 +288,10 @@ TEST_CASE("input reads the snapshot handed to the VM") {
     in.cursor       = Vec2(100, 50);
     in.cursor_delta = Vec2(2, -1);
     vm.set_input(&in);
+    CHECK(vm.escape_queries() == 0);
+    CHECK_FALSE(f.eval_as<bool>("input.key_pressed('space') and input.key_pressed('escape')"));
+    CHECK_FALSE(f.eval_as<bool>("input.key_down('escape')"));
+    CHECK(vm.escape_queries() >= 1); // the player leaves Esc to a game that asks about it
 
     CHECK(f.eval_as<bool>("input.available()"));
     CHECK(f.eval_as<bool>("input.key_down('W')"));
