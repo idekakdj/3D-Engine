@@ -874,6 +874,7 @@ void EditorApp::stop() {
         return;
     }
     set_simulation_enabled(false);
+    set_effects_frozen(false);
     play_state_ = PlayState::Edit;
     if (auto* game = find_subsystem<gameplay::GameSubsystem>()) {
         game->end_session();
@@ -888,9 +889,11 @@ void EditorApp::toggle_pause() {
     if (play_state_ == PlayState::Playing) {
         play_state_ = PlayState::Paused;
         set_simulation_enabled(false);
+        set_effects_frozen(true);
     } else if (play_state_ == PlayState::Paused) {
         play_state_ = PlayState::Playing;
         set_simulation_enabled(true);
+        set_effects_frozen(false);
     }
 }
 

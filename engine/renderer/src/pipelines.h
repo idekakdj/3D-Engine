@@ -77,6 +77,10 @@ enum class PipelineId : u32 {
     GiProject,   // ADR-0016: captured probe faces -> L1 SH irradiance
     ReflResolve,    // ADR-0017: captured faces -> reflection probe cube mip 0
     CubeDownsample, // ADR-0017: cube mip chain (2x2 box)
+    ParticleSim,       // particles: emit + integrate + build the indirect draw
+    ParticleAdditive,  // additive billboards
+    ParticleAlpha,     // weighted blended (order-independent) billboards: accum + weight
+    ParticleComposite, // scene colour + resolved alpha particles
     Tonemap,    // per target format
     DebugLines, // per target format
     Count

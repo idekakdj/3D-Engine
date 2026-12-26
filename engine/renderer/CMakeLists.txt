@@ -8,6 +8,7 @@ aether_add_module(renderer
         src/geometry_arena.cpp
         src/ibl.cpp
         src/meshlets.cpp
+        src/particles.cpp
         src/pipelines.cpp
         src/range_allocator.cpp
         src/render_graph.cpp
@@ -34,7 +35,8 @@ aether_add_test(renderer
     tests/gpu_driven_tests.cpp
     tests/meshlet_tests.cpp
     tests/shader_cache_tests.cpp
-    tests/caching_tests.cpp)
+    tests/caching_tests.cpp
+    tests/particle_tests.cpp)
 
 if(TARGET test.renderer)
     # Tests exercise private implementation headers (render graph, culling, ...).

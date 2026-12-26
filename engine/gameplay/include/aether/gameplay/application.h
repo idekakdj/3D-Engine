@@ -137,6 +137,9 @@ public:
     void set_simulation_enabled(bool enabled);
     [[nodiscard]] bool simulation_enabled() const;
     void step_simulation_once(); // runs exactly one fixed step while paused
+    // Particles follow game time; while the simulation is off they still play (editor preview)
+    // unless frozen (editor pause).
+    void set_effects_frozen(bool frozen);
 
     // Replace the world's contents safely: shuts down Simulation subsystems (reverse order),
     // clears the world, runs `loader`, then starts them again. Used by scene loading and

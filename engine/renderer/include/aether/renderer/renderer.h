@@ -189,6 +189,9 @@ struct RendererStats {
     // Spot views + point faces (additive): rendered this frame / kept from an earlier frame.
     u32 shadow_maps_rendered = 0;
     u32 shadow_maps_cached = 0;
+    // Particles (additive): emitters with live particles and the GPU slots they simulate.
+    u32 particle_emitters = 0;
+    u32 particle_slots = 0;
 };
 
 struct RendererDesc {

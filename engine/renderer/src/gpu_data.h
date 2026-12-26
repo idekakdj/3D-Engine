@@ -563,4 +563,88 @@ struct IblPush {
 };
 static_assert(sizeof(IblPush) == 32);
 
+// ---------------------------------------------------------------------------
+// Particles (shaders/renderer/particle_common.glsl).
+// ---------------------------------------------------------------------------
+inline constexpr u32 kMaxParticlesPerEmitter = 100'000;
+inline constexpr u32 kMaxParticlesTotal = 200'000; // all emitters; later ones get what is left
+inline constexpr u32 kMaxParticleEmitters = 128;
+inline constexpr u32 kParticleGroupSize = 64;
+
+inline constexpr u32 kParticleFlagLocal = 1u << 0;
+inline constexpr u32 kParticleFlagLit = 1u << 1;
+inline constexpr u32 kParticleFlagCollide = 1u << 2;
+
+struct GpuParticle {
+    Vec3 position{ 0.0f };
+    f32  age = 0.0f;
+    Vec3 velocity{ 0.0f };
+    f32  lifetime = 0.0f;
+};
+static_assert(sizeof(GpuParticle) == 32);
+
+struct GpuParticleEmitter {
+    Mat4 transform{ 1.0f };
+    Vec4 color_start{ 1.0f };
+    Vec4 color_mid{ 1.0f };
+    Vec4 color_end{ 1.0f };
+    Vec3 gravity{ 0.0f };
+    f32  drag = 0.0f;
+    Vec3 direction{ 0.0f, 1.0f, 0.0f };
+    f32  cone_cos = 1.0f;
+    Vec3 box_half{ 0.5f };
+    f32  radius = 0.0f;
+    Vec3 size{ 0.1f };
+    f32  stretch = 0.0f;
+    Vec2 speed{ 1.0f };
+    Vec2 lifetime{ 1.0f };
+    Vec3 prev_position{ 0.0f };
+    f32  turbulence = 0.0f;
+    f32  softness = 0.3f;
+    f32  bounce = 0.4f;
+    f32  time = 0.0f;
+    u32  shape = 0;
+    u32  sprite = 0;
+    u32  flags = 0;
+    u32  texture = kGpuInvalidIndex;
+    u32  seed = 1;
+};
+static_assert(sizeof(GpuParticleEmitter) == 240);
+static_assert(offsetof(GpuParticleEmitter, gravity) == 112);
+static_assert(offsetof(GpuParticleEmitter, speed) == 176);
+static_assert(offsetof(GpuParticleEmitter, seed) == 236);
+
+struct ParticleSimPush {
+    u64 frame = 0;
+    u64 emitter = 0;
+    u64 particles = 0;
+    u64 alive = 0;
+    u64 args = 0;
+    u32 count = 0;
+    u32 capacity = 0;
+    u32 spawn_first = 0;
+    u32 spawn_count = 0;
+    u32 burst_count = 0;
+    u32 serial_base = 0;
+    f32 dt = 0.0f;
+    u32 depth_tex = kGpuInvalidIndex;
+};
+static_assert(sizeof(ParticleSimPush) == 72);
+
+struct ParticleDrawPush {
+    u64 frame = 0;
+    u64 emitter = 0;
+    u64 particles = 0;
+    u64 alive = 0;
+    u32 depth_tex = kGpuInvalidIndex;
+    u32 pad = 0;
+};
+static_assert(sizeof(ParticleDrawPush) == 40);
+
+struct ParticleCompositePush {
+    u32 scene_tex = kGpuInvalidIndex;
+    u32 accum_tex = kGpuInvalidIndex;
+    u32 weight_tex = kGpuInvalidIndex;
+};
+
 } // namespace aether::renderer

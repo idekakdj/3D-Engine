@@ -27,6 +27,7 @@
 #include "aether/rhi/device.h"
 #include "aether/rhi/device_ext.h"
 #include "aether/scene/components.h"
+#include "aether/scene/particle_presets.h"
 #include "aether/scene/transform_utils.h"
 #include "aether/scene/world.h"
 
@@ -153,6 +154,34 @@ struct SceneBuilder {
     }
 };
 
+// The five particle presets side by side on a dim stage (content/scenes/particles.aescene).
+void particle_stage(SceneBuilder& b) {
+    const AssetId floor = b.material("stage_floor", Vec3(0.11f, 0.11f, 0.13f), 0.0f, 0.75f);
+    const AssetId wall  = b.material("stage_wall", Vec3(0.05f, 0.055f, 0.075f), 0.0f, 0.9f);
+    const AssetId stone = b.material("stage_stone", Vec3(0.18f, 0.17f, 0.16f), 0.0f, 0.8f);
+    b.mesh("Floor", BuiltinMesh::Cube, floor, Vec3(0.0f, -0.25f, 0.0f), Vec3(40.0f, 0.5f, 16.0f));
+    b.mesh("Wall", BuiltinMesh::Cube, wall, Vec3(0.0f, 5.0f, -2.6f), Vec3(40.0f, 10.0f, 0.3f));
+    const char*          names[5]   = { "Fire", "Smoke", "Sparks", "Magic", "Rain" };
+    const ParticlePreset presets[5] = { ParticlePreset::Fire, ParticlePreset::Smoke, ParticlePreset::Sparks,
+                                        ParticlePreset::Magic, ParticlePreset::Rain };
+    const f32            height[5]  = { 0.3f, 0.3f, 0.45f, 1.2f, 3.2f };
+    for (int i = 0; i < 5; ++i) {
+        const f32 x = -4.0f + 2.0f * f32(i);
+        if (i < 3) {
+            b.mesh("Pedestal", BuiltinMesh::Cube, stone, Vec3(x, 0.1f, 0.0f), Vec3(0.8f, 0.2f, 0.8f));
+        }
+        const Entity             e = b.w.create(names[i]);
+        ParticleEmitterComponent c;
+        apply_particle_preset(c, presets[i]);
+        b.w.add<ParticleEmitterComponent>(e, c);
+        scene::set_local_position(b.w, e, Vec3(x, height[i], 0.0f));
+    }
+    b.light(LightKind::Point, Vec3(1.0f, 0.45f, 0.12f), 4.0f, Vec3(-4.0f, 0.8f, 0.3f), Quat(1, 0, 0, 0), 4.0f);
+    b.light(LightKind::Point, Vec3(0.45f, 0.4f, 1.0f), 2.5f, Vec3(2.0f, 1.2f, 0.3f), Quat(1, 0, 0, 0), 3.0f);
+    b.light(LightKind::Directional, Vec3(0.75f, 0.8f, 1.0f), 1.2f, Vec3(0.0f, 5.0f, 0.0f), yaw_pitch(-35.0f, -40.0f));
+    b.camera(Vec3(0.0f, 2.0f, 8.2f), 0.0f, -7.0f, 46.0f);
+}
+
 // ---- cases --------------------------------------------------------------------------------------
 
 struct CaseContext {
@@ -166,6 +195,7 @@ struct GoldenCase {
     const char*                             what;
     bool                                    needs_shadows = false;
     std::function<void(CaseContext&)>       build;
+    f32                                     effects_step = 0.0f; // particle seconds per frame
 };
 
 void flat_environment(CaseContext& c, Vec3 ambient = Vec3(0.02f)) {
@@ -316,6 +346,12 @@ const std::vector<GoldenCase>& cases() {
           } },
         { "reflections_off", "the reflections room without a probe (flat ambient reflection only)", false,
           [](CaseContext& c) { room_with_lamp(c, true); } },
+        { "particles", "GPU particles: fire, smoke, sparks, magic and rain", false,
+          [](CaseContext& c) {
+              flat_environment(c, Vec3(0.06f, 0.07f, 0.09f));
+              particle_stage(c.b);
+          },
+          1.0f / 12.0f },
         { "shadows", "cascaded sun shadows from a column of cubes", true,
           [](CaseContext& c) {
               const AssetId floor = c.b.material("floor", Vec3(0.8f), 0.0f, 0.7f);
@@ -421,6 +457,7 @@ protected:
             t.extent        = UVec2(kWidth, kHeight);
             t.initial_state = rendered_ == 0 ? rhi::ResourceState::Undefined : rhi::ResourceState::TransferSrc;
             t.final_state   = rhi::ResourceState::TransferSrc;
+            scene.particle_time = static_cast<f64>(case_.effects_step) * static_cast<f64>(rendered_);
             renderer().render(scene, cmd, t);
             ++rendered_;
         }

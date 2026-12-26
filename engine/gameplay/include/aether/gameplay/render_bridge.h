@@ -36,6 +36,7 @@
 
 namespace aether {
 class World;
+struct ParticleEmitterComponent;
 }
 namespace aether::assets {
 class AssetManager;
@@ -137,6 +138,10 @@ struct GIVolumeComponent;
 struct ReflectionProbeComponent;
 [[nodiscard]] renderer::ReflectionProbe reflection_probe_from(const Mat4& world, const ReflectionProbeComponent& probe,
                                                               u32 id);
+// Particles: the renderer's emitter for a component with world matrix `world`.
+[[nodiscard]] renderer::RenderParticleEmitter particle_emitter_from(const Mat4& world,
+                                                                    const ParticleEmitterComponent& component, u32 id,
+                                                                    renderer::TextureHandle texture);
 // View parameters for a camera with world matrix `camera_world` (scale is ignored).
 [[nodiscard]] renderer::RenderView make_render_view(const Mat4& camera_world, f32 fov_y_radians,
                                                     f32 near_z, f32 far_z, UVec2 viewport);
@@ -156,6 +161,11 @@ public:
 
     // Null before startup / without a renderer.
     [[nodiscard]] RenderResourceCache* cache() noexcept { return cache_.get(); }
+
+    // The particle clock (RenderScene::particle_time): advanced by the Application with the
+    // scaled frame time (0 while paused), rewound when another world is loaded.
+    void advance_effects(f32 dt) noexcept { effects_time_ += static_cast<f64>(dt); }
+    void reset_effects() noexcept { effects_time_ = 0.0; }
 
     // Per-frame inputs (the Application sets these before on_render).
     void set_viewport(UVec2 viewport) { options_.viewport = viewport; }
@@ -186,6 +196,7 @@ private:
     renderer::EnvHandle                          default_sky_;
     bool                                         default_sky_enabled_ = true;
     SceneExtractStats                            stats_{};
+    f64                                          effects_time_ = 0.0;
 };
 
 } // namespace aether::gameplay
