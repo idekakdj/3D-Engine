@@ -31,6 +31,10 @@ struct MeshUpload {
     Span<const Submesh>    submeshes; // empty => one submesh covering all indices
     AABB                   bounds{};
     std::string            debug_name;
+    // Levels of detail (additive; empty = none). `lods` is grouped by submesh (ascending),
+    // finest first; ranges index into lod_indices. See SubmeshLod (core/geometry.h).
+    Span<const u32>        lod_indices;
+    Span<const SubmeshLod> lods;
 };
 
 struct TextureUpload {
@@ -99,6 +103,7 @@ enum class DebugView : u8 {
     LightComplexity, ShadowCascades, Overdraw,
     GlobalIllumination, // ADR-0016: indirect diffuse irradiance only (white surfaces)
     Reflections,        // ADR-0017: the environment / probe reflection only (mirror-like surfaces)
+    Lod,                // the level of detail each mesh is drawn with, as a colour
 };
 
 struct RendererSettings {
@@ -162,6 +167,13 @@ struct RendererSettings {
     // frames (0 = none). 0 captures = never slow down.
     u32       reflection_converge_captures = 16;
     u32       reflection_idle_interval = 60;
+    // Levels of detail (additive). Each view draws the coarsest LOD whose simplification error
+    // projects to at most lod_pixel_error * 2^lod_bias pixels of that view (main view), with
+    // coarser multiples for shadow maps, reflection and GI captures. Shadow views measure from
+    // the light, never the camera.
+    bool      lod = true;
+    f32       lod_pixel_error = 1.0f;
+    f32       lod_bias = 0.0f; // > 0 coarser, < 0 finer
 };
 
 struct RendererStats {
@@ -192,6 +204,8 @@ struct RendererStats {
     // Particles (additive): emitters with live particles and the GPU slots they simulate.
     u32 particle_emitters = 0;
     u32 particle_slots = 0;
+    // LOD (additive): `triangles` had every mesh been drawn at LOD 0.
+    u32 triangles_full = 0;
 };
 
 struct RendererDesc {

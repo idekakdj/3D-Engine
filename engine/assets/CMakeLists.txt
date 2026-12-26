@@ -19,6 +19,7 @@ aether_add_module(assets
         aether_stb
         aether_mikktspace
         aether_bc7enc
+        aether_meshoptimizer # LOD generation (cmake/deps/renderer.cmake)
         nlohmann_json::nlohmann_json)
 
 # ---------------------------------------------------------------------------

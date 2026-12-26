@@ -197,6 +197,40 @@ TEST_CASE("format: corruption and misuse are detected") {
         REQUIRE_FALSE(wrong_type.has_value());
         CHECK(wrong_type.error().code == ErrorCode::InvalidArgument);
     }
+    SUBCASE("an old format version fails cleanly") {
+        std::vector<u8> old = good;
+        old[4] = static_cast<u8>(kCookedFormatVersion - 1);
+        const u32 crc = crc32(ByteSpan(reinterpret_cast<const byte*>(old.data()), 60));
+        for (int i = 0; i < 4; ++i) old[60 + i] = static_cast<u8>(crc >> (8 * i));
+        auto r = decode_asset<MeshData>(as_bytes_view(old));
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == ErrorCode::Unsupported);
+    }
+    SUBCASE("LOD chains round-trip and are validated") {
+        MeshData m = cube.meshes[0].data;
+        m.lod_indices = { 0, 1, 2, 0, 1, 2 };
+        m.lods = { SubmeshLod{ 0, 0, 3, 0.5f }, SubmeshLod{ 0, 3, 3, 0.75f } };
+        auto bytes = encode_asset(meta, m);
+        REQUIRE(bytes.has_value());
+        auto back = decode_asset<MeshData>(as_bytes_view(*bytes));
+        REQUIRE(back.has_value());
+        CHECK(back->lod_indices == m.lod_indices);
+        REQUIRE(back->lods.size() == 2);
+        CHECK(back->lods[1].first_index == 3);
+        CHECK(back->lods[1].error == 0.75f);
+        MeshData bad = m;
+        bad.lods[1].error = 0.25f; // errors must not decrease
+        CHECK_FALSE(encode_asset(meta, bad).has_value());
+        bad = m;
+        bad.lods[1].index_count = 6; // past the end
+        CHECK_FALSE(encode_asset(meta, bad).has_value());
+        bad = m;
+        bad.lods[0].submesh = 7;
+        CHECK_FALSE(encode_asset(meta, bad).has_value());
+        bad = m;
+        bad.lod_indices[0] = 100000;
+        CHECK_FALSE(encode_asset(meta, bad).has_value());
+    }
     SUBCASE("invalid data is rejected at encode time") {
         MeshData m = cube.meshes[0].data;
         m.indices.push_back(1000);

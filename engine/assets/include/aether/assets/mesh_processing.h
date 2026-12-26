@@ -12,6 +12,7 @@
 //     three.js computeMikkTSpaceTangents(negateSign = true)) and the Khronos sample viewer.
 #pragma once
 
+#include "aether/assets/asset_types.h"
 #include "aether/core/geometry.h"
 #include "aether/core/math.h"
 #include "aether/core/types.h"
@@ -60,6 +61,16 @@ u32 generate_tangents_mikktspace(std::vector<Vertex>&     vertices,
 // corners disagree gets the normalised average tangent of its majority handedness; identical
 // to generate_tangents_mikktspace() for meshes without such seams. Requires normals.
 void generate_tangents(Span<Vertex> vertices, Span<const u32> indices);
+
+// Submeshes below this many triangles keep LOD 0 only.
+inline constexpr u32 kLodMinTriangles = 256;
+
+// (Re)builds mesh.lod_indices / mesh.lods: per submesh up to kMaxMeshLods - 1 successively halved
+// meshoptimizer simplifications over the shared vertices (normals and UVs weighted; open borders
+// locked so neighbouring submeshes never crack; UV / normal seams preserved). A chain stops when
+// a level no longer removes at least 20 % of the previous one. Vertices are not touched, so skin
+// streams stay valid (errors are measured in the bind pose).
+void generate_lods(MeshData& mesh);
 
 // Renormalises weights to sum to 1 (joints with zero weight keep their index). A vertex
 // whose weights sum to ~0 becomes {joint 0 = 1.0}. Returns false in that fallback case.

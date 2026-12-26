@@ -813,6 +813,7 @@ private:
             }
             md.bounds = compute_bounds(md.vertices);
             if (skin) md.skeleton = skin->id;
+            generate_lods(md);
 
             for (const cgltf_material* m : slots) {
                 mesh_slots_[mi].push_back(m ? material_ids_[cgltf_material_index(data_, m)] : AssetId{});

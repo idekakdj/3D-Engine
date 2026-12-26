@@ -39,6 +39,10 @@ struct MeshData {
     std::vector<Submesh>    submeshes; // >= 1
     AABB                    bounds{};
     AssetId                 skeleton;  // valid iff skinned
+    // Levels of detail (additive; empty = LOD 0 only). `lods` is grouped by submesh
+    // (ascending), finest first within a group; ranges index into lod_indices.
+    std::vector<u32>        lod_indices;
+    std::vector<SubmeshLod> lods;
 };
 
 // ---------------------------------------------------------------------------

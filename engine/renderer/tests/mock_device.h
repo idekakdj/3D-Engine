@@ -26,6 +26,8 @@ struct MockDraw {
     std::string group; // innermost debug group
     u32         instance_count = 0;
     u32         first_instance = 0;
+    u32         index_count = 0;
+    u32         first_index = 0;
 };
 
 struct MockState {
@@ -86,8 +88,9 @@ public:
     void bind_vertex_buffer(u32, rhi::BufferHandle b, u64) override { check_buffer(b); }
     void bind_index_buffer(rhi::BufferHandle b, u64, bool) override { check_buffer(b); }
     void draw(u32, u32, u32, u32) override { on_draw(); }
-    void draw_indexed(u32, u32 instances, u32, i32, u32 first) override {
-        s_.indexed_draws.push_back(MockDraw{ groups_.empty() ? std::string() : groups_.back(), instances, first });
+    void draw_indexed(u32 count, u32 instances, u32 first_index, i32, u32 first) override {
+        s_.indexed_draws.push_back(
+            MockDraw{ groups_.empty() ? std::string() : groups_.back(), instances, first, count, first_index });
         on_draw();
     }
     void draw_indexed_indirect(rhi::BufferHandle, u64, u32, u32) override { on_draw(); }

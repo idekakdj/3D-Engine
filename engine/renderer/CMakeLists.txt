@@ -36,7 +36,8 @@ aether_add_test(renderer
     tests/meshlet_tests.cpp
     tests/shader_cache_tests.cpp
     tests/caching_tests.cpp
-    tests/particle_tests.cpp)
+    tests/particle_tests.cpp
+    tests/lod_tests.cpp)
 
 if(TARGET test.renderer)
     # Tests exercise private implementation headers (render graph, culling, ...).

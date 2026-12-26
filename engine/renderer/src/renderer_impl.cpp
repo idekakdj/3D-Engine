@@ -7,6 +7,7 @@
 #include "aether/renderer/instance_flags.h"
 
 #include <algorithm>
+#include <utility>
 #include <iterator>
 #include <limits>
 
@@ -85,6 +86,9 @@ RendererImpl::~RendererImpl() {
         geometry_.release(m.geo);
         if (m.meshlet_buffer.is_valid()) {
             device_.destroy(m.meshlet_buffer);
+        }
+        if (m.lod_buffer.is_valid()) {
+            device_.destroy(m.lod_buffer);
         }
     });
     textures_.drain([&](TextureRecord&& t) {
@@ -255,19 +259,77 @@ MeshHandle RendererImpl::register_mesh(const MeshUpload& up) {
         }
     }
 
-    auto geo = geometry_.upload(up.vertices, up.skin, up.indices);
+    // LOD ranges go behind the LOD 0 indices in the same index allocation.
+    Span<const u32>      indices = up.indices;
+    std::vector<u32>     all_indices;
+    std::vector<Submesh> ranges = rec.submeshes; // meshlet build input
+    std::vector<std::pair<u32, u32>> lod_ranges; // (submesh, level) of ranges[submeshes + i]
+    if (!up.lods.empty() && !up.lod_indices.empty()) {
+        all_indices.assign(up.indices.begin(), up.indices.end());
+        all_indices.insert(all_indices.end(), up.lod_indices.begin(), up.lod_indices.end());
+        rec.lods.resize(rec.submeshes.size());
+        for (usize s = 0; s < rec.lods.size(); ++s) {
+            rec.lods[s].index_count[0] = rec.submeshes[s].index_count;
+        }
+        for (const SubmeshLod& l : up.lods) {
+            if (l.submesh >= rec.lods.size() || rec.lods[l.submesh].count >= kMaxMeshLods || l.index_count == 0 ||
+                l.index_count % 3 != 0 ||
+                static_cast<u64>(l.first_index) + l.index_count > up.lod_indices.size()) {
+                AE_LOG_WARN(kLogCat, "register_mesh('{}'): invalid LOD entry ignored", up.debug_name);
+                continue;
+            }
+            LodTable&      t = rec.lods[l.submesh];
+            const Submesh& sm = rec.submeshes[l.submesh];
+            const u32      level = t.count++;
+            const u32      first = index_count + l.first_index;
+            t.error[level] = std::max(l.error, t.error[level - 1]);
+            t.index_delta[level] = first - sm.first_index;
+            t.index_count[level] = l.index_count;
+            lod_ranges.emplace_back(l.submesh, level);
+            ranges.push_back(Submesh{ first, l.index_count, sm.material_slot, sm.bounds });
+        }
+        indices = all_indices;
+    }
+
+    auto geo = geometry_.upload(up.vertices, up.skin, indices);
     if (!geo) {
         AE_LOG_ERROR(kLogCat, "register_mesh('{}'): geometry upload failed", up.debug_name);
         return {};
     }
     rec.geo = *geo;
-    build_mesh_meshlets(rec, up);
+    build_mesh_meshlets(rec, up, indices, ranges);
+    if (!lod_ranges.empty()) {
+        for (usize i = 0; i < lod_ranges.size() && !rec.meshlet_ranges.empty(); ++i) {
+            const auto [s, level] = lod_ranges[i];
+            const MeshletBuild::Range& mr = rec.meshlet_ranges[rec.submeshes.size() + i];
+            rec.lods[s].meshlet_delta[level] = mr.first - rec.meshlet_ranges[s].first;
+            rec.lods[s].meshlet_count[level] = mr.count;
+        }
+        rhi::BufferDesc d;
+        d.size = rec.lods.size() * sizeof(LodTable);
+        d.usage = rhi::BufferUsage::Storage | rhi::BufferUsage::TransferDst;
+        d.debug_name = up.debug_name.empty() ? std::string("Lods") : "Lods." + up.debug_name;
+        rec.lod_buffer = device_.create_buffer(d);
+        if (rec.lod_buffer.is_valid()) {
+            device_.update_buffer(rec.lod_buffer,
+                                  ByteSpan(reinterpret_cast<const byte*>(rec.lods.data()), d.size), 0);
+            rec.lods_gpu = device_.buffer_device_address(rec.lod_buffer);
+        } else {
+            rec.lods.clear(); // full detail only
+        }
+    } else {
+        rec.lods.clear();
+    }
     const rhi::BufferHandle meshlet_buffer = rec.meshlet_buffer;
+    const rhi::BufferHandle lod_buffer = rec.lod_buffer;
     const MeshHandle h = meshes_.insert(std::move(rec));
     if (!h.is_valid()) {
         geometry_.release(*geo);
         if (meshlet_buffer.is_valid()) {
             device_.destroy(meshlet_buffer);
+        }
+        if (lod_buffer.is_valid()) {
+            device_.destroy(lod_buffer);
         }
     }
     return h;
@@ -275,11 +337,12 @@ MeshHandle RendererImpl::register_mesh(const MeshUpload& up) {
 
 // ADR-0010: static meshes on mesh-shading devices also get meshlets (skinned meshes keep the
 // vertex path: their positions only exist after skinning in mesh.vert).
-void RendererImpl::build_mesh_meshlets(MeshRecord& rec, const MeshUpload& up) {
+void RendererImpl::build_mesh_meshlets(MeshRecord& rec, const MeshUpload& up, Span<const u32> indices,
+                                       Span<const Submesh> ranges) {
     if (!device_.features().mesh_shaders || !up.skin.empty()) {
         return;
     }
-    MeshletBuild b = build_meshlets(up.vertices, up.indices, rec.submeshes);
+    MeshletBuild b = build_meshlets(up.vertices, indices, ranges);
     if (b.meshlets.empty()) {
         return;
     }
@@ -312,6 +375,9 @@ void RendererImpl::release(MeshHandle h) {
     defer_release([this, geo] { geometry_.release(geo); });
     if (rec->meshlet_buffer.is_valid()) {
         device_.destroy(rec->meshlet_buffer); // the device defers it past the frames in flight
+    }
+    if (rec->lod_buffer.is_valid()) {
+        device_.destroy(rec->lod_buffer);
     }
 }
 

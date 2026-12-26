@@ -127,6 +127,8 @@ struct RenderResourceCache::Impl {
         up.indices    = data.indices;
         up.submeshes  = data.submeshes;
         up.bounds     = data.bounds;
+        up.lod_indices = data.lod_indices;
+        up.lods       = data.lods;
         up.debug_name = std::move(debug_name);
         const renderer::MeshHandle h = renderer.register_mesh(up);
         if (e.mesh.handle.is_valid()) {

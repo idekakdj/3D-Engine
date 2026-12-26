@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <format>
 #include <fstream>
 #include <type_traits>
@@ -121,6 +122,23 @@ Result<void> validate(const MeshData& m) {
     for (const Submesh& s : m.submeshes) {
         if (static_cast<u64>(s.first_index) + s.index_count > m.indices.size())
             return invalid("submesh index range exceeds the index buffer");
+    }
+    if (m.lod_indices.size() % 3 != 0) return invalid("mesh LOD index count is not a multiple of 3");
+    for (u32 idx : m.lod_indices) {
+        if (idx >= m.vertices.size()) return invalid("mesh LOD index out of range");
+    }
+    u32 submesh = 0, chain = 0;
+    f32 error = 0.0f;
+    for (const SubmeshLod& l : m.lods) {
+        if (l.submesh >= m.submeshes.size() || l.submesh < submesh) return invalid("mesh LODs are not grouped by submesh");
+        if (l.submesh != submesh) chain = 0, error = 0.0f;
+        submesh = l.submesh;
+        if (++chain >= kMaxMeshLods) return invalid("too many LODs for one submesh");
+        if (l.index_count == 0 || l.index_count % 3 != 0 ||
+            static_cast<u64>(l.first_index) + l.index_count > m.lod_indices.size())
+            return invalid("mesh LOD index range is invalid");
+        if (!std::isfinite(l.error) || l.error < error) return invalid("mesh LOD errors must not decrease");
+        error = l.error;
     }
     return {};
 }
@@ -257,6 +275,14 @@ void write_payload(BinaryWriter& w, const MeshData& m) {
     }
     w.put_aabb(m.bounds);
     w.put_id(m.skeleton);
+    put_array(w, m.lod_indices, put_u32v);
+    w.put_u64(m.lods.size());
+    for (const SubmeshLod& l : m.lods) {
+        w.put_u32(l.submesh);
+        w.put_u32(l.first_index);
+        w.put_u32(l.index_count);
+        w.put_f32(l.error);
+    }
 }
 void read_payload(BinaryReader& r, MeshData& m) {
     get_array(r, m.vertices, sizeof(Vertex), get_vertex);
@@ -273,6 +299,15 @@ void read_payload(BinaryReader& r, MeshData& m) {
     }
     m.bounds = r.get_aabb();
     m.skeleton = r.get_id();
+    get_array(r, m.lod_indices, 4, get_u32v);
+    if (!r.get_count(n, 16)) return;
+    m.lods.resize(static_cast<usize>(n));
+    for (SubmeshLod& l : m.lods) {
+        l.submesh = r.get_u32();
+        l.first_index = r.get_u32();
+        l.index_count = r.get_u32();
+        l.error = r.get_f32();
+    }
 }
 
 void write_payload(BinaryWriter& w, const TextureData& t) {

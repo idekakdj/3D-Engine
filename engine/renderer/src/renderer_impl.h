@@ -16,6 +16,7 @@
 #include "gpu_data.h"
 #include "handle_pool.h"
 #include "ibl.h"
+#include "lod.h"
 #include "meshlets.h"
 #include "particles.h"
 #include "pipelines.h"
@@ -77,6 +78,10 @@ private:
         u64                        meshlets_gpu = 0;
         u64                        meshlet_words_gpu = 0;
         std::vector<MeshletBuild::Range> meshlet_ranges;
+        // LOD chains, parallel to `submeshes` (empty = no submesh has one), and their GPU copy.
+        std::vector<LodTable> lods;
+        rhi::BufferHandle     lod_buffer;
+        u64                   lods_gpu = 0;
     };
     struct TextureRecord {
         rhi::TextureHandle    texture;
@@ -130,6 +135,10 @@ private:
         u32  meshlet_count = 0; // ADR-0010: static meshes with meshlets
         u64  meshlets = 0;
         u64  meshlet_words = 0;
+        const LodTable* lod_table = nullptr; // null = no chain (or LOD disabled)
+        u64  lods = 0;   // the table's device address
+        f32  lod_scale = 0.0f;
+        u32  lod = 0;    // main-view level (CPU draws; mirrors gpu_cull.comp)
         u8   cascade_mask = 0;
         bool never_cull = false;
         u64  caster_hash = 0; // everything a shadow map sees of this instance
@@ -147,6 +156,7 @@ private:
         bool skinned = false; // skinned pipeline permutation
         bool double_sided = false;
         u32  instance_count = 1; // ViewList batches: > 1 = instanced
+        u32  full_index_count = 0; // LOD 0 count of the same submesh (statistics)
     };
     // Instanced draw list of one secondary view (cascade, shadow view, capture face): `instances`
     // holds instance indices, each batch covers [instance, instance + instance_count) of it.
@@ -154,6 +164,7 @@ private:
         std::vector<u32>      instances;
         std::vector<DrawItem> batches;
         u32                   base = 0; // offset of `instances` in the frame's uploaded list
+        std::array<std::vector<u32>, kMaxMeshLods> buckets; // scratch of fill_view
 
         void clear() {
             instances.clear();
@@ -167,6 +178,7 @@ private:
         const Frustum*          frustum = nullptr; // null = cascade (ResolvedInstance::cascade_mask)
         MeshPass                pass = MeshPass::Shadow;
         u8                      cascade_bit = 0;
+        LodView                 lod{};
     };
     // Sort key that makes instances of one instanced draw adjacent.
     struct BatchKey {
@@ -188,6 +200,7 @@ private:
         Frustum frustum{};
         f32     texel_scale = 0.0f;
         u32     layer = 0;        // layer of spot_shadow_map_ or point_shadow_map_
+        LodView lod{};            // chosen from the light (cached maps ignore the camera)
         bool    point = false;    // lives in point_shadow_map_
         bool    render = true;    // false = the layer still holds this view (shadow cache)
     };
@@ -277,6 +290,9 @@ private:
     }
     // Instanced secondary views.
     void build_batch_order();
+    [[nodiscard]] u32 view_lod(const ResolvedInstance& r, const LodView& view) const;
+    [[nodiscard]] LodView main_lod_view() const;
+    [[nodiscard]] f32 lod_threshold(f32 scale) const; // pixels
     void fill_view(const ViewJob& job) const;
     void cull_views(u32 slot); // runs view_jobs_ and uploads the instance lists
     void hash_frame_content(const RenderScene& scene);
@@ -285,7 +301,9 @@ private:
     // ADR-0009: GPU-driven culling, Hi-Z, picking readback.
     [[nodiscard]] bool gpu_culling_supported() const;
     [[nodiscard]] bool mesh_shading_supported() const;
-    void build_mesh_meshlets(MeshRecord& rec, const MeshUpload& up);
+    // `indices` = LOD 0 indices followed by the LOD list; `ranges` = submeshes, then every LOD.
+    void build_mesh_meshlets(MeshRecord& rec, const MeshUpload& up, Span<const u32> indices,
+                             Span<const Submesh> ranges);
     void write_cull_data(GpuCullInstance* candidates, GpuCullView* view);
     void collect_readbacks(u32 slot);
     void ensure_visibility_buffer(u32 instances);
@@ -440,7 +458,10 @@ private:
     rhi::BufferHandle              readback_buffer_;    // GpuToCpu, kReadbackWords per slot
     rhi::ResourceState             readback_state_ = rhi::ResourceState::Undefined;
     std::vector<ReadbackSlot>      readback_slots_;
-    std::array<u32, 4>             gpu_stats_latched_{}; // frustum, occlusion, visible, triangles
+    std::array<u32, 6>             gpu_stats_latched_{}; // frustum, occlusion, visible, triangles, -, full
+    std::vector<u8>                lod_history_;         // per frame instance: main-view level + 1
+    u64                            no_lods_gpu_ = 0;     // this frame's chain-less LodTable
+    bool                           lods_present_ = false; // some instance has a chain
     std::optional<UVec2>           pending_pick_;        // RenderTarget pixel of the next render()
     i32                            logged_cull_mode_ = -1;
     bool                           pick_this_frame_ = false;

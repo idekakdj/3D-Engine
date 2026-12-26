@@ -37,7 +37,7 @@
 namespace aether::assets {
 
 inline constexpr std::array<char, 4> kCookedMagic{ 'A', 'E', 'A', 'S' };
-inline constexpr u32   kCookedFormatVersion = 1;
+inline constexpr u32   kCookedFormatVersion = 2; // 2: mesh LOD chains
 inline constexpr usize kCookedHeaderSize = 64;
 inline constexpr const char* kCookedExtension = ".aeasset";
 

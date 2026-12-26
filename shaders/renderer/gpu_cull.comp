@@ -9,11 +9,15 @@
 //   phase 1: frustum AND visible last frame (two-phase occlusion: draw last frame's set)
 //   phase 2: after the Hi-Z of phase 1: frustum AND not occluded AND not drawn in phase 1;
 //            rewrites the per-instance visibility for the next frame.
+// Every phase also selects the candidate's level of detail (lod.glsl) from the same inputs, so both
+// occlusion phases draw the same level. The visibility word is (lod + 1) << 8 | visible, the level
+// being last frame's (hysteresis); phase 1 only reads it.
 // Reverse-Z everywhere: larger depth = nearer, and the Hi-Z stores the MIN (farthest) depth.
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "common/bindless.glsl"
 #include "cull_data.glsl"
+#include "lod.glsl"
 
 layout(local_size_x = 64) in;
 
@@ -26,7 +30,7 @@ layout(push_constant, scalar) uniform CullPush {
     VisibilityBuffer   visibility; // per frame instance, previous frame
     uint count;
     uint phase;
-    uint pad0;
+    uint history; // 1 = `visibility` is bound
     uint pad1;
 } pc;
 
@@ -102,17 +106,39 @@ void main() {
     bool never = (c.flags & AE_CULL_NEVER_CULL) != 0u;
     bool in_frustum = never || frustum_visible(c.aabb_min, c.aabb_max);
 
+    int previous = -1;
+    uint word = 0u;
+    bool history = pc.history != 0u; // the visibility buffer is bound
+    if (history) {
+        word = pc.visibility.values[c.instance];
+        previous = int(word >> 8) - 1;
+    }
+    vec3  d3 = max(max(c.aabb_min - pc.view.lod_eye, pc.view.lod_eye - c.aabb_max), vec3(0.0));
+    float dist = pc.view.lod_ortho != 0u ? 1.0 : max(length(d3), pc.view.lod_near);
+    uint  lod = ae_select_lod(c.lods, c.lod_scale, dist, pc.view.lod_k, previous);
+    uint  first_index = c.first_index;
+    uint  index_count = c.index_count;
+    uint  meshlet_count = c.meshlet_count;
+    if (lod > 0u) {
+        first_index += c.lods.index_delta[lod];
+        index_count = c.lods.index_count[lod];
+        meshlet_count = c.lods.meshlet_count[lod];
+    }
+
     bool emit = false;
     if (pc.phase == AE_CULL_PHASE_FRUSTUM) {
         emit = in_frustum;
+        if (history) {
+            pc.visibility.values[c.instance] = (lod + 1u) << 8;
+        }
     } else if (pc.phase == AE_CULL_PHASE_1) {
-        emit = in_frustum && pc.visibility.values[c.instance] != 0u;
+        emit = in_frustum && (word & 1u) != 0u;
     } else {
-        bool drawn = in_frustum && pc.visibility.values[c.instance] != 0u; // drawn in phase 1
+        bool drawn = in_frustum && (word & 1u) != 0u; // drawn in phase 1
         bool occ = in_frustum && !never && occluded(c.aabb_min, c.aabb_max);
         bool vis = in_frustum && !occ;
         emit = vis && !drawn;
-        pc.visibility.values[c.instance] = vis ? 1u : 0u;
+        pc.visibility.values[c.instance] = ((lod + 1u) << 8) | (vis ? 1u : 0u);
         if (occ && !drawn) {
             atomicAdd(pc.stats.values[AE_COUNTER_OCCLUSION_CULLED], 1u);
         }
@@ -123,24 +149,26 @@ void main() {
     if (emit && (c.batch & AE_BATCH_MESHLET) != 0u) {
         uint slot = atomicAdd(pc.counts.values[c.batch], 1u);
         GpuMeshTaskCommand t;
-        t.group_x = (c.meshlet_count + AE_TASK_GROUP_SIZE - 1u) / AE_TASK_GROUP_SIZE;
+        t.group_x = (meshlet_count + AE_TASK_GROUP_SIZE - 1u) / AE_TASK_GROUP_SIZE;
         t.group_y = 1u;
         t.group_z = 1u;
         t.candidate = i;
-        t.pad = 0u;
+        t.lod = lod;
         MeshTaskCommandBuffer(pc.draws).cmds[pc.view.batch_offset[c.batch] + slot] = t;
         atomicAdd(pc.stats.values[AE_COUNTER_VISIBLE], 1u);
-        atomicAdd(pc.stats.values[AE_COUNTER_TRIANGLES], c.index_count / 3u);
+        atomicAdd(pc.stats.values[AE_COUNTER_TRIANGLES], index_count / 3u);
+        atomicAdd(pc.stats.values[AE_COUNTER_TRIANGLES_FULL], c.index_count / 3u);
     } else if (emit) {
         uint slot = atomicAdd(pc.counts.values[c.batch], 1u);
         GpuDrawCommand cmd;
-        cmd.index_count = c.index_count;
+        cmd.index_count = index_count;
         cmd.instance_count = 1u;
-        cmd.first_index = c.first_index;
+        cmd.first_index = first_index;
         cmd.vertex_offset = c.vertex_offset;
         cmd.first_instance = c.instance;
         pc.draws.cmds[pc.view.batch_offset[c.batch] + slot] = cmd;
         atomicAdd(pc.stats.values[AE_COUNTER_VISIBLE], 1u);
-        atomicAdd(pc.stats.values[AE_COUNTER_TRIANGLES], c.index_count / 3u);
+        atomicAdd(pc.stats.values[AE_COUNTER_TRIANGLES], index_count / 3u);
+        atomicAdd(pc.stats.values[AE_COUNTER_TRIANGLES_FULL], c.index_count / 3u);
     }
 }
